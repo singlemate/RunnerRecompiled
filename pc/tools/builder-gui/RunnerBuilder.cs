@@ -15,7 +15,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("RunnerBuilder")]
-[assembly: AssemblyVersion("0.3.8.0")]
+[assembly: AssemblyVersion("0.4.2.0")]
 
 /* Interface language: the Russian source text is the key into the embedded tables (i18n_<lang>). */
 static class Lang {
@@ -67,6 +67,7 @@ static class Ui {
 static class Program {
     [STAThread]
     static void Main(string[] args) {
+        if (UpdateSwap.Run(args)) return;
         Ui.Init();
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
         Application.EnableVisualStyles();
@@ -98,11 +99,9 @@ sealed class Meter : Control {
     }
 }
 
-sealed class BuilderForm : Form {
-    const int VersionCode = 13;
-    const string VersionName = "0.3.8";
-    const string UpdateUrl = "https://raw.githubusercontent.com/singlemate/RunnerRecompiled/main/version-builder.json";
-    const string ProjectUrl = "https://github.com/singlemate/RunnerRecompiled";
+sealed partial class BuilderForm : Form {
+    internal const int VersionCode = 21;
+    internal const string VersionName = "0.4.2";
     const string TermsUrl = "https://developer.android.com/studio/terms";
     const string PythonUrl = "https://www.python.org/ftp/python/3.13.1/python-3.13.1-embed-amd64.zip";
     const string PythonSha256 = "7b7923ff0183a8b8fca90f6047184b419b108cb437f75fc1c002f9d2f8bcec16";
@@ -277,7 +276,7 @@ sealed class BuilderForm : Form {
         };
         tick.Start();
 
-        Shown += delegate { new Thread(CheckForUpdate) { IsBackground = true }.Start(); };
+        InitUpdates(header, args);
         if (args.Length == 4 && args[0] == "--auto") {
             game.Text = args[1]; output.Text = args[2]; autoLog = args[3]; terms.Checked = true;
             Shown += delegate { StartBuild(); };
@@ -316,24 +315,6 @@ sealed class BuilderForm : Form {
                 if (d.ShowDialog(this) == DialogResult.OK) box.Text = d.SelectedPath;
         };
         table.Controls.Add(browse, 2, row);
-    }
-
-    // One notice at start; any failure is silent, this is only a hint.
-    void CheckForUpdate() {
-        try {
-            string json;
-            using (var web = new WebClient()) { web.Encoding = Encoding.UTF8; json = web.DownloadString(UpdateUrl); }
-            int code = int.Parse(Regex.Match(json, "\"versionCode\"\\s*:\\s*(\\d+)").Groups[1].Value);
-            if (code <= VersionCode) return;
-            string name = Regex.Match(json, "\"versionName\"\\s*:\\s*\"([^\"]*)\"").Groups[1].Value;
-            string notes = Regex.Match(json, "\"notes\"\\s*:\\s*\"([^\"]*)\"").Groups[1].Value;
-            BeginInvoke((Action)delegate {
-                string text = Lang.T("Вышла версия ") + name + Lang.T(" (у вас ") + VersionName + ")." +
-                              (notes.Length > 0 ? "\n\n" + notes : "") + Lang.T("\n\nОткрыть страницу проекта?");
-                if (MessageBox.Show(this, text, Lang.T("Доступно обновление"), MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                    Process.Start(ProjectUrl);
-            });
-        } catch (Exception) { }
     }
 
     void StartBuild() {

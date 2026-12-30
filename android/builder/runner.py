@@ -94,6 +94,9 @@ def compile_game(pc, jobs):
         dest = root/cat
         mark = dest.with_suffix(".checked")
         digest = selfbuild.sha256(binary)
+        # Re-analyze when the catalog format or PE parser changes.
+        for tool in ("catalog.py", "pe32.py", "x86cfg.py"):
+            digest += ":" + selfbuild.sha256(Path("pc/tools")/tool)
         if dest.exists() and mark.exists() and mark.read_text() == digest:
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -110,7 +113,7 @@ def compile_game(pc, jobs):
                "rt_android_mouse_move", "rt_android_turn", "rt_android_mouse_button", "rt_android_pad",
                "rt_shatter_register"):
         getattr(loaded, fn)
-    os.replace(lib, "libmepc-041-turn.so")
+    os.replace(lib, "libmepc-" + Path("build-id").read_text().split("/")[1] + ".so")
     print("@ready", flush=True)
 
 

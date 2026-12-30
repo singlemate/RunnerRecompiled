@@ -18,8 +18,16 @@ import static org.mirrorsedge.research.LauncherUi.*;
 /** Foreground single-APK compiler. The activity is not exported and never accepts input paths. */
 public final class BuilderActivity extends Activity {
     private static final String TAG = "RunnerBuild";
-    private static final String REV = "arm64-040-2";
-    private static volatile boolean running;
+    private static String identity;
+    static synchronized String buildId(Context c) {
+        if (identity == null) {
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("build-id")))) {
+                identity = r.readLine();
+            } catch (IOException e) { throw new IllegalStateException(e); }
+        }
+        return identity;
+    }
+    static volatile boolean running;
     private static volatile String stage, error;
     private static volatile float fraction;
     private static long start;
@@ -31,10 +39,10 @@ public final class BuilderActivity extends Activity {
         return new File(c.getApplicationInfo().nativeLibraryDir, "librrpython.so").isFile();
     }
     private static File root(Context c) {
-        return new File(c.getNoBackupFilesDir(), REV);
+        return new File(c.getNoBackupFilesDir(), buildId(c).split("/")[0]);
     }
     static File library(Context c) {
-        return new File(enabled(c) ? root(c) : new File(c.getApplicationInfo().nativeLibraryDir), enabled(c) ? "libmepc-041-turn.so" : "libmepc.so");
+        return new File(enabled(c) ? root(c) : new File(c.getApplicationInfo().nativeLibraryDir), enabled(c) ? "libmepc-" + buildId(c).split("/")[1] + ".so" : "libmepc.so");
     }
     static String tr(Context c, String ru, String en) {
         String lang = c.getSharedPreferences("pc", MODE_PRIVATE).getString("lang", PcLauncherActivity.defaultLanguage());
@@ -53,7 +61,7 @@ public final class BuilderActivity extends Activity {
         card.setPadding(p,p,p,p);
         card.setBackgroundColor(Color.WHITE);
         card.addView(wordmark(this, 17));
-        add(card, kicker(this, "RUNNERBUILDER   /   ANDROID ARM64   ·   0.4.1"), 20);
+        add(card, kicker(this, "RUNNERBUILDER   /   ANDROID ARM64   ·   0.4.2"), 20);
         title = text(this,"",24,INK,true);
         add(card,title,10);
         bar = new LauncherUi.Bar(this);
@@ -114,7 +122,7 @@ public final class BuilderActivity extends Activity {
 
     private static void prepare(Context c, File dir, File bin) throws Exception {
         File marker = new File(dir,"installed");
-        String version = bin.getAbsolutePath();
+        String version = bin.getAbsolutePath() + ":" + buildId(c);
         if (marker.exists() && version.equals(new String(Files.readAllBytes(marker.toPath()),"UTF-8"))) return;
         Files.deleteIfExists(marker.toPath());
         try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(c.getAssets().open("compiler.zip")))) {

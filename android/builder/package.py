@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "pc/tools"))
 import apk_pack
 import builder
 import selfbuild
+import update_identity
 
 
 def main():
@@ -106,7 +107,11 @@ def main():
             for path, lib in mapped.items():
                 if ".so." in path:
                     links[path.split(".so.")[0]+".so."+path.split(".so.")[1].split(".")[0]] = lib
+        z.writestr("build-id", update_identity.identity())
         z.writestr("links.txt", "".join(f"{p} {lib}\n" for p, lib in links.items()))
+    build_id = update_identity.identity().encode()
+    put("assets/build-id", build_id)
+    put("assets/update-info.json", (ROOT/"version-pc.json").read_bytes())
     put("assets/compiler.zip", payload.getvalue())
     for name in [e[0] for e in entries] + z.namelist():
         if name.lower().endswith((".dll", ".exe", ".apk", ".key", ".p12", ".jks", "libmepc.so")) or "pcdeps/" in name:

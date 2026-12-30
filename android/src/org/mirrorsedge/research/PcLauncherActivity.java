@@ -82,9 +82,9 @@ public class PcLauncherActivity extends Activity {
         brand.setSingleLine(true);
         brand.setPadding(0, 0, dp(this, 18), dp(this, wide ? 22 : 0));
         nav.addView(brand);
-        for (int i = 0; i <= PAGES.length; ++i) {
+        for (int i = 0; i <= PAGES.length + (BuilderActivity.enabled(this) ? 1 : 0); ++i) {
             final int index = i;
-            TextView item = text(this, i == PAGES.length ? soloText("Читы", "Cheats") : PAGES[i], 15, NAV, false);
+            TextView item = text(this, i > PAGES.length ? soloText("Обновления","Updates") : i == PAGES.length ? soloText("Читы", "Cheats") : PAGES[i], 15, NAV, false);
             item.setPadding(dp(this, 14), dp(this, 10), dp(this, 14), dp(this, 10));
             item.setClickable(true);
             item.setFocusable(true);
@@ -93,7 +93,7 @@ public class PcLauncherActivity extends Activity {
             nav.addView(item);
         }
         navWidth = wide ? dp(this, 230) : 0;
-        if (wide) root.addView(nav, new LinearLayout.LayoutParams(navWidth, -1));
+        if (wide) { ScrollView menu = new ScrollView(this); menu.addView(nav); root.addView(menu, new LinearLayout.LayoutParams(navWidth, -1)); }
         else {
             HorizontalScrollView strip = new HorizontalScrollView(this);
             strip.setHorizontalScrollBarEnabled(false);
@@ -107,6 +107,7 @@ public class PcLauncherActivity extends Activity {
         pages.add(achievementsPage());
         pages.add(filesPage());
         pages.add(cheatsPage());
+        if (BuilderActivity.enabled(this)) { updates = new MobileUpdates(this); pages.add(updates.page()); }
         for (View page : pages) content.addView(page, new FrameLayout.LayoutParams(-1, -1));
         FrameLayout host = new FrameLayout(this);
         host.addView(root, new FrameLayout.LayoutParams(-1, -1));
@@ -122,6 +123,9 @@ public class PcLauncherActivity extends Activity {
         showPage(state == null ? 0 : state.getInt("page", 0));
     }
 
+    private MobileUpdates updates;
+    boolean installAllowed() { return hasWindowFocus() && !setup.isBusy() && !BuilderActivity.running && !isFinishing(); }
+    @Override protected void onPause() { if (updates != null) updates.pause(); super.onPause(); }
     private int currentPage;
     private PcSetup setup;
 
@@ -331,7 +335,7 @@ public class PcLauncherActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putInt("page", currentPage); }
 
-    @Override protected void onResume() { super.onResume(); refresh(); }
+    @Override protected void onResume() { super.onResume(); refresh(); if (updates != null) updates.resume(); }
 
     private void showPage(int index) {
         currentPage = index;
@@ -685,8 +689,15 @@ public class PcLauncherActivity extends Activity {
             // the finished app over this one.
             ? Tr.t("Файлы игры на месте. Код игры ещё собирается на компьютере: RunnerBuilder сам установит его, когда закончит.")
             : Tr.t("Не хватает файлов игры — смотрите раздел «Файлы»"));
+        if (ok && BuilderActivity.enabled(this) && !BuilderActivity.buildId(this).equals(prefs().getString("compiledId","")))
+            prefs().edit().putString("compiledId",BuilderActivity.buildId(this)).apply();
         if (ok && soloMask()!=0) playMeta.append(soloText("\nЧиты включены · достижения отключены","\nCheats enabled · achievements disabled"));
-        if (build) playMeta.setText(BuilderActivity.tr(this,
+        if (build && prefs().contains("compiledId")) {
+            boolean same = prefs().getString("compiledId","").split("/")[0].equals(BuilderActivity.buildId(this).split("/")[0]);
+            playMeta.setText(same ? soloText("После обновления пересоберите игру. Готовые модули будут использованы повторно.",
+                "Build game after updating. Cached modules will be reused.") :
+                soloText("После обновления нужна полная пересборка.", "This update requires a full rebuild."));
+        } else if (build) playMeta.setText(BuilderActivity.tr(this,
             "Первая сборка · нужен интернет · 15–30 минут\nПодключите питание и оставьте приложение открытым.",
             "First build · internet required · 15–30 minutes\nConnect power and keep the app open."));
         filesText.setText(filesReport());

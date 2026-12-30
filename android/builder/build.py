@@ -17,21 +17,30 @@ def run(*args):
     subprocess.run(args, check=True)
 
 
-def build(a, temp):
+def build(a, temp, desktop=False):
     version = json.loads((ANDROID.parent/"version-pc.json").read_text())
     manifest = (ANDROID/"AndroidManifest.xml").read_text(encoding="utf-8")
     manifest = manifest.replace(APP+".logs", MOBILE+".logs")
     manifest = manifest.replace("Mirror's Edge (PC)", "RunnerBuilder "+version["versionName"])
     manifest = manifest.replace('android:debuggable="true"', 'android:debuggable="false"')
     manifest = manifest.replace('android:minSdkVersion="26"', 'android:minSdkVersion="29"')
+    manifest = manifest.replace("<application ", """
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+    <application """).replace("</application>", """
+    <receiver android:name=".UpdateReceiver" android:exported="false"/>
+    </application>""")
     game = manifest.index('android:name=".PcGameActivity"')
     end = manifest.index("/>", game)
     manifest = manifest[:game]+manifest[game:end].replace('exported="true"', 'exported="false"')+manifest[end:]
+    if desktop:
+        manifest = (ANDROID/"AndroidManifest.xml").read_text(encoding="utf-8").replace(
+            'android:debuggable="true"', 'android:debuggable="false"')
     xml = temp/"AndroidManifest.xml"
     xml.write_text(manifest, encoding="utf-8")
     sources = []
     for path in (ANDROID/"src").rglob("*.java"):
-        if path.name in ("LogsProvider.java", "PcSetup.java"):
+        if not desktop and path.name in ("LogsProvider.java", "PcSetup.java"):
             src = path.read_text(encoding="utf-8")
             path = temp/path.name
             for suffix in (".logs", ".receive"):
@@ -49,9 +58,16 @@ def build(a, temp):
     aapt = a.build_tools/"aapt2"
     run(aapt, "compile", "--dir", ANDROID/"res", "-o", temp/"res.zip")
     run(aapt, "link", temp/"res.zip", "-I", a.android_jar, "--manifest", xml,
-        "--min-sdk-version", "29", "--target-sdk-version", "35",
+        "--min-sdk-version", "26" if desktop else "29", "--target-sdk-version", "35",
         "--version-code", str(version["versionCode"]), "--version-name", version["versionName"],
-        "--rename-manifest-package", MOBILE, "-o", temp/"base.apk", "-A", ANDROID/"assets")
+        "--rename-manifest-package", APP if desktop else MOBILE, "-o", temp/"base.apk", "-A", ANDROID/"assets")
+    if desktop:
+        sys.path.insert(0, str(ANDROID.parent/"pc/tools"))
+        import apk_pack
+        entries = apk_pack._entries(temp/"base.apk") + apk_pack._entries(temp/"dex.zip")
+        entries += [e for e in apk_pack._entries(a.shell) if e[0].startswith("lib/") and not e[0].endswith("/libmepc.so")]
+        a.desktop_shell_out.write_bytes(b"".join(apk_pack._write_zip(entries)))
+        return
     run(sys.executable, "-I", HERE/"package.py", "--tools", a.tools, "--ndk", a.ndk,
         "--shell", a.shell, "--base", temp/"base.apk", "--dex", temp/"dex.zip",
         "--key", a.key, "--out", a.out)
@@ -62,6 +78,10 @@ if __name__ == "__main__":
     parser.add_argument("--java", default="java")
     for option in ("ecj", "android-jar", "build-tools", "tools", "ndk", "shell", "key", "out"):
         parser.add_argument("--"+option, type=Path, required=True)
+    parser.add_argument("--desktop-shell-out", type=Path)
     args = parser.parse_args()
+    if args.desktop_shell_out:
+        with tempfile.TemporaryDirectory() as directory:
+            build(args, Path(directory), desktop=True)
     with tempfile.TemporaryDirectory() as directory:
         build(args, Path(directory))

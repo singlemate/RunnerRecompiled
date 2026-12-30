@@ -1,5 +1,6 @@
 {
-  "versionCode": 13,
-  "versionName": "0.3.8",
-  "notes": "Test build with optional Shatter ARM64 NEON solvers for PhysX particles and cloth, thread controls and timing diagnostics."
+  "versionCode": 21,
+  "versionName": "0.4.2",
+  "notes": "Signed updates, release channels and automatic build checks.",
+  "notesRu": "Подписанные обновления, выбор канала и проверка необходимости пересборки."
 }

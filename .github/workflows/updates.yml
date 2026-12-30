@@ -1,0 +1,58 @@
+name: Publish signed update feeds
+on:
+  release:
+    types: [published, edited, released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: runner-update-feeds
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: runner-updates
+    if: github.repository == 'singlemate/RunnerRecompiled'
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Fetch published binaries and existing feeds
+        run: |
+          set -eu
+          [[ "$TAG" =~ ^builder-[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
+          gh release view "$TAG" --json isDraft,isPrerelease,assets,tagName > "$RUNNER_TEMP/release.json"
+          python updates/release.py fetch
+          if git ls-remote --exit-code origin refs/heads/runner-updates; then
+            git fetch origin refs/heads/runner-updates
+            git worktree add --detach "$RUNNER_TEMP/feed" FETCH_HEAD
+          else
+            git worktree add --orphan -b runner-updates "$RUNNER_TEMP/feed"
+          fi
+      - name: Sign release metadata
+        env:
+          SIGNING_KEY: ${{ secrets.RUNNER_UPDATE_KEY }}
+        run: |
+          set -eu
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/update.pem"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/update.pem"
+          unset SIGNING_KEY
+          python updates/release.py sign
+      - name: Publish without rewriting history
+        run: |
+          cd "$RUNNER_TEMP/feed"
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -- '*.json'
+          git diff --cached --quiet && exit 0
+          git commit -m "Update feeds for $TAG"
+          git push origin HEAD:refs/heads/runner-updates

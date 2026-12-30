@@ -1,5 +1,6 @@
 {
-  "versionCode": 20,
-  "versionName": "0.4.1",
-  "notes": "Experimental single-player damage protection and health recovery."
+  "versionCode": 21,
+  "versionName": "0.4.2",
+  "notes": "Signed updates, release channels and automatic build checks.",
+  "notesRu": "Подписанные обновления, выбор канала и проверка необходимости пересборки."
 }

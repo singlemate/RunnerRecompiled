@@ -339,7 +339,8 @@ def main():
     shell = os.path.join(prebuilt, "RunnerRecompiled-shell.apk")
     # Kept between runs and versions of the program: the lifted code and the compiled objects are
     # reused by content (build_pc_runtime.py), so an update builds in a minute or two.
-    workspace = os.path.join(home, "build")
+    from update_identity import CACHE
+    workspace = os.path.join(home, "build" if CACHE == "arm64-040-2" else "build-" + CACHE)
     # Keep the key of earlier builds (keytool), so that a new APK installs over the old one.
     key = os.path.join(home, "personal-key.p12")
     if not os.path.isfile(key):

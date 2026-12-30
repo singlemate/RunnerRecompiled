@@ -32,6 +32,19 @@ def main():
         if any(name.endswith("/libmepc.so") or name.startswith("assets/pcdeps/") for name in shell.namelist()):
             ap.error("--shell must not contain personal game code or runtime DLLs")
     os.makedirs(args.out, exist_ok=True)
+    import sys
+    sys.path.insert(0, os.path.join(REPO, "pc", "tools"))
+    import update_identity
+    identity = os.path.join(args.out, "build-id")
+    with open(identity, "w", encoding="ascii") as f:
+        f.write(update_identity.identity())
+    import json
+    metadata = os.path.join(args.out, "update-info")
+    with open(os.path.join(REPO, "version-builder.json"), encoding="utf-8") as f:
+        version = json.load(f)
+    version["buildId"] = update_identity.identity()
+    with open(metadata, "wb") as f:
+        f.write(b"RUNNER-METADATA-1:" + json.dumps(version, separators=(",", ":")).encode() + b"\n")
     payload = os.path.join(args.out, "payload.zip")
     notices = ""
     for label, name in (("Shatter", "LICENSE"), ("RunnerRecompiled port by prasys", "PORT-LICENSE"),
@@ -71,11 +84,14 @@ def main():
     exe = os.path.join(args.out, "RunnerBuilder.exe")
     subprocess.run([CSC, "/nologo", "/target:winexe", "/optimize+", "/codepage:65001", f"/out:{exe}",
                     f"/win32icon:{os.path.join(HERE, 'runner.ico')}",
-                    f"/resource:{payload},payload.zip",
+                    f"/resource:{payload},payload.zip", f"/resource:{identity},build-id",
+                    f"/resource:{metadata},version-builder.json",
                     *[f"/resource:{os.path.join(HERE, 'i18n', n)},i18n_{n[:-4]}" for n in sorted(os.listdir(os.path.join(HERE, "i18n")))],
                     "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll",
                     "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll",
-                    os.path.join(HERE, "RunnerBuilder.cs")], check=True)
+                    "/r:System.Web.Extensions.dll",
+                    "/resource:" + os.path.join(REPO,"android","assets","update-key.txt") + ",update-key",
+                    os.path.join(HERE, "Updates.cs"), os.path.join(HERE, "RunnerBuilder.cs")], check=True)
     if not args.keep_payload:
         os.remove(payload)
     print(f"{exe}: {os.path.getsize(exe) / 2 ** 20:.1f} MB")
