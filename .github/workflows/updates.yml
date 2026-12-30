@@ -1,0 +1,45 @@
+name: Publish signed update feeds
+on:
+  release:
+    types: [published, edited, released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: runner-update-feeds
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'singlemate/RunnerRecompiled'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Fetch current feed branch
+        run: |
+          if git ls-remote --exit-code origin refs/heads/runner-updates; then
+            git fetch origin refs/heads/runner-updates
+            git worktree add --detach "$RUNNER_TEMP/feed" FETCH_HEAD
+          else
+            git worktree add --orphan -b runner-updates "$RUNNER_TEMP/feed"
+          fi
+      - name: Check signatures and release assets
+        run: python3 updates/release.py
+      - name: Publish verified feeds
+        run: |
+          cd "$RUNNER_TEMP/feed"
+          git config user.name github-actions
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- '*.json'
+          git diff --cached --quiet && exit 0
+          git commit -m "Update feeds for $TAG"
+          git push origin HEAD:refs/heads/runner-updates
