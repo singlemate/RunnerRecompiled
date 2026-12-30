@@ -116,7 +116,8 @@ sealed class BuilderForm : Form {
     readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer();
     readonly Stopwatch clock = new Stopwatch();
     Process running;
-    string doneFolder;
+    string doneFolder, reportFile, installCode;
+    readonly Button report = new Button();
     // The current run: a build (builder.py) or an install on the tablet (device.py).
     bool installing, installed;
     // The build installs on a device as it goes (builder.py --device).
@@ -244,9 +245,20 @@ sealed class BuilderForm : Form {
         install.Padding = new Padding(Ui.D(10), Ui.D(3), Ui.D(10), Ui.D(3));
         install.Margin = new Padding(0, Ui.D(12), 0, 0);
         install.Click += delegate { StartInstall(); };
-        var after = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0), WrapContents = false };
+        var after = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0), WrapContents = true };
         after.Controls.Add(install);
         after.Controls.Add(openOut);
+        report.Text = Lang.T("Отчёт об установке");
+        Flat(report, false);
+        report.Margin = new Padding(Ui.D(8), Ui.D(12), 0, 0);
+        report.Padding = install.Padding;
+        report.Visible = false;
+        report.Click += delegate {
+            if (File.Exists(reportFile))
+                Process.Start("explorer.exe", "/select," + Quote(reportFile));
+            else report.Visible = false;
+        };
+        after.Controls.Add(report);
         table.Controls.Add(after, 0, 10); table.SetColumnSpan(after, 3);
         output.TextChanged += delegate { UpdateInstall(); };
         UpdateInstall();
@@ -344,6 +356,7 @@ sealed class BuilderForm : Form {
         deviceStatus.Text = ""; deviceStatus.Visible = buildToDevice;
         start.Enabled = false; start.BackColor = Rule; start.FlatAppearance.BorderColor = Rule; install.Enabled = false;
         openOut.Visible = false; log.Clear(); doneFolder = null;
+        report.Visible = false; reportFile = installCode = null;
         meter.Percent = -1;
         meter.Running = true;
         ResetEstimate();
@@ -374,8 +387,10 @@ sealed class BuilderForm : Form {
             extra = d.Arguments(Quote);
         }
         installing = true; installed = false;
+        deviceStatus.Visible = false;
         start.Enabled = false; start.BackColor = Rule; start.FlatAppearance.BorderColor = Rule; install.Enabled = false;
         openOut.Visible = false; log.Clear(); doneFolder = null;
+        report.Visible = false; reportFile = installCode = null;
         meter.Percent = -1;
         meter.Running = true;
         ResetEstimate();
@@ -505,9 +520,17 @@ sealed class BuilderForm : Form {
     void Line(string text) {
         if (IsDisposed) return;
         BeginInvoke((Action)delegate {
+            if (text.StartsWith("APK_READY ")) { doneFolder = text.Substring(10); return; }
             if (text.StartsWith("DONE ")) { doneFolder = text.Substring(5); return; }
             if (text == "INSTALLED") { installed = true; return; }
-            Match m;
+            Match m = Regex.Match(text, @"^INSTALL_REPORT (install-[a-z0-9_]+\.txt)$");
+            if (m.Success) {
+                reportFile = Path.Combine(Home, m.Groups[1].Value);
+                report.Visible = File.Exists(reportFile);
+                return;
+            }
+            m = Regex.Match(text, @"^(?:\[device\] )?\[install\] \w+ ([A-Z0-9_]+)$");
+            if (m.Success) installCode = m.Groups[1].Value;
             if (text.StartsWith("[device] ")) {
                 // The install that runs beside the build: its own line, the build keeps the meter.
                 string d = text.Substring(9);
@@ -558,6 +581,9 @@ sealed class BuilderForm : Form {
                 status.Text = ok && installed ? Lang.T("Готово: откройте приложение на устройстве")
                                               : Lang.T("Установка не удалась. Причина в журнале.");
                 if (!(ok && installed)) log.AppendText(reason + Environment.NewLine);
+            } else if (!ok && buildToDevice && doneFolder != null) {
+                status.Text = Lang.T("APK готов. Установка не завершена.");
+                openOut.Visible = true;
             } else if (ok && doneFolder != null) {
                 status.Text = buildToDevice && installed ? Lang.T("Готово: откройте приложение на устройстве") : Lang.T("Готово");
                 openOut.Visible = true;
@@ -565,6 +591,8 @@ sealed class BuilderForm : Form {
                 status.Text = Lang.T("Сборка не удалась. Причина в журнале.");
                 log.AppendText(reason + Environment.NewLine);
             }
+            if (!ok && installCode != null && (installing || doneFolder != null))
+                status.Text += "  " + installCode;
             UpdateInstall();
             if (autoLog != null) {
                 File.WriteAllText(autoLog, status.Text + Environment.NewLine + log.Text, Encoding.UTF8);

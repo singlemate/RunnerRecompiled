@@ -79,7 +79,6 @@ README	Mirror's Edge na Androida, przygotowane z Twojej kopii gry\n\nW tym folde
 Устройство видно, но не отвечает. Отключите и снова включите отладку на устройстве и запустите установку ещё раз.	Urządzenie jest widoczne, ale nie odpowiada. Wyłącz i włącz ponownie debugowanie na urządzeniu i uruchom instalację jeszcze raz.
 Устройство не найдено. Включите на нём отладку по USB и подключите кабель, или включите отладку по Wi-Fi и укажите адрес.	Nie znaleziono urządzenia. Włącz debugowanie USB i podłącz kabel albo włącz debugowanie bezprzewodowe i podaj adres.
 Установка приложения на устройство	Instalowanie aplikacji na urządzeniu
-На устройстве стоит приложение, подписанное другим ключом. Удалите его на устройстве (файлы игры и сохранения внутри приложения тоже удалятся) и запустите установку ещё раз.	Na tablecie jest aplikacja podpisana innym kluczem. Odinstaluj ją (pliki gry i zapisy w aplikacji też zostaną usunięte) i uruchom instalację ponownie.
 На устройстве не хватает места для приложения.	Na tablecie brakuje miejsca na aplikację.
 Устройство не разрешило установку. На некоторых устройствах нужно включить «Установка через USB» в настройках для разработчиков или подтвердить установку на экране.	Urządzenie nie zezwoliło na instalację. Na niektórych trzeba włączyć „Instalacja przez USB” w opcjach programisty albo potwierdzić na ekranie.
 Не удалось установить приложение: {reason}	Nie udało się zainstalować aplikacji: {reason}
@@ -107,3 +106,13 @@ README	Mirror's Edge na Androida, przygotowane z Twojej kopii gry\n\nW tym folde
 Поиск функций	Wyszukiwanie funkcji
 Перевод и компиляция	Tłumaczenie i kompilacja
 Упаковка APK	Pakowanie APK
+Отчёт об установке	Raport instalacji
+APK готов. Установка не завершена.	APK gotowy. Instalacja nieukończona.
+Проверьте подпись. Соберите обновление с прежним ключом. Удаление приложения может стереть сохранения.	Sprawdź podpis i użyj pierwotnego klucza. Odinstalowanie może usunąć zapisy gry.
+Проверьте установленную версию. Соберите APK той же или более новой версии.	Sprawdź zainstalowaną wersję. Użyj tej samej lub nowszej.
+Для этого APK нужна поддержка arm64-v8a в Android.	Ten APK wymaga Androida z obsługą arm64-v8a.
+Проверьте версию Android и требования приложения в отчёте.	Sprawdź w raporcie wersję Androida i wymagania aplikacji.
+Android не завершил проверку APK. Проверьте уведомления и источник файла.	Android nie zweryfikował APK. Sprawdź powiadomienia i źródło pliku.
+Проверьте целостность APK и соберите его заново из исходной папки игры.	Sprawdź spójność APK i utwórz go ponownie z folderu gry.
+Проверьте подключение и разрешение отладки на устройстве. Повторите установку.	Sprawdź połączenie i uprawnienia debugowania. Ponów instalację.
+Проверьте в отчёте свободное место, ABI и выравнивание библиотек APK.	Sprawdź w raporcie wolne miejsce, ABI i wyrównanie bibliotek.

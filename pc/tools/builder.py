@@ -257,6 +257,7 @@ class DeviceJob(threading.Thread):
 
     def run(self):
         import device
+        device.builder.set_language(self.args.lang)
         device.PREFIX = "[device] "
         try:
             a = self.args
@@ -270,13 +271,13 @@ class DeviceJob(threading.Thread):
             import apk_pack
             first = os.path.join(self.workspace, "RunnerRecompiled-first.apk")
             apk_pack.pack(self.shell, None, deps, self.key, first)
-            device.install(adb, first)
+            device.install(adb, first, self.home, "bootstrap")
             device.send_game(adb, self.game, self.home)
             device.say(t("Копирование закончено, ждёт сборки приложения"))
             self.built.wait()
             if not self.ok_build or not os.path.isfile(self.final):
                 return
-            device.install(adb, self.final)
+            device.install(adb, self.final, self.home, "final")
             device.say(t("Готово: откройте приложение на устройстве"))
             self.ok = True
         except SystemExit:
@@ -382,6 +383,7 @@ def main():
     if args.clean_build:
         shutil.rmtree(workspace, ignore_errors=True)
     if device_job and not device_job.ok:
+        print(f"APK_READY {out}", flush=True)
         stop(t("Приложение собрано, но установить его на устройство не удалось (причина выше). "
                "Нажмите «Установить на устройство…», чтобы повторить без новой сборки."))
     timer.start(None)

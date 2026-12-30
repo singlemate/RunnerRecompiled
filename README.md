@@ -45,6 +45,12 @@ publish or share it.**
 RunnerBuilder is described in [pc/BUILDER.md](pc/BUILDER.md). To do the same by hand, see
 [pc/SELFBUILD.md](pc/SELFBUILD.md). Versions for Linux and macOS are planned.
 
+## Diagnosing APK installation failures
+
+In builds with **Install report**, retry through RunnerBuilder over USB or Wi-Fi. A manual tap on the APK in Android's file manager cannot produce a RunnerBuilder report. If the APK was built successfully, use the install button to retry without recompiling.
+
+When installation fails, **Install report** selects a local `install-*.txt` file in Explorer. It identifies the failed step (bootstrap, final update or standalone install), the Android or ADB error code, available device details and APK checks. The ZIP integrity check does not verify signing certificates. Review the report before attaching it to an issue. Keep the APK, signing key and full console log private. Nothing is sent automatically.
+
 ## Devices
 
 You need Android 10 or newer, Vulkan and an ARMv8.4 CPU.

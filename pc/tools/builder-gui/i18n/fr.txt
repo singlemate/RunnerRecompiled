@@ -79,7 +79,6 @@ README	Mirror's Edge pour Android, préparé à partir de votre copie du jeu\n\n
 Устройство видно, но не отвечает. Отключите и снова включите отладку на устройстве и запустите установку ещё раз.	L'appareil est visible mais ne répond pas. Désactivez puis réactivez le débogage sur l'appareil et relancez l'installation.
 Устройство не найдено. Включите на нём отладку по USB и подключите кабель, или включите отладку по Wi-Fi и укажите адрес.	Appareil introuvable. Activez le débogage USB et branchez le câble, ou activez le débogage sans fil et saisissez l'adresse.
 Установка приложения на устройство	Installation de l'application sur l'appareil
-На устройстве стоит приложение, подписанное другим ключом. Удалите его на устройстве (файлы игры и сохранения внутри приложения тоже удалятся) и запустите установку ещё раз.	L'appareil a l'application signée avec une autre clé. Désinstallez-la (les fichiers du jeu et les sauvegardes dans l'application seront aussi supprimés) et relancez l'installation.
 На устройстве не хватает места для приложения.	L'appareil n'a pas assez d'espace pour l'application.
 Устройство не разрешило установку. На некоторых устройствах нужно включить «Установка через USB» в настройках для разработчиков или подтвердить установку на экране.	L'appareil n'a pas autorisé l'installation. Sur certains appareils, il faut activer « Installer via USB » dans les options pour les développeurs ou confirmer à l'écran.
 Не удалось установить приложение: {reason}	Impossible d'installer l'application : {reason}
@@ -107,3 +106,13 @@ README	Mirror's Edge pour Android, préparé à partir de votre copie du jeu\n\n
 Поиск функций	Recherche des fonctions
 Перевод и компиляция	Traduction et compilation
 Упаковка APK	Création de l’APK
+Отчёт об установке	Rapport d’installation
+APK готов. Установка не завершена.	APK prêt. Installation inachevée.
+Проверьте подпись. Соберите обновление с прежним ключом. Удаление приложения может стереть сохранения.	Vérifiez la signature et utilisez la clé d’origine. La désinstallation peut effacer les sauvegardes.
+Проверьте установленную версию. Соберите APK той же или более новой версии.	Vérifiez la version installée. Utilisez la même version ou une plus récente.
+Для этого APK нужна поддержка arm64-v8a в Android.	Cet APK nécessite Android avec prise en charge d’arm64-v8a.
+Проверьте версию Android и требования приложения в отчёте.	Vérifiez la version Android et les prérequis dans le rapport.
+Android не завершил проверку APK. Проверьте уведомления и источник файла.	Android n’a pas pu vérifier l’APK. Vérifiez les notifications et la source du fichier.
+Проверьте целостность APK и соберите его заново из исходной папки игры.	Vérifiez l’intégrité de l’APK et recréez-le depuis le dossier du jeu.
+Проверьте подключение и разрешение отладки на устройстве. Повторите установку.	Vérifiez la connexion et l’autorisation de débogage. Réessayez l’installation.
+Проверьте в отчёте свободное место, ABI и выравнивание библиотек APK.	Vérifiez l’espace libre, l’ABI et l’alignement des bibliothèques dans le rapport.

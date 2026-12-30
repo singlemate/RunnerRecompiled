@@ -79,7 +79,6 @@ README	Mirror's Edge for Android, prepared from your copy of the game\n\nIn this
 Устройство видно, но не отвечает. Отключите и снова включите отладку на устройстве и запустите установку ещё раз.	The device is visible but does not answer. Turn debugging on the device off and on again and start the installation again.
 Устройство не найдено. Включите на нём отладку по USB и подключите кабель, или включите отладку по Wi-Fi и укажите адрес.	The device was not found. Turn on USB debugging and connect the cable, or turn on wireless debugging and enter the address.
 Установка приложения на устройство	Installing the app on the device
-На устройстве стоит приложение, подписанное другим ключом. Удалите его на устройстве (файлы игры и сохранения внутри приложения тоже удалятся) и запустите установку ещё раз.	The device has the app signed with another key. Uninstall it on the device (the game files and saves inside the app are removed too) and start the installation again.
 На устройстве не хватает места для приложения.	The device does not have enough space for the app.
 Устройство не разрешило установку. На некоторых устройствах нужно включить «Установка через USB» в настройках для разработчиков или подтвердить установку на экране.	The device did not allow the installation. Some devices need “Install via USB” turned on in the developer options, or a confirmation on the screen.
 Не удалось установить приложение: {reason}	Could not install the app: {reason}
@@ -107,3 +106,13 @@ README	Mirror's Edge for Android, prepared from your copy of the game\n\nIn this
 Поиск функций	Finding functions
 Перевод и компиляция	Translating and compiling
 Упаковка APK	Packaging APK
+Отчёт об установке	Install report
+APK готов. Установка не завершена.	APK ready. Installation incomplete.
+Проверьте подпись. Соберите обновление с прежним ключом. Удаление приложения может стереть сохранения.	Check the signature. Rebuild with the original key. Uninstalling may erase saves.
+Проверьте установленную версию. Соберите APK той же или более новой версии.	Check the installed version. Build the same or a newer version.
+Для этого APK нужна поддержка arm64-v8a в Android.	This APK requires Android with arm64-v8a support.
+Проверьте версию Android и требования приложения в отчёте.	Check the Android version and app requirements in the report.
+Android не завершил проверку APK. Проверьте уведомления и источник файла.	Android could not verify the APK. Check notifications and the file source.
+Проверьте целостность APK и соберите его заново из исходной папки игры.	Check the APK for corruption and rebuild from the original game folder.
+Проверьте подключение и разрешение отладки на устройстве. Повторите установку.	Check the connection and debugging authorization on the device. Retry the install.
+Проверьте в отчёте свободное место, ABI и выравнивание библиотек APK.	Check free space, ABI and APK library alignment in the report.
