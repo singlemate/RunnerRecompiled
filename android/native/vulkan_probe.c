@@ -1,4 +1,4 @@
-/* Runs in the private :vulkan process before the game loads DXVK. No Vulkan link dependency. */
+/* Runs in the private :vulkan process before game startup. No Vulkan link dependency. */
 #include <android/log.h>
 #include <dlfcn.h>
 #include <jni.h>
@@ -30,6 +30,18 @@ static int has_extension(const VkExtensionProperties *list, uint32_t count, cons
     for (uint32_t i = 0; i < count; ++i)
         if (!strcmp(list[i].extensionName, name)) return 1;
     return 0;
+}
+
+/* A custom build may still ship the original DXVK. Only relax the
+ * requirements when the packaged library advertises the fallback. */
+static int has_maintenance_compat(void)
+{
+    void *lib = dlopen("libdxvk_d3d9.so", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) return 0;
+    int (*version)(void) = (int (*)(void))dlsym(lib, "dxvk_android_maintenance_compat");
+    int supported = version && version() == 1;
+    dlclose(lib);
+    return supported;
 }
 
 static int check_device(VkPhysicalDevice device, uint32_t api, PFN_vkGetPhysicalDeviceProperties properties,
@@ -68,6 +80,11 @@ static int check_device(VkPhysicalDevice device, uint32_t api, PFN_vkGetPhysical
     if (m6) { six.pNext = f.pNext; f.pNext = &six; }
     features(device, &f);
     if (swap && five.maintenance5 && six.maintenance6) return 1;
+    if (swap && has_maintenance_compat()) {
+        LOG("DXVK compatibility path: maintenance5=%u maintenance6=%u",
+            five.maintenance5, six.maintenance6);
+        return 1;
+    }
     snprintf(error, capacity, "%s:%s%s%s", p.deviceName, swap ? "" : " VK_KHR_swapchain",
              five.maintenance5 ? "" : " VK_KHR_maintenance5", six.maintenance6 ? "" : " VK_KHR_maintenance6");
     return 0;
