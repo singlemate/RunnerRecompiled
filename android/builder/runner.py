@@ -110,7 +110,7 @@ def compile_game(pc, jobs):
                "rt_android_mouse_move", "rt_android_turn", "rt_android_mouse_button", "rt_android_pad",
                "rt_shatter_register"):
         getattr(loaded, fn)
-    os.replace(lib, "libmepc-041-arm64.so")
+    os.replace(lib, "libmepc-041-turn.so")
     print("@ready", flush=True)
 
 

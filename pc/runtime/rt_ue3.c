@@ -788,7 +788,7 @@ void rt_ue_script_call(X86Ctx *ctx)
     uint32_t frame = ld32(ctx->esp + 4);
     uint32_t node = ld32(frame + FFRAME_NODE);
     if (node == turn.fn && node) { turn_tick(frame, ld32(frame + FFRAME_LOCALS)); return; }
-    if (!node || (node != ach.fn[0] && node != ach.fn[1])) return;
+    if (solo || !node || (node != ach.fn[0] && node != ach.fn[1])) return;
     uint32_t locals = ld32(frame + FFRAME_LOCALS);
     if (ach.logged < 3) {
         ach.logged++;
@@ -837,7 +837,13 @@ void rt_ue_start_achievements(void)
 {
     extern void rt_ue_font_start(void);
     rt_ue_font_start();
-    if (solo) { rt_log("Solo: achievements disabled"); return; }
+    /* Quick turn shares the script dispatcher but must stay available in solo mode. */
+    if (solo) {
+        ach.on = 1;
+        ach.game_thread = rt_thread_self();
+        rt_log("Solo: achievements disabled");
+        return;
+    }
     ach.path = getenv("ME_PC_ACH_PATH");
     ach.test = getenv("ME_PC_ACH_TEST");
     if (!ach.path) return;
@@ -864,6 +870,14 @@ void rt_ue_achievements_tick(void)
     ue_nobjs = 0;
     if (ue_nnames) ue_find_objects();
     if (!ue_objs_array) return;
+    turn.rotation = ue_prop_offset_typed("Actor", "Rotation", "StructProperty");
+    if (turn.rotation) turn.fn = ue_function("TdPlayerController", "UpdateRotation");
+    if (solo) {
+        if (!turn.fn) return;
+        rt_log("Solo: quick turn ready, achievements disabled");
+        ach.installed = 1;
+        return;
+    }
     if (ach.test) {
         char owner[64], name[64];
         if (sscanf(ach.test, "%63[^.].%63s", owner, name) != 2) return;
@@ -874,8 +888,6 @@ void rt_ue_achievements_tick(void)
     }
     if (!ach.fn[0]) return;
     rt_log("achievements: watching script functions %#x %#x", ach.fn[0], ach.fn[1]);
-    turn.rotation = ue_prop_offset_typed("Actor", "Rotation", "StructProperty");
-    if (turn.rotation) turn.fn = ue_function("TdPlayerController", "UpdateRotation");
     rt_log("quick turn: UpdateRotation %#x, Rotation +%#x", turn.fn, turn.rotation);
     ach.installed = 1;
 }
