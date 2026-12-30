@@ -34,12 +34,15 @@ static int has_extension(const VkExtensionProperties *list, uint32_t count, cons
 
 /* A custom build may still ship the original DXVK. Only relax the
  * requirements when the packaged library advertises the fallback. */
-static int has_maintenance_compat(void)
+enum { MAINTENANCE_COMPAT = 1, MOBILE_COMPAT = 2 };
+static int dxvk_compatibility(void)
 {
     void *lib = dlopen("libdxvk_d3d9.so", RTLD_NOW | RTLD_LOCAL);
     if (!lib) return 0;
     int (*version)(void) = (int (*)(void))dlsym(lib, "dxvk_android_maintenance_compat");
-    int supported = version && version() == 1;
+    int supported = version && version() == 1 ? MAINTENANCE_COMPAT : 0;
+    version = (int (*)(void))dlsym(lib, "dxvk_android_mobile_compat");
+    if (version && version() == 1) supported |= MOBILE_COMPAT;
     dlclose(lib);
     return supported;
 }
@@ -74,7 +77,7 @@ static void missing(char *error, size_t capacity, const char *name)
 static int check_device(VkPhysicalDevice device, PFN_vkGetPhysicalDeviceProperties properties,
                         PFN_vkEnumerateDeviceExtensionProperties extensions, PFN_vkGetPhysicalDeviceFeatures2 features,
                         PFN_vkGetPhysicalDeviceQueueFamilyProperties queues,
-                        int (*maintenance_compat)(void), char *error, size_t capacity)
+                        int (*compatibility)(void), char *error, size_t capacity)
 {
     VkPhysicalDeviceProperties p;
     properties(device, &p);
@@ -120,7 +123,15 @@ static int check_device(VkPhysicalDevice device, PFN_vkGetPhysicalDeviceProperti
     features(device, &core);
 
     int queue = graphics_queue(device, queues);
-    int compat = (!five.maintenance5 || !six.maintenance6) && maintenance_compat();
+    int needs_mobile = !core.features.textureCompressionBC || !clip.depthClipEnable
+        || !robustness.robustBufferAccess2 || !robustness.nullDescriptor || p.limits.maxPushConstantsSize < 256;
+    int needs_maintenance = !five.maintenance5 || !six.maintenance6;
+    int caps = needs_mobile || needs_maintenance ? compatibility() : 0;
+    int compat = needs_maintenance && (caps & MAINTENANCE_COMPAT);
+    int mobile = needs_mobile && (caps & MOBILE_COMPAT);
+    if (mobile) LOG("DXVK mobile path: decodeBC=%d compactPush=%d coreDepth=%d coreRobust=%d dummyBindings=%d",
+        !core.features.textureCompressionBC, p.limits.maxPushConstantsSize < 256,
+        !clip.depthClipEnable, !robustness.robustBufferAccess2, !robustness.nullDescriptor);
     LOG("DXVK: GPU=%s graphics+compute=%d pushConstants=%u BC=%u depthClip=%u "
         "robustBufferAccess2=%u nullDescriptor=%u maintenance5=%u maintenance6=%u compat=%d",
         p.deviceName, queue, p.limits.maxPushConstantsSize, core.features.textureCompressionBC,
@@ -134,12 +145,15 @@ static int check_device(VkPhysicalDevice device, PFN_vkGetPhysicalDeviceProperti
 #define REQUIRE(condition, name) do { if (!(condition)) { missing(error, capacity, name); ok = 0; } } while (0)
     REQUIRE(queue == 1, queue < 0 ? "queue allocation failed" : "graphics+compute queue");
     REQUIRE(swap, "VK_KHR_swapchain");
-    REQUIRE(depth, "VK_EXT_depth_clip_enable");
-    if (depth) REQUIRE(clip.depthClipEnable, "depthClipEnable");
-    REQUIRE(robust, "VK_EXT_robustness2");
-    if (robust) {
-        REQUIRE(robustness.robustBufferAccess2, "robustBufferAccess2");
-        REQUIRE(robustness.nullDescriptor, "nullDescriptor");
+    if (!mobile) {
+        REQUIRE(depth, "VK_EXT_depth_clip_enable");
+        if (depth) REQUIRE(clip.depthClipEnable, "depthClipEnable");
+        REQUIRE(robust, "VK_EXT_robustness2");
+        if (robust) {
+            REQUIRE(robustness.robustBufferAccess2, "robustBufferAccess2");
+            REQUIRE(robustness.nullDescriptor, "nullDescriptor");
+        }
+        REQUIRE(core.features.textureCompressionBC, "textureCompressionBC");
     }
     if (compat) {
         LOG("DXVK compatibility path: maintenance5=%u maintenance6=%u",
@@ -151,7 +165,9 @@ static int check_device(VkPhysicalDevice device, PFN_vkGetPhysicalDeviceProperti
 
     /* DXVK only waives the 256-byte limit with a descriptor heap enabled.
      * Its driver/config policy is internal. Defer ambiguous cases to DXVK. */
-    if (p.limits.maxPushConstantsSize < 256) {
+    if (mobile) {
+        REQUIRE(p.limits.maxPushConstantsSize >= 128, "maxPushConstantsSize<128");
+    } else if (p.limits.maxPushConstantsSize < 256) {
         if (heap && five.maintenance5 && six.maintenance6) {
             LOG("DXVK: push constant limit depends on descriptor heap selection");
         } else {
@@ -211,7 +227,7 @@ static int probe(PFN_vkGetInstanceProcAddr get, char *error, size_t capacity)
         } else {
             for (uint32_t i = 0; i < count; ++i) {
                 if (check_device(devices[i], properties, extensions, features, queues,
-                                 has_maintenance_compat, error, capacity)) {
+                                 dxvk_compatibility, error, capacity)) {
                     supported = 1;
                     break;
                 }

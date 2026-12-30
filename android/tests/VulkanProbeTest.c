@@ -50,6 +50,7 @@ static void features(VkPhysicalDevice device, VkPhysicalDeviceFeatures2 *f)
 #define DXVK_FEATURE(group, name) group.name = enabled(#name)
 #include "../native/dxvk_required.inc"
 #undef DXVK_FEATURE
+    core.features.textureCompressionBC = enabled("textureCompressionBC");
     f->features = core.features;
     unsigned seen = 0;
     for (VkBaseOutStructure *p = f->pNext; p; p = p->pNext) {
@@ -123,6 +124,19 @@ int main(void)
     CHECK(strstr(error, "VK_EXT_depth_clip_enable") && strstr(error, "VK_EXT_robustness2"));
     CHECK(accepts(all | HEAP, NULL));
     CHECK(!accepts(base | HEAP, NULL));
+    compat = MOBILE_COMPAT;
+    CHECK(!accepts(base, NULL));
+    CHECK(accepts(all, "textureCompressionBC"));
+    compat |= MAINTENANCE_COMPAT;
+    CHECK(accepts(SWAP, "textureCompressionBC"));
+    CHECK(accepts(all, "nullDescriptor"));
+    CHECK(accepts(all, "robustBufferAccess2"));
+    CHECK(accepts(all, "depthClipEnable"));
+    CHECK(!accepts(SWAP, "robustBufferAccess") && strstr(error, "robustBufferAccess"));
+    CHECK(!accepts(SWAP, "depthClamp") && strstr(error, "depthClamp"));
+    CHECK(!accepts(SWAP, "geometryShader"));
+    limit = 127;
+    CHECK(!accepts(all, NULL) && strstr(error, "maxPushConstantsSize"));
     limit = 256;
     api = VK_API_VERSION_1_2;
     CHECK(!accepts(all, NULL));

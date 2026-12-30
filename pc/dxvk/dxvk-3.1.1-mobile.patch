@@ -1,0 +1,670 @@
+diff --git a/src/d3d9/d3d9.sym b/src/d3d9/d3d9.sym
+index b698b4d..dcf136d 100644
+--- a/src/d3d9/d3d9.sym
++++ b/src/d3d9/d3d9.sym
+@@ -22,6 +22,7 @@
+     Direct3DCreate9On12Ex;
+     dxvk_android_set_window;
+     dxvk_android_maintenance_compat;
++    dxvk_android_mobile_compat;
+ 
+   local:
+     *;
+diff --git a/src/d3d9/d3d9_common_texture.cpp b/src/d3d9/d3d9_common_texture.cpp
+index 9d5fe38..f8f6a70 100644
+--- a/src/d3d9/d3d9_common_texture.cpp
++++ b/src/d3d9/d3d9_common_texture.cpp
+@@ -439,7 +439,8 @@ namespace dxvk {
+       imageInfo.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+ 
+       imageInfo.viewFormatCount = 2;
+-      imageInfo.viewFormats     = m_mapping.Formats;
++      static constexpr VkFormat decodedViews[] = { VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB };
++      imageInfo.viewFormats = m_mapping.decodeBC() ? decodedViews : m_mapping.Formats;
+     }
+ 
+     const bool isRT = m_desc.Usage & D3DUSAGE_RENDERTARGET;
+diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
+index 9b72bb2..c421033 100644
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -30,6 +30,8 @@
+ #pragma fenv_access (on)
+ #endif
+ 
++#include "d3d9_bc.h"
++
+ namespace dxvk {
+ 
+   D3D9DeviceEx::D3D9DeviceEx(
+@@ -1148,6 +1150,9 @@ namespace dxvk {
+ 
+     if (pRenderTarget == pDestSurface)
+       return D3D_OK;
++    // A decoded GPU image cannot be read back into a BC-sized allocation.
++    if (GetCommonTexture(dst)->GetFormatMapping().decodeBC())
++      return D3DERR_INVALIDCALL;
+ 
+     D3D9CommonTexture* dstTexInfo = GetCommonTexture(dst);
+     D3D9CommonTexture* srcTexInfo = GetCommonTexture(src);
+@@ -5050,6 +5055,8 @@ namespace dxvk {
+     // Skip readback if we discard is specified. We can only do this for textures that have an associated Vulkan image.
+     // Any other texture might write to the Vulkan staging buffer directly. (GetBackbufferData for example)
+     needsReadback &= pResource->GetImage() != nullptr || !(Flags & D3DLOCK_DISCARD);
++    if (needsReadback && formatMapping.decodeBC())
++      return D3DERR_INVALIDCALL;
+     pResource->SetNeedsReadback(Subresource, false);
+ 
+     if (unlikely(pResource->GetMapMode() == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED || needsReadback)) {
+@@ -5249,6 +5256,7 @@ namespace dxvk {
+ 
+     // The texture converter cannot handle converting back. So just keep textures in memory as a workaround.
+     shouldToss &= pResource->GetFormatMapping().ConversionFormatInfo.FormatType == D3D9ConversionFormat_None;
++    shouldToss &= !pResource->GetFormatMapping().decodeBC();
+ 
+     if (shouldToss)
+       pResource->DestroyBuffer();
+@@ -5355,12 +5363,25 @@ namespace dxvk {
+       // Get the mapping pointer from MapTexture to map the texture and keep track of that
+       // in case it is unmappable.
+       const void* mapPtr = MapTexture(pSrcTexture, SrcSubresource);
+-      VkDeviceSize dirtySize = extentBlockCount.width * extentBlockCount.height * extentBlockCount.depth * formatInfo->elementSize;
++      auto& mapping = pDestTexture->GetFormatMapping();
++      bool decode = mapping.decodeBC();
++      VkDeviceSize dirtySize = decode
++        ? VkDeviceSize(alignedExtent.width) * alignedExtent.height * alignedExtent.depth * 4
++        : VkDeviceSize(extentBlockCount.width) * extentBlockCount.height * extentBlockCount.depth * formatInfo->elementSize;
+       D3D9BufferSlice slice = AllocStagingBuffer(dirtySize);
+-      const void* srcData = reinterpret_cast<const uint8_t*>(mapPtr) + copySrcOffset;
+-      util::packImageData(
+-        slice.mapPtr, srcData, extentBlockCount, formatInfo->elementSize,
+-        pitch, pitch * srcTexLevelExtentBlockCount.height);
++      auto srcData = reinterpret_cast<const uint8_t*>(mapPtr) + copySrcOffset;
++      if (decode) {
++        unsigned mode = mapping.Format == VK_FORMAT_BC1_RGBA_UNORM_BLOCK ? 1
++                      : mapping.Format == VK_FORMAT_BC2_UNORM_BLOCK ? 2
++                      : mapping.Format == VK_FORMAT_BC3_UNORM_BLOCK ? 3
++                      : mapping.Format == VK_FORMAT_BC4_UNORM_BLOCK ? 4 : 5;
++        bc::decode(mode, srcData, pitch, pitch * srcTexLevelExtentBlockCount.height,
++          reinterpret_cast<uint8_t*>(slice.mapPtr), alignedExtent.width, alignedExtent.height, alignedExtent.depth);
++      } else {
++        util::packImageData(
++          slice.mapPtr, srcData, extentBlockCount, formatInfo->elementSize,
++          pitch, pitch * srcTexLevelExtentBlockCount.height);
++      }
+ 
+       VkFormat packedDSFormat = GetPackedDepthStencilFormat(pDestTexture->Desc()->Format);
+ 
+diff --git a/src/d3d9/d3d9_format.cpp b/src/d3d9/d3d9_format.cpp
+index 11fb4ac..cfef653 100644
+--- a/src/d3d9/d3d9_format.cpp
++++ b/src/d3d9/d3d9_format.cpp
+@@ -486,6 +486,7 @@ namespace dxvk {
+     const bool     isIntel  = vendorId == uint32_t(DxvkGpuVendor::Intel);
+ 
+     // NVIDIA does not natively support any DF formats
++    m_nativeBC = adapter->supportsBC();
+     m_dfSupport = !isNvidia ? options.supportDFFormats : false;
+     m_x4r4g4b4Support = options.supportX4R4G4B4;
+     // W11V11U10 is only supported by D3D8
+@@ -525,6 +526,13 @@ namespace dxvk {
+   D3D9_VK_FORMAT_MAPPING D3D9VkFormatTable::GetFormatMapping(
+           D3D9Format          Format) const {
+     D3D9_VK_FORMAT_MAPPING mapping = ConvertFormatUnfixed(Format);
++    // Keep compressed pitches and lock semantics. Only the GPU image is RGBA.
++    if (!m_nativeBC && mapping.Format >= VK_FORMAT_BC1_RGBA_UNORM_BLOCK
++                    && mapping.Format <= VK_FORMAT_BC5_UNORM_BLOCK) {
++      mapping.ConversionFormatInfo.Format = VK_FORMAT_R8G8B8A8_UNORM;
++      if (mapping.FormatSrgb != VK_FORMAT_UNDEFINED)
++        mapping.ConversionFormatInfo.FormatSrgb = VK_FORMAT_R8G8B8A8_SRGB;
++    }
+ 
+     if (Format == D3D9Format::X4R4G4B4 && !m_x4r4g4b4Support)
+       return D3D9_VK_FORMAT_MAPPING();
+diff --git a/src/d3d9/d3d9_format.h b/src/d3d9/d3d9_format.h
+index 3f2c417..a1fa851 100644
+--- a/src/d3d9/d3d9_format.h
++++ b/src/d3d9/d3d9_format.h
+@@ -179,6 +179,11 @@ namespace dxvk {
+     D3D9_CONVERSION_FORMAT_INFO ConversionFormatInfo = { };
+ 
+     bool IsValid() const { return Format != VK_FORMAT_UNDEFINED; }
++
++    bool decodeBC() const {
++      return ConversionFormatInfo.Format == VK_FORMAT_R8G8B8A8_UNORM
++          && Format >= VK_FORMAT_BC1_RGBA_UNORM_BLOCK && Format <= VK_FORMAT_BC5_UNORM_BLOCK;
++    }
+   };
+ 
+   D3D9_VK_FORMAT_MAPPING ConvertFormatUnfixed(D3D9Format Format);
+@@ -238,6 +243,7 @@ namespace dxvk {
+     bool m_d16s8Support;
+ 
+     bool m_dfSupport;
++    bool m_nativeBC;
+     bool m_x4r4g4b4Support;
+     bool m_w11v11u10Support;
+     bool m_d16lockableSupport;
+diff --git a/src/dxvk/dxvk_adapter.h b/src/dxvk/dxvk_adapter.h
+index 79e1787..3471923 100644
+--- a/src/dxvk/dxvk_adapter.h
++++ b/src/dxvk/dxvk_adapter.h
+@@ -172,6 +172,10 @@ namespace dxvk {
+      */
+     bool isCompatible(std::string& error);
+ 
++    bool supportsBC() const {
++      return m_capabilities.getFeatures().core.features.textureCompressionBC;
++    }
++
+     /**
+      * \brief Retrieves memory heap info
+      * 
+diff --git a/src/dxvk/dxvk_context.cpp b/src/dxvk/dxvk_context.cpp
+index 35301e8..eb84a6b 100644
+--- a/src/dxvk/dxvk_context.cpp
++++ b/src/dxvk/dxvk_context.cpp
+@@ -4078,6 +4078,9 @@ namespace dxvk {
+ 
+     auto& imagePlane1Descriptor = descriptors[2u];
+     imagePlane1Descriptor.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
++    // Unused stencil binding still needs a valid view on legacy drivers.
++    if (!m_device->features().extRobustness2.nullDescriptor)
++      imagePlane1Descriptor.descriptor = imagePlane0Descriptor.descriptor;
+ 
+     if (imageSubresource.aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) {
+       imageViewInfo.aspects = VK_IMAGE_ASPECT_STENCIL_BIT;
+@@ -4607,6 +4610,9 @@ namespace dxvk {
+ 
+     auto& imagePlane1Descriptor = descriptors[1u];
+     imagePlane1Descriptor.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
++    // Unused stencil binding still needs a valid view on legacy drivers.
++    if (!m_device->features().extRobustness2.nullDescriptor)
++      imagePlane1Descriptor.descriptor = imagePlane0Descriptor.descriptor;
+ 
+     if (views.srcStencilView)
+       imagePlane1Descriptor.descriptor = views.srcStencilView->getDescriptor();
+@@ -5460,6 +5466,9 @@ namespace dxvk {
+       while (n < descriptors.size()) {
+         auto& descriptor = descriptors.at(n++);
+         descriptor.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
++        // The shader only writes mipCount entries.
++        if (!m_device->features().extRobustness2.nullDescriptor)
++          descriptor.descriptor = descriptors[1].descriptor;
+       }
+ 
+       m_cmd->bindResources(DxvkCmdBuffer::ExecBuffer,
+@@ -5714,6 +5723,9 @@ namespace dxvk {
+ 
+     auto& imagePlane1Descriptor = descriptors[1u];
+     imagePlane1Descriptor.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
++    // Unused stencil binding still needs a valid view on legacy drivers.
++    if (!m_device->features().extRobustness2.nullDescriptor)
++      imagePlane1Descriptor.descriptor = imagePlane0Descriptor.descriptor;
+ 
+     if (views.srcStencilView)
+       imagePlane1Descriptor.descriptor = views.srcStencilView->getDescriptor();
+@@ -7083,6 +7095,75 @@ namespace dxvk {
+   }
+ 
+ 
++  DxvkLegacyDescriptor DxvkContext::emptyBuffer(bool storage, bool texel) {
++    auto& buffer = m_emptyBuffers[storage];
++    if (!buffer) {
++      DxvkBufferCreateInfo info = { };
++      info.size = MaxUniformBufferSize;
++      info.usage = storage
++        ? VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT
++        : VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT;
++      info.stages = m_device->getShaderPipelineStages();
++      info.access = storage ? VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT
++                            : VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_UNIFORM_READ_BIT;
++      buffer = m_device->createBuffer(info, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
++      std::memset(buffer->mapPtr(0), 0, info.size);
++    }
++    m_cmd->track(buffer, storage ? DxvkAccess::Write : DxvkAccess::Read);
++    if (!texel) {
++      const auto& limits = m_device->properties().core.properties.limits;
++      return buffer->getDescriptor(0, std::min<VkDeviceSize>(MaxUniformBufferSize,
++        storage ? limits.maxStorageBufferRange : limits.maxUniformBufferRange));
++    }
++
++    auto& view = m_emptyTexels[storage];
++    if (!view) {
++      DxvkBufferViewKey key = { };
++      key.usage = storage ? VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT : VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT;
++      key.format = VK_FORMAT_R32_UINT;
++      key.size = MaxUniformBufferSize;
++      view = buffer->createView(key);
++    }
++    return view->getDescriptor(false)->legacy;
++  }
++
++
++  DxvkLegacyDescriptor DxvkContext::emptyImage(VkImageViewType type, bool storage, bool ms) {
++    if (uint32_t(type) > VK_IMAGE_VIEW_TYPE_CUBE_ARRAY)
++      throw DxvkError("Unsupported empty image view type");
++    auto& view = m_emptyImages[uint32_t(type) + 7 * storage + 14 * ms];
++    if (!view) {
++      bool cube = type == VK_IMAGE_VIEW_TYPE_CUBE || type == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY;
++      DxvkImageCreateInfo info = { };
++      info.type = type == VK_IMAGE_VIEW_TYPE_3D ? VK_IMAGE_TYPE_3D :
++                  type == VK_IMAGE_VIEW_TYPE_1D || type == VK_IMAGE_VIEW_TYPE_1D_ARRAY ? VK_IMAGE_TYPE_1D : VK_IMAGE_TYPE_2D;
++      info.format = VK_FORMAT_R8G8B8A8_UNORM;
++      info.flags = cube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0;
++      info.sampleCount = ms ? VK_SAMPLE_COUNT_4_BIT : VK_SAMPLE_COUNT_1_BIT;
++      info.extent = { 1, 1, 1 };
++      info.numLayers = cube ? 6 : 1;
++      info.mipLevels = 1;
++      info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | (storage ? VK_IMAGE_USAGE_STORAGE_BIT : VK_IMAGE_USAGE_SAMPLED_BIT);
++      info.stages = VK_PIPELINE_STAGE_TRANSFER_BIT | m_device->getShaderPipelineStages();
++      info.access = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT | (storage ? VK_ACCESS_SHADER_WRITE_BIT : 0);
++      info.layout = VK_IMAGE_LAYOUT_GENERAL;
++      auto image = m_device->createImage(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
++      initImage(image, VK_IMAGE_LAYOUT_UNDEFINED);
++
++      DxvkImageViewKey key = { };
++      key.viewType = type;
++      key.format = info.format;
++      key.usage = storage ? VK_IMAGE_USAGE_STORAGE_BIT : VK_IMAGE_USAGE_SAMPLED_BIT;
++      key.aspects = VK_IMAGE_ASPECT_COLOR_BIT;
++      key.mipCount = 1;
++      key.layerCount = info.numLayers;
++      view = image->createView(key);
++    }
++    m_cmd->track(view->image(), storage ? DxvkAccess::Write : DxvkAccess::Read);
++    return view->getDescriptor()->legacy;
++  }
++
++
+   template<VkPipelineBindPoint BindPoint, bool AlwaysTrack>
+   void DxvkContext::updateDescriptorSetsBindings(const DxvkPipelineBindings* layout) {
+     constexpr bool TrackBindings = AlwaysTrack || BindPoint == VK_PIPELINE_BIND_POINT_COMPUTE;
+@@ -7258,6 +7339,19 @@ namespace dxvk {
+                 /* nothing to do */;
+             }
+           }
++          if (unlikely(!m_device->features().extRobustness2.nullDescriptor)) {
++            auto type = binding.getDescriptorType();
++            if (binding.isUniformBuffer() || type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER || type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
++              if (!descriptorInfo.buffer.buffer)
++                descriptorInfo = emptyBuffer(type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, false);
++            } else if (type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE || type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) {
++              if (!descriptorInfo.image.imageView)
++                descriptorInfo = emptyImage(binding.getViewType(), type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, binding.isMultisampled());
++            } else if (type == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER || type == VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER) {
++              if (!descriptorInfo.bufferView)
++                descriptorInfo = emptyBuffer(type == VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, true);
++            }
++          }
+         }
+ 
+         if (m_features.test(DxvkContextFeature::DescriptorTemplates)) {
+@@ -7866,9 +7960,11 @@ namespace dxvk {
+ 
+         m_cmd->track(m_state.vi.vertexBuffers[binding].buffer(), DxvkAccess::Read);
+       } else {
+-        buffers[i] = VK_NULL_HANDLE;
+-        offsets[i] = 0;
+-        lengths[i] = 0;
++        auto zero = m_device->features().extRobustness2.nullDescriptor
++          ? DxvkResourceBufferInfo { } : m_common->dummyResources().bufferInfo();
++        buffers[i] = zero.buffer;
++        offsets[i] = zero.offset;
++        lengths[i] = zero.size;
+         strides[i] = 0;
+       }
+     }
+@@ -8285,7 +8381,8 @@ namespace dxvk {
+     // Without maintenance6 a null index binding is invalid. All indices
+     // would read as zero, so skip this degenerate draw.
+     if (Indexed && !m_state.vi.indexBuffer.length()
+-     && !m_device->features().khrMaintenance6.maintenance6)
++     && (!m_device->features().khrMaintenance6.maintenance6
++      || !m_device->features().extRobustness2.nullDescriptor))
+       return false;
+ 
+     if (m_flags.test(DxvkContextFlag::GpDirtyPipeline)) {
+diff --git a/src/dxvk/dxvk_context.h b/src/dxvk/dxvk_context.h
+index 2d73c55..042910c 100644
+--- a/src/dxvk/dxvk_context.h
++++ b/src/dxvk/dxvk_context.h
+@@ -1386,6 +1386,13 @@ namespace dxvk {
+       std::vector<DxvkLegacyDescriptor> infos;
+     } m_legacyDescriptors;
+ 
++    // Per-context substitutes for null descriptors on mobile Vulkan drivers.
++    std::array<Rc<DxvkImageView>, 28> m_emptyImages;
++    std::array<Rc<DxvkBufferView>, 2> m_emptyTexels;
++    std::array<Rc<DxvkBuffer>, 2> m_emptyBuffers;
++    DxvkLegacyDescriptor emptyImage(VkImageViewType type, bool storage, bool ms);
++    DxvkLegacyDescriptor emptyBuffer(bool storage, bool texel);
++
+     std::array<Rc<DxvkSampler>, MaxNumSamplerSlots> m_samplers;
+     std::array<DxvkBufferSlice, MaxNumUniformBufferSlots> m_uniformBuffers;
+     std::array<DxvkViewPair, MaxNumResourceSlots> m_resources;
+diff --git a/src/dxvk/dxvk_device.cpp b/src/dxvk/dxvk_device.cpp
+index eeeb9b9..87364b8 100644
+--- a/src/dxvk/dxvk_device.cpp
++++ b/src/dxvk/dxvk_device.cpp
+@@ -32,6 +32,12 @@ namespace dxvk {
+     m_objects           (this),
+     m_checkpoints       (this),
+     m_submissionQueue   (this, queueCallback) {
++    Logger::info(str::format("Android D3D9: BC=", m_features.core.features.textureCompressionBC,
++      " pushLimit=", m_properties.core.properties.limits.maxPushConstantsSize,
++      " depthClip=", m_features.extDepthClipEnable.depthClipEnable,
++      " nullDescriptors=", m_features.extRobustness2.nullDescriptor,
++      " robust2=", m_features.extRobustness2.robustBufferAccess2));
++
+     /* Android: without graphics pipeline libraries each new pipeline is compiled while the game waits.
+        The driver's own cache, kept on disk, makes the same pipelines cheap on later runs. */
+     if (const char* path = std::getenv("ME_PC_PIPELINE_CACHE")) {
+@@ -297,7 +303,10 @@ namespace dxvk {
+     // Without graphicsPipelineLibraryIndependentInterpolationDecoration, we
+     // cannot use this effectively in many games since no client API provides
+     // interpoation qualifiers in vertex shaders.
+-    return m_features.extGraphicsPipelineLibrary.graphicsPipelineLibrary
++    // Independent stage layouts reserve the full 256-byte range.
++    return m_properties.core.properties.limits.maxPushConstantsSize >= MaxTotalPushDataSize
++        && m_features.extDepthClipEnable.depthClipEnable
++        && m_features.extGraphicsPipelineLibrary.graphicsPipelineLibrary
+         && m_properties.extGraphicsPipelineLibrary.graphicsPipelineLibraryIndependentInterpolationDecoration
+         && m_options.enableGraphicsPipelineLibrary != Tristate::False;
+   }
+diff --git a/src/dxvk/dxvk_device_info.cpp b/src/dxvk/dxvk_device_info.cpp
+index 7cc7105..dce66e7 100644
+--- a/src/dxvk/dxvk_device_info.cpp
++++ b/src/dxvk/dxvk_device_info.cpp
+@@ -489,10 +489,16 @@ namespace dxvk {
+   void DxvkDeviceCapabilities::disableUnusedFeatures(
+     const DxvkInstance&               instance,
+           bool                        safeMode) {
++    // Mobile D3D9: use core depth clamping if independent clipping is absent.
++    if (!m_featuresSupported.extDepthClipEnable.depthClipEnable)
++      m_featuresSupported.extExtendedDynamicState3.extendedDynamicState3DepthClipEnable = VK_FALSE;
++
+     // Heap mappings require 64-bit pipeline flags. Descriptor buffers use
+     // maintenance6 commands. Keep both off on legacy Android drivers.
+     if (!m_featuresSupported.khrMaintenance5.maintenance5
+-     || !m_featuresSupported.khrMaintenance6.maintenance6) {
++     || !m_featuresSupported.khrMaintenance6.maintenance6
++     || !m_featuresSupported.extRobustness2.nullDescriptor
++     || m_properties.core.properties.limits.maxPushConstantsSize < MaxTotalPushDataSize) {
+       m_featuresSupported.extDescriptorHeap.descriptorHeap = VK_FALSE;
+       m_featuresSupported.extDescriptorBuffer.descriptorBuffer = VK_FALSE;
+     }
+@@ -778,8 +784,8 @@ namespace dxvk {
+     if (!missing.empty())
+       return missing;
+ 
+-    if (!m_featuresEnabled.extDescriptorHeap.descriptorHeap && m_properties.core.properties.limits.maxPushConstantsSize < MaxTotalPushDataSize)
+-      return str::format("Device does not support ", MaxTotalPushDataSize, " of push data");
++    if (!m_featuresEnabled.extDescriptorHeap.descriptorHeap && m_properties.core.properties.limits.maxPushConstantsSize < 128u)
++      return std::string("Device does not support 128 bytes of push data");
+ 
+     return std::nullopt;
+   }
+@@ -879,7 +885,7 @@ namespace dxvk {
+       ENABLE_FEATURE(core.features, shaderResourceResidency, false),
+       ENABLE_FEATURE(core.features, shaderResourceMinLod, false),
+       ENABLE_FEATURE(core.features, tessellationShader, false),
+-      ENABLE_FEATURE(core.features, textureCompressionBC, true),
++      ENABLE_FEATURE(core.features, textureCompressionBC, false),
+       ENABLE_FEATURE(core.features, variableMultisampleRate, false),
+       ENABLE_FEATURE(core.features, vertexPipelineStoresAndAtomics, false),
+       ENABLE_FEATURE(core.features, wideLines, false),
+@@ -943,7 +949,7 @@ namespace dxvk {
+       ENABLE_EXT_FEATURE(extCustomBorderColor, customBorderColorWithoutFormat, false),
+ 
+       /* Depth clip matches D3D semantics where depth clamp does not */
+-      ENABLE_EXT_FEATURE(extDepthClipEnable, depthClipEnable, true),
++      ENABLE_EXT_FEATURE(extDepthClipEnable, depthClipEnable, false),
+ 
+       /* Controls depth bias behaviour with emulated depth formats */
+       ENABLE_EXT_FEATURE(extDepthBiasControl, depthBiasControl, false),
+@@ -999,9 +1005,9 @@ namespace dxvk {
+       ENABLE_EXT_FEATURE(extPageableDeviceLocalMemory, pageableDeviceLocalMemory, false),
+ 
+       /* Robustness, all features effectively required for correctness */
+-      ENABLE_EXT_FEATURE(extRobustness2, robustBufferAccess2, true),
++      ENABLE_EXT_FEATURE(extRobustness2, robustBufferAccess2, false),
+       ENABLE_EXT_FEATURE(extRobustness2, robustImageAccess2, false),
+-      ENABLE_EXT_FEATURE(extRobustness2, nullDescriptor, true),
++      ENABLE_EXT_FEATURE(extRobustness2, nullDescriptor, false),
+ 
+       /* Sample locations, used to "disable" MSAA rendering */
+       ENABLE_EXT(extSampleLocations, false),
+diff --git a/src/dxvk/dxvk_graphics.cpp b/src/dxvk/dxvk_graphics.cpp
+index c5f187c..f39300d 100644
+--- a/src/dxvk/dxvk_graphics.cpp
++++ b/src/dxvk/dxvk_graphics.cpp
+@@ -585,10 +585,11 @@ namespace dxvk {
+     rsInfo.polygonMode              = state.rs.polygonMode();
+     rsInfo.lineWidth                = 1.0f;
+ 
+-    // Set up depth clip state. Require depth clip support,
+-    // this is *not* equivalent to disabling depth clamp.
+-    rsDepthClipInfo.pNext = std::exchange(rsInfo.pNext, &rsDepthClipInfo);
+     rsDepthClipInfo.depthClipEnable = state.rs.depthClipEnable();
++    if (device->features().extDepthClipEnable.depthClipEnable)
++      rsDepthClipInfo.pNext = std::exchange(rsInfo.pNext, &rsDepthClipInfo);
++    else
++      rsInfo.depthClampEnable = !state.rs.depthClipEnable();
+ 
+     // Set up conservative rasterization if requested by the application.
+     if (state.rs.conservativeMode() != VK_CONSERVATIVE_RASTERIZATION_MODE_DISABLED_EXT) {
+diff --git a/src/dxvk/dxvk_pipelayout.cpp b/src/dxvk/dxvk_pipelayout.cpp
+index 3a2ab74..1ad038f 100644
+--- a/src/dxvk/dxvk_pipelayout.cpp
++++ b/src/dxvk/dxvk_pipelayout.cpp
+@@ -278,7 +278,7 @@ namespace dxvk {
+       auto copySrc = (e.isResource ? resPtr : srcPtr) + e.srcDwordOffset;
+ 
+       #if defined(DXVK_ARCH_X86) && (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER))
+-      // Optimize for small copies (typically ≤32 bytes), and use
++      // Optimize for small copies (typically в‰¤32 bytes), and use
+       // the fact that all blocks are at least dword-aligned
+       uint32_t dwordIndex = 0u;
+ 
+@@ -385,6 +385,10 @@ namespace dxvk {
+     VkPushConstantRange pushConstantRange = { };
+     pushConstantRange.stageFlags = m_pushData.mergedBlock.getStageMask();
+     pushConstantRange.size = m_pushData.mergedBlock.getSize();
++    auto limit = m_device->properties().core.properties.limits.maxPushConstantsSize;
++    if (pushConstantRange.size > limit)
++      throw DxvkError(str::format("Packed push constants require ", pushConstantRange.size,
++        " bytes, driver limit is ", limit));
+ 
+     VkPipelineLayoutCreateInfo layoutInfo = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
+ 
+diff --git a/src/dxvk/dxvk_swapchain_blitter.cpp b/src/dxvk/dxvk_swapchain_blitter.cpp
+index 4b04f71..9bc3b65 100644
+--- a/src/dxvk/dxvk_swapchain_blitter.cpp
++++ b/src/dxvk/dxvk_swapchain_blitter.cpp
+@@ -62,6 +62,45 @@ namespace dxvk {
+         srcView->image()->info().extent.height };
+     }
+ 
++    // Gamma, HUD and cursor descriptors are part of every blit layout,
++    // even when specialization constants disable their shader branches.
++    if (!m_device->features().extRobustness2.nullDescriptor) {
++      for (uint32_t i = 0; i < 2; i++) {
++        if (!m_emptyPresent[i]) {
++          DxvkBufferCreateInfo upload = { };
++          upload.size = 4;
++          upload.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
++          upload.stages = VK_PIPELINE_STAGE_TRANSFER_BIT;
++          upload.access = VK_ACCESS_TRANSFER_READ_BIT;
++          auto buffer = m_device->createBuffer(upload,
++            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
++          std::memset(buffer->mapPtr(0), 0, 4);
++
++          DxvkImageCreateInfo info = { };
++          info.type = i ? VK_IMAGE_TYPE_2D : VK_IMAGE_TYPE_1D;
++          info.format = VK_FORMAT_R8G8B8A8_UNORM;
++          info.sampleCount = VK_SAMPLE_COUNT_1_BIT;
++          info.extent = { 1, 1, 1 };
++          info.numLayers = info.mipLevels = 1;
++          info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
++          info.stages = VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
++          info.access = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
++          info.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
++          auto image = m_device->createImage(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
++          uploadTexture(ctx, image, buffer);
++
++          DxvkImageViewKey key = { };
++          key.viewType = i ? VK_IMAGE_VIEW_TYPE_2D : VK_IMAGE_VIEW_TYPE_1D;
++          key.format = info.format;
++          key.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
++          key.aspects = VK_IMAGE_ASPECT_COLOR_BIT;
++          key.mipCount = key.layerCount = 1;
++          m_emptyPresent[i] = image->createView(key);
++        }
++        ctx->track(m_emptyPresent[i]->image(), DxvkAccess::Read);
++      }
++    }
++
+     if (m_gammaBuffer)
+       uploadGammaImage(ctx);
+ 
+@@ -350,6 +389,12 @@ namespace dxvk {
+       cursorDescriptor.descriptor = m_cursorView->getDescriptor();
+     }
+ 
++    if (!m_device->features().extRobustness2.nullDescriptor) {
++      if (!gammaDescriptor.descriptor) gammaDescriptor.descriptor = m_emptyPresent[0]->getDescriptor();
++      if (!hudDescriptor.descriptor) hudDescriptor.descriptor = m_emptyPresent[1]->getDescriptor();
++      if (!cursorDescriptor.descriptor) cursorDescriptor.descriptor = m_emptyPresent[1]->getDescriptor();
++    }
++
+     PushConstants args = { };
+     args.srcOffset = srcRect.offset;
+     args.srcExtent = srcRect.extent;
+diff --git a/src/dxvk/dxvk_swapchain_blitter.h b/src/dxvk/dxvk_swapchain_blitter.h
+index a863a4f..cad8b66 100644
+--- a/src/dxvk/dxvk_swapchain_blitter.h
++++ b/src/dxvk/dxvk_swapchain_blitter.h
+@@ -219,6 +219,7 @@ namespace dxvk {
+     Rc<hud::Hud>        m_hud;
+ 
+     dxvk::mutex         m_mutex;
++    Rc<DxvkImageView>   m_emptyPresent[2];
+     Rc<DxvkBuffer>      m_gammaBuffer;
+     Rc<DxvkImage>       m_gammaImage;
+     Rc<DxvkImageView>   m_gammaView;
+diff --git a/src/dxvk/dxvk_unbound.cpp b/src/dxvk/dxvk_unbound.cpp
+index 4c62d36..3d64e62 100644
+--- a/src/dxvk/dxvk_unbound.cpp
++++ b/src/dxvk/dxvk_unbound.cpp
+@@ -64,8 +64,9 @@ namespace dxvk {
+                     | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT
+                     | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
+                     | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT
+-                    | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT
+-                    | VK_BUFFER_USAGE_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT;
++                    | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT;
++    if (m_device->features().extTransformFeedback.transformFeedback)
++      info.usage |= VK_BUFFER_USAGE_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT;
+     info.stages     = VK_PIPELINE_STAGE_TRANSFER_BIT
+                     | m_device->getShaderPipelineStages();
+     info.access     = VK_ACCESS_UNIFORM_READ_BIT
+diff --git a/src/wsi/android/wsi_platform_android.cpp b/src/wsi/android/wsi_platform_android.cpp
+index 82f7168..5a80840 100644
+--- a/src/wsi/android/wsi_platform_android.cpp
++++ b/src/wsi/android/wsi_platform_android.cpp
+@@ -17,6 +17,10 @@
+ 
+ static std::atomic<ANativeWindow*> g_androidWindow { nullptr };
+ 
++extern "C" __attribute__((visibility("default"))) int dxvk_android_mobile_compat() {
++  return 1;
++}
++
+ extern "C" __attribute__((visibility("default"))) int dxvk_android_maintenance_compat() {
+   return 1;
+ }
+diff --git a/src/d3d9/d3d9_bc.h b/src/d3d9/d3d9_bc.h
+new file mode 100644
+--- /dev/null
++++ b/src/d3d9/d3d9_bc.h
+@@ -0,0 +1,79 @@
++#pragma once
++#include <stdint.h>
++
++namespace dxvk::bc {
++  // D3D9 UNORM BC1-5, little-endian bit streams. No unaligned word loads.
++  inline uint64_t bits(const uint8_t* src, unsigned count) {
++    uint64_t v = 0;
++    for (unsigned i = 0; i < count; i++)
++      v |= uint64_t(src[i]) << (8 * i);
++    return v;
++  }
++
++  inline void channel(const uint8_t* src, uint8_t* dst) {
++    uint8_t table[8] = { src[0], src[1], 0, 0, 0, 0, 0, 255 };
++    unsigned n = src[0] > src[1] ? 7 : 5;
++    for (unsigned i = 1; i < n; i++)
++      table[i + 1] = ((n - i) * src[0] + i * src[1]) / n;
++    uint64_t indices = bits(src + 2, 6);
++    for (unsigned i = 0; i < 16; i++, indices >>= 3)
++      dst[4 * i] = table[indices & 7];
++  }
++
++  inline void block(unsigned mode, const uint8_t* src, uint8_t* rgba) {
++    if (mode >= 4) {
++      for (unsigned i = 0; i < 16; i++) {
++        rgba[4*i+1] = rgba[4*i+2] = 0;
++        rgba[4*i+3] = 255;
++      }
++      channel(src, rgba);
++      if (mode == 5) channel(src + 8, rgba + 1);
++      return;
++    }
++    const auto* rgb = src + (mode == 1 ? 0 : 8);
++    uint8_t palette[4][4] = {};
++    for (unsigned i = 0; i < 2; i++) {
++      unsigned c = bits(rgb + 2*i, 2);
++      unsigned r = c >> 11, g = (c >> 5) & 63, b = c & 31;
++      palette[i][0] = (r << 3) | (r >> 2);
++      palette[i][1] = (g << 2) | (g >> 4);
++      palette[i][2] = (b << 3) | (b >> 2);
++      palette[i][3] = 255;
++    }
++    bool transparent = mode == 1 && bits(rgb, 2) <= bits(rgb + 2, 2);
++    for (unsigned j = 0; j < 4; j++) {
++      unsigned a = palette[0][j], b = palette[1][j];
++      palette[2][j] = transparent ? (a + b) / 2 : (2*a + b) / 3;
++      palette[3][j] = transparent ? 0 : (a + 2*b) / 3;
++    }
++    uint32_t indices = bits(rgb + 4, 4);
++    for (unsigned i = 0; i < 16; i++, indices >>= 2)
++      for (unsigned j = 0; j < 4; j++)
++        rgba[4*i+j] = palette[indices & 3][j];
++    if (mode == 2) {
++      for (unsigned i = 0; i < 16; i++)
++        rgba[4*i+3] = 17 * ((src[i/2] >> (4*(i%2))) & 15);
++    } else if (mode == 3) {
++      channel(src, rgba + 3);
++    }
++  }
++
++  inline void decode(unsigned mode, const uint8_t* src, uint64_t pitch, uint64_t slicePitch,
++                     uint8_t* dst, unsigned width, unsigned height, unsigned depth) {
++    unsigned bytes = mode == 1 || mode == 4 ? 8 : 16;
++    for (unsigned z = 0; z < depth; z++) {
++      for (unsigned y = 0; y < height; y += 4) {
++        for (unsigned x = 0; x < width; x += 4) {
++          uint8_t pixels[64];
++          block(mode, src + z*slicePitch + (y/4)*pitch + (x/4)*bytes, pixels);
++          for (unsigned j = 0; j < 4 && y+j < height; j++) {
++            auto* row = dst + ((uint64_t(z)*height + y+j)*width + x)*4;
++            unsigned count = width-x < 4 ? width-x : 4;
++            for (unsigned i = 0; i < count*4; i++)
++              row[i] = pixels[16*j+i];
++          }
++        }
++      }
++    }
++  }
++}

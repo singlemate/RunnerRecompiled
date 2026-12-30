@@ -20,7 +20,6 @@ DXVK_FEATURE(core.features, shaderImageGatherExtended);
 DXVK_FEATURE(core.features, shaderInt16);
 DXVK_FEATURE(core.features, shaderInt64);
 DXVK_FEATURE(core.features, shaderSampledImageArrayDynamicIndexing);
-DXVK_FEATURE(core.features, textureCompressionBC);
 DXVK_FEATURE(vk11, shaderDrawParameters);
 DXVK_FEATURE(vk11, storageBuffer16BitAccess);
 DXVK_FEATURE(vk12, bufferDeviceAddress);

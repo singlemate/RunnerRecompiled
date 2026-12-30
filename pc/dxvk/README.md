@@ -21,6 +21,7 @@ cd dxvk-3.1.1                       # release tarball with submodules
 patch -p1 < dxvk-3.1.1-android.patch  # sources with LF line ends, as in the release tarball
 patch -p1 < dxvk-3.1.1-adreno750-loadop.patch  # optional load_store_op_none, custom driver through libadrenotools
 patch -p1 < dxvk-3.1.1-maintenance-compat.patch
+patch -p1 < dxvk-3.1.1-mobile.patch
 meson setup build-android --cross-file android-arm64.cross.txt --buildtype=release \
   -Denable_dxgi=false -Denable_d3d8=false -Denable_d3d10=false -Denable_d3d11=false \
   -Dnative_sdl2=disabled -Dnative_sdl3=disabled -Dnative_glfw=disabled
@@ -39,10 +40,19 @@ The patched DXVK 3.1.1 source already selects tiled rendering hints for ARM prop
 | --- | --- |
 | `dxvk_instance.h`, `DxvkVulkanApiVersion` | Vulkan 1.3 loader and physical device, instance with surface and Android surface support |
 | `dxvk_device_info.cpp`, `enableQueues` | A nonempty family supporting graphics and compute together |
-| `getFeatureList` | All 46 required core flags in [dxvk_required.inc](../../android/native/dxvk_required.inc), including BC compression, geometry shaders, dual-source blending and descriptor indexing |
-| Required extensions | Swapchain, EXT depth clip enable with depthClipEnable, EXT robustness2 with robustBufferAccess2 and nullDescriptor |
+| `getFeatureList` | All 45 required core flags in [dxvk_required.inc](../../android/native/dxvk_required.inc), including core robustBufferAccess, depthClamp, geometry shaders, dual-source blending and descriptor indexing |
+| Required extensions | Swapchain. Without the mobile patch, also require BC compression, EXT depth clip enable with depthClipEnable and EXT robustness2 with robustBufferAccess2 and nullDescriptor. |
 | Maintenance compatibility patch | Query extension features by name as DXVK does at API 1.3. Missing maintenance5/6 requires the compatibility export. |
-| `checkDeviceCompatibility`, `dxvk_limits.h` | 256 bytes of push constants unless descriptor heaps are enabled. If the driver advertises descriptor heaps and both maintenance features, the final heap decision depends on DXVK configuration and driver policy. A low limit in that case is logged and deferred to DXVK. |
+| `checkDeviceCompatibility`, `dxvk_limits.h` | 128 bytes with the mobile patch. For older builds require 256 bytes or defer to DXVK when descriptor heaps may be available. |
+
+### Experimental D3D9 mobile paths in 0.3.6
+
+The final patch exports `dxvk_android_mobile_compat` version 1. The probe checks the actual packaged library before relaxing a requirement. Look for `DXVK mobile path` in logcat to see which paths were requested.
+
+- If BC support is missing, texture uploads decode DXT1–5 and ATI1/2 (BC1–5 UNORM) to RGBA8 on the CPU. Source pitches and sRGB views are preserved. Decoded GPU textures take about 4–8 times the original compressed space. GPU readback into a compressed allocation is rejected. Compile [test_bc.cpp](test_bc.cpp) with the patched `src/d3d9` on the include path to test the decoder.
+- Below 256 bytes, DXVK disables independent graphics pipeline libraries and descriptor heaps/buffers and packs active push ranges. A layout larger than the driver limit fails explicitly. There is no spill buffer. First-use pipeline compilation can take longer.
+- With core depth clamping, clipping and clamping cannot be selected independently. Check near-plane and far-plane geometry.
+- Without robustBufferAccess2, DXVK uses core robustBufferAccess. Missing nullDescriptor selects ordinary descriptor sets and substitute resources for unbound D3D9 slots, presentation and internal passes. Core robustness and dummy resources cannot guarantee identical out-of-range reads or discarded writes. Check textures, depth, HUD and a second launch.
 
 ### Reproducing #5
 

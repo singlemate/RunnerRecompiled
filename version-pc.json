@@ -1,5 +1,5 @@
 {
-  "versionCode": 15,
-  "versionName": "0.3.5",
-  "notes": "Checks the selected Vulkan driver before launch and handles missing offline networking imports."
+  "versionCode": 16,
+  "versionName": "0.3.6",
+  "notes": "Experimental mobile DXVK fallbacks for BC textures, 128-byte push constants, robustness and depth clipping. Expanded Vulkan preflight."
 }

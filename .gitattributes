@@ -11,3 +11,4 @@ pc/runtime/x86rt_module.h text eol=lf
 pc/runtime/rt_d3d9_idx.h text eol=lf
 # Preserve upstream context lines in the DXVK patch.
 pc/dxvk/dxvk-3.1.1-maintenance-compat.patch text eol=lf whitespace=-blank-at-eol
+pc/dxvk/dxvk-3.1.1-mobile.patch text eol=lf whitespace=-blank-at-eol
