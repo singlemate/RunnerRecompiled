@@ -1,0 +1,44 @@
+name: RunnerBuilder installers
+on:
+  push:
+    branches: [packaging/runnerbuilder-0.3.7]
+    paths: ['packaging/**', '.github/workflows/installers.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify published portable release
+        shell: bash
+        run: |
+          set -eu
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            file=RunnerBuilder-0.3.7-linux-x86_64.tar.gz
+            sha=06eeda3e19e177b539ca8cbbbe5337292ebdf1320b6aa33c1bb6c75f1d4e2dfa
+          else
+            file=RunnerBuilder-0.3.7-macOS.zip
+            sha=79cafd61439e8d7a1ac47a1a85174d57ba3591735dfe3f4ff355c622c238f0f6
+          fi
+          curl -fLsS --retry 3 "https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/$file" -o "$file"
+          echo "$sha  $file" | shasum -a 256 -c -
+          mkdir dist
+          python3 packaging/icon.py
+      - if: runner.os == 'Linux'
+        run: bash packaging/linux.sh
+      - if: runner.os == 'macOS'
+        run: bash packaging/macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
