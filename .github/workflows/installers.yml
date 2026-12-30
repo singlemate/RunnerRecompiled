@@ -1,7 +1,7 @@
 name: RunnerBuilder installers
 on:
   push:
-    branches: [packaging/runnerbuilder-0.3.7]
+    branches: [packaging/desktop-updates]
     paths: ['packaging/**', '.github/workflows/installers.yml']
 permissions:
   contents: read
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest]
+        os: [macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

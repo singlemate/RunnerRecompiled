@@ -2,9 +2,18 @@
 set -euo pipefail
 app=RunnerBuilder.app
 id=io.github.singlemate.runnerbuilder
-pkg=RunnerBuilder-0.3.7-macOS.pkg
+pkg=RunnerBuilder-0.3.7-2-macOS.pkg
 unzip -q RunnerBuilder-0.3.7-macOS.zip
-osacompile -o "$app" packaging/launcher.applescript
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+for arch in arm64 x86_64; do
+    xcrun swiftc -swift-version 5 -target "$arch-apple-macos12.0" -O packaging/Launcher.swift -o "launcher-$arch"
+done
+lipo -create launcher-arm64 launcher-x86_64 -output "$app/Contents/MacOS/RunnerBuilder"
+plist="$app/Contents/Info.plist"
+plutil -create xml1 "$plist"
+plutil -insert CFBundleExecutable -string RunnerBuilder "$plist"
+plutil -insert CFBundlePackageType -string APPL "$plist"
+plutil -insert LSMinimumSystemVersion -string 12.0 "$plist"
 resources="$app/Contents/Resources"
 mv RunnerBuilder-0.3.7-macOS "$resources/RunnerBuilder"
 chmod 755 "$resources/RunnerBuilder/RunnerBuilder.command"
@@ -16,19 +25,21 @@ for n in 16 32 128 256 512; do
 done
 iconutil -c icns runner.iconset -o "$resources/runner.icns"
 plist="$app/Contents/Info.plist"
-plutil -replace CFBundleIconFile -string runner.icns "$plist"
-plutil -replace CFBundleIdentifier -string "$id" "$plist"
-plutil -replace CFBundleName -string RunnerBuilder "$plist"
-plutil -replace CFBundleShortVersionString -string 0.3.7 "$plist"
-plutil -replace CFBundleVersion -string 0.3.7 "$plist"
+plutil -insert CFBundleIconFile -string runner.icns "$plist"
+plutil -insert CFBundleIdentifier -string "$id" "$plist"
+plutil -insert CFBundleName -string RunnerBuilder "$plist"
+plutil -insert CFBundleShortVersionString -string 0.3.7 "$plist"
+plutil -insert CFBundleVersion -string 0.3.7.2 "$plist"
 plutil -lint "$plist"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
-lipo -archs "$app/Contents/MacOS/applet"
-pkgbuild --component "$app" --install-location /Applications --identifier "$id" --version 0.3.7 "dist/$pkg"
+lipo -archs "$app/Contents/MacOS/RunnerBuilder"
+pkgbuild --component "$app" --install-location /Applications --identifier "$id" --version 0.3.7.2 "dist/$pkg"
+ditto -c -k --keepParent "$app" dist/RunnerBuilder-0.3.7-2-macOS.zip
 sudo installer -pkg "dist/$pkg" -target /
 pkgutil --pkg-info "$id"
 codesign --verify --strict "/Applications/$app"
+"/Applications/$app/Contents/MacOS/RunnerBuilder" --self-test
 cd "/Applications/$resources/RunnerBuilder"
 test -x RunnerBuilder.command
 test -s pc/tools/builder.py
