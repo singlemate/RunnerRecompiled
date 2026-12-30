@@ -18,9 +18,25 @@ Three boosted jumps followed by landing on the same roof caused no damage
 in either configuration. They do not establish protection. Falling off the
 building returned the player to the checkpoint with invincibility on.
 
-The 0.4.1 release skipped quick-turn registration when achievements were
-disabled. The local fix registers UpdateRotation without achievement callbacks.
-The test APK for normal play excludes both the jump boost and artificial hits.
-Retest against enemy gunfire and a damaging landing during normal play before
-claiming coverage for those scenarios. The independent switches were not
-tested in isolation.
+## Live combat on the mall rooftop
+
+We used a separate profile on the same tablet and entered mall_p via
+CombatRooftops. In each run we moved forward for two seconds and let
+the enemies attack. This build logged incoming damage and sampled
+health without generating hits.
+
+- With Invincibility enabled, both attackers together produced 157
+  HighCaliber_Bullet events (35 each) and one Shove (50). Health was
+  100 before every event and in every periodic sample.
+- With all cheats off, seven bullet events were recorded. Health fell
+  from 100 through 83, 66, 49, 32 and 15 to -2. Faith respawned at
+  the checkpoint with 100 health.
+
+The individual switches and a normally damaging landing still need
+separate testing. The original save matched its backup after the test.
+
+## Quick turns
+
+The first 0.4.1 APK skipped quick-turn registration when achievements
+were disabled. Build 20 registers UpdateRotation without achievement
+callbacks. The published APK excludes test bindings and combat probes.

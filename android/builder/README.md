@@ -1,4 +1,4 @@
-# Android RunnerBuilder 0.4.1 (local test)
+# Android RunnerBuilder 0.4.1 (pre-release, build 20)
 
 The Cheats tab offers experimental single-player invincibility, bullet
 protection, fall protection and rapid recovery. They default to off and
@@ -6,8 +6,8 @@ apply at next game start. Disable all and restart to restore normal play.
 Any active option disables Runner achievement recording for that session.
 Scripted deaths and out-of-bounds resets can still occur.
 
-The first update from 0.4.0 requires one Build game pass. Cached objects
-are reused, and the launcher selects libmepc-041-arm64.so only after the
+Updating from 0.4.0 or the first 0.4.1 APK requires one **Build game** pass.
+Cached objects are reused. The launcher selects libmepc-041-turn.so after the
 build succeeds. Changing a cheat does not require recompilation.
 
 [REDLINE feasibility review](REDLINE.md)
