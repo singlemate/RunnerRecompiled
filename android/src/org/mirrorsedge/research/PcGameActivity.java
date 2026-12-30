@@ -465,7 +465,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         File pc = pcDir();
         logPreviousDxvk(new File(pc, "app_process64_d3d9.log"));  // before the new run truncates it
         File game = new File(pc, "MirrorsEdge"), deps = new File(pc, "deps"), user = new File(pc, "user");
-        File library = new File(getApplicationInfo().nativeLibraryDir, "libmepc.so");
+        File library = BuilderActivity.library(this);
         if (!library.isFile()) { message(Tr.t("Это APK без ПК-версии (нет libmepc.so).")); return; }
         if (!new File(game, "Binaries").isDirectory()) { message(Tr.t("Нет копии игры: ") + game + "/Binaries"); return; }
         if (!new File(deps, "msvcr80.dll").isFile()) { message(Tr.t("Нет библиотек: ") + deps); return; }

@@ -1,0 +1,110 @@
+{
+  "clang": [
+    "pool/main/c/clang/clang_21.1.8-3_aarch64.deb",
+    "9fb565013b96ce10abd8f8f217aaebb48f72873f53acbf8886329bcea841a21c"
+  ],
+  "libcompiler-rt": [
+    "pool/main/libc/libcompiler-rt/libcompiler-rt_21.1.8-3_aarch64.deb",
+    "89de02f642e34fa6494ad16105bd08510bd1dbdbe4fdb2b297aaa4f4e8e534b6"
+  ],
+  "libc++": [
+    "pool/main/libc/libc++/libc++_30_aarch64.deb",
+    "53d0b84a7ba7459024257cb94d5b136fe13ef858567f65a8064b35950799f2ca"
+  ],
+  "lld": [
+    "pool/main/l/lld/lld_21.1.8-3_aarch64.deb",
+    "6299c8fdff59dcff972f6b444805bcdb211c2bd797a64d2ddb3875e699f30630"
+  ],
+  "libllvm": [
+    "pool/main/libl/libllvm/libllvm_21.1.8-3_aarch64.deb",
+    "5056a73f2645fc9c0759e6f94a1bd6edcf36305acaef58dc685211ced9cc2a02"
+  ],
+  "libffi": [
+    "pool/main/libf/libffi/libffi_3.8.3_aarch64.deb",
+    "b02d4d1ce52c70c621f2c550d4b79b465b5ab4b89a0f29719657ccef946de73b"
+  ],
+  "libxml2": [
+    "pool/main/libx/libxml2/libxml2_2.15.4-1_aarch64.deb",
+    "d315861bbcf716cfb088f53cddab9fb6a96430cc66769f79774cc69c2f53bcff"
+  ],
+  "libandroid-glob": [
+    "pool/main/liba/libandroid-glob/libandroid-glob_0.6-3_aarch64.deb",
+    "2276ae8adedf0db76c2f4ffc94cc4cceb2f4f5d78e021b54e2e046d1233e7826"
+  ],
+  "libiconv": [
+    "pool/main/libi/libiconv/libiconv_1.19.1_aarch64.deb",
+    "a1c6323eff4f660e16ae6f5832356444b3269c19a4f61146355a49e7c4be5ed1"
+  ],
+  "zlib": [
+    "pool/main/z/zlib/zlib_1.4_aarch64.deb",
+    "e3027565ae50bcd8ba5113c988b589754ae192c9cc3e6afbe3e4ed7c06b2598e"
+  ],
+  "ncurses": [
+    "pool/main/n/ncurses/ncurses_6.6.20260307+really6.5.20250830-1_aarch64.deb",
+    "117239b4b6c9b759c558ef59951084213645a247d6cb3069288e3d76d8a61d57"
+  ],
+  "zstd": [
+    "pool/main/z/zstd/zstd_1.6.0_aarch64.deb",
+    "c487af7d68664585cc5187330acc7a7a054614cb742fcbb1d8a62e214bb3368a"
+  ],
+  "liblzma": [
+    "pool/main/libl/liblzma/liblzma_5.8.5_aarch64.deb",
+    "941f2d822b81dd649ff921d14c024f7823ae55d9ddb085292634a9eb430b0de7"
+  ],
+  "ndk-sysroot": [
+    "pool/main/n/ndk-sysroot/ndk-sysroot_30_aarch64.deb",
+    "73502f9b04fce210c430c83bf9ae2b8e332ba5c319f3eb94a61ba5cef090f787"
+  ],
+  "python": [
+    "pool/main/p/python/python_3.14.11_aarch64.deb",
+    "d04ae745668ec828ac98aa2761111dc98e3cb7d879a4d1cb13ef0d80022dc1a4"
+  ],
+  "gdbm": [
+    "pool/main/g/gdbm/gdbm_1.26-1_aarch64.deb",
+    "c378de833aae3cf41f3028491ea11836479d9833ab653edc27d0c0e0e691d5c5"
+  ],
+  "readline": [
+    "pool/main/r/readline/readline_8.3.6_aarch64.deb",
+    "616cc73009bc0223f61caed8dd09455714455aa5ea5e180126e2f69c4c775136"
+  ],
+  "libandroid-support": [
+    "pool/main/liba/libandroid-support/libandroid-support_29-1_aarch64.deb",
+    "f2f145d6135ad4843ac9670153be3e3944dc1e6f1736d46d2306c28f2b86f517"
+  ],
+  "libandroid-posix-semaphore": [
+    "pool/main/liba/libandroid-posix-semaphore/libandroid-posix-semaphore_0.1-4_aarch64.deb",
+    "0efa8677a0166315ba4e685863712eba0ca0a1732827492f38226e2723730c7a"
+  ],
+  "libbz2": [
+    "pool/main/libb/libbz2/libbz2_1.0.8-8_aarch64.deb",
+    "4335d7f060650b0aabef545d1334c2f9f280223d5962e13c24a00ec934b794ba"
+  ],
+  "libcrypt": [
+    "pool/main/libc/libcrypt/libcrypt_0.2-7_aarch64.deb",
+    "7b682171428cf10544313500367f918a02234b1647150db4358846640f1c1e0c"
+  ],
+  "openssl": [
+    "pool/main/o/openssl/openssl_1:4.1.1_aarch64.deb",
+    "7fc9cc8ce4e8212cabb70d782dbfdebffab1a42a5f9aee15b706be19e51a5368"
+  ],
+  "ca-certificates": [
+    "pool/main/c/ca-certificates/ca-certificates_1:2026.12.03_all.deb",
+    "88f0589eed0543064cf74b3c327e5dfe17a83dd00081e285c778872fddce7540"
+  ],
+  "openssl3": [
+    "pool/main/o/openssl3/openssl3_3.6.5_aarch64.deb",
+    "8efc6eb4dc623d669ede8da9c05a52e263ea676d394cc6560cfade0d55ffdcf4"
+  ],
+  "libexpat": [
+    "pool/main/libe/libexpat/libexpat_2.11.0_aarch64.deb",
+    "ac744cb7cd047997da4410ca11d356ca9c952aa474b14a0032414d5677e0fbf1"
+  ],
+  "libsqlite": [
+    "pool/main/libs/libsqlite/libsqlite_3.55.0_aarch64.deb",
+    "0c8374c392f60b43eb61437dae1b30d1a45807960a6b80f356a398b6b722ea3a"
+  ],
+  "ncurses-ui-libs": [
+    "pool/main/n/ncurses-ui-libs/ncurses-ui-libs_6.6.20260307+really6.5.20250830-1_aarch64.deb",
+    "d244fc4f48ddf44143d2916223ac286ce334d0ceb56a1560a59ae9ad5bffcf11"
+  ]
+}

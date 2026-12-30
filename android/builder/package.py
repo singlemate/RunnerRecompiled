@@ -1,0 +1,99 @@
+"""Build a personal, single-package Android development APK. No lifted game code."""
+import argparse
+import io
+from pathlib import Path
+import sys
+import tarfile
+import time
+import zipfile
+import zlib
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "pc/tools"))
+import apk_pack
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("tools", "ndk", "shell", "base", "dex", "deps", "key", "out"):
+        parser.add_argument("--"+name, type=Path, required=True)
+    a = parser.parse_args()
+    entries = apk_pack._entries(a.base) + apk_pack._entries(a.dex)
+    entries += [e for e in apk_pack._entries(a.shell) if e[0].startswith("lib/")]
+    if any(n.endswith("/libmepc.so") for n, *_ in entries):
+        raise ValueError("use an empty shell")
+    links = {}
+    stamp = time.localtime()[:6]
+
+    def put(name, data):
+        if any(e[0] == name for e in entries):
+            raise ValueError(name)
+        entries.append([name, 0, zlib.crc32(data), data, len(data), stamp])
+
+    def native(name, data):
+        put("lib/arm64-v8a/"+name, data)
+
+    for name in ("msvcp80.dll", "msvcr80.dll", "PhysXCore.dll", "PhysXCooking.dll"):
+        p = a.deps / name
+        put("assets/pcdeps/"+name, (p if p.exists() else a.deps/"rebased"/name).read_bytes())
+
+    payload = io.BytesIO()
+    with zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as z:
+        def tree(folder, dest):
+            for f in folder.rglob("*"):
+                if f.is_file() and "__pycache__" not in f.parts:
+                    z.write(f, dest+"/"+f.relative_to(folder).as_posix())
+        tree(a.ndk/"sysroot", "ndk/sysroot")
+        tree(a.ndk/"lib/clang/21/lib/linux", "ndk/rt")
+        for part in ("runtime", "shatter"):
+            tree(ROOT/"pc"/part, "pc/"+part)
+        for f in (ROOT/"pc/tools").glob("*.py"):
+            z.write(f, "pc/tools/"+f.name)
+        z.write(Path(__file__).with_name("runner.py"), "runner.py")
+
+        tools = {"usr/bin/python3.14":"librrpython.so", "usr/bin/clang-21":"librrclang.so",
+                 "usr/bin/lld":"librrlld.so"}
+        with tarfile.open(a.tools) as tar:
+            mapped = {}
+            for m in tar:
+                if not m.isfile():
+                    continue
+                p = Path(m.name)
+                if m.name in tools:
+                    native(tools[m.name], tar.extractfile(m).read())
+                elif m.name.startswith("usr/lib/python3.14/lib-dynload/") and p.suffix == ".so":
+                    lib = "librrpy"+p.name.split(".")[0]+".so"
+                    native(lib, tar.extractfile(m).read())
+                    links[m.name] = lib
+                elif m.name.startswith("usr/lib/python3.14/") and p.suffix == ".py" and "site-packages" not in p.parts:
+                    z.writestr(m.name, tar.extractfile(m).read())
+                elif m.name.startswith("usr/lib/clang/21/include/"):
+                    z.writestr("ndk/headers/"+m.name.split("include/", 1)[1], tar.extractfile(m).read())
+                elif p.parent.as_posix() == "usr/lib" and ".so" in p.name:
+                    if p.name in ("libclang.so","libarcher.so","libLTO.so","libRemarks.so","libpython3.so"):
+                        continue
+                    data = tar.extractfile(m).read()
+                    if not data.startswith(b"\x7fELF"):
+                        continue
+                    lib = p.name if p.suffix == ".so" else "librr"+p.name[3:]+".so"
+                    native(lib, data)
+                    mapped[m.name] = lib
+                    if p.name != lib:
+                        links[m.name] = lib
+            for m in tar.getmembers():
+                if m.issym() and Path(m.name).parent.as_posix()=="usr/lib":
+                    target = mapped.get("usr/lib/"+m.linkname)
+                    if target and not m.name.endswith(".so"):
+                        links[m.name] = target
+            # SONAME aliases in the package can point to another symlink.
+            for path, lib in mapped.items():
+                if ".so." in path:
+                    links[path.split(".so.")[0]+".so."+path.split(".so.")[1].split(".")[0]] = lib
+        z.writestr("links.txt", "".join(f"{p} {lib}\n" for p, lib in links.items()))
+    put("assets/compiler.zip", payload.getvalue())
+    a.out.write_bytes(apk_pack.sign(entries, apk_pack.load_key(str(a.key))))
+    print(a.out, a.out.stat().st_size)
+
+
+if __name__ == "__main__":
+    main()

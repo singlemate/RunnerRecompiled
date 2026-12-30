@@ -206,16 +206,23 @@ final class PcSetup {
         switch (step) {
             case WELCOME:
                 card.addView(kicker(a, Tr.t("MIRROR'S EDGE · ПК-ВЕРСИЯ")), gap(22));
-                card.addView(text(a, Tr.t("Настроим за пару минут"), 26, INK, true), gap(6));
+                card.addView(text(a, BuilderActivity.enabled(a) ? BuilderActivity.tr(a,"Сборка на этом устройстве","Build on this device") : Tr.t("Настроим за пару минут"), 26, INK, true), gap(6));
                 card.addView(body(Tr.t("Приложение запускает ПК-версию игры на Android. Файлы игры берутся из вашей копии GOG, в приложении их нет.")), gap(8));
                 card.addView(row(a, text(a, Tr.t("Язык игры"), 15, INK, false), a.languageBox()), wide(16));
+                if (BuilderActivity.enabled(a)) {
+                    card.addView(body(BuilderActivity.tr(a,
+                        "После импорта выберите «Собрать игру». Оставьте 16 ГиБ свободного места сверх архива и подключите питание.",
+                        "After importing, choose Build game. Allow 16 GiB free in addition to the archive and connect power.")), gap(10));
+                    card.addView(ghost(a, BuilderActivity.tr(a,"Проверить сборщик","Test compiler"),
+                        v -> a.startActivity(new Intent(a, BuilderActivity.class).putExtra("test",true))), gap(10));
+                }
                 next = cta(a, Tr.t("Далее"), v -> go(DATA));
                 break;
             case DATA:
                 card.addView(kicker(a, Tr.t("ФАЙЛЫ ИГРЫ")), gap(22));
                 card.addView(text(a, Tr.t("Подключите свою копию"), 26, INK, true), gap(6));
                 card.addView(body(Tr.t("Нужен один файл: ZIP-архив папки с вашей игрой из GOG (внутри Binaries, Engine и TdGame). ")
-                    + Tr.t("Приложение само его распакует. Нужно около 12 ГБ свободного места.")), gap(8));
+                    + (BuilderActivity.enabled(a) ? BuilderActivity.tr(a,"Оставьте 16 ГиБ для импорта и сборки.","Allow 16 GiB for import and build.") : Tr.t("Приложение само его распакует. Нужно около 12 ГБ свободного места."))), gap(8));
                 pick = cta(a, Tr.t("Выбрать архив игры (.zip)…"), v -> {
                     Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     open.addCategory(Intent.CATEGORY_OPENABLE);

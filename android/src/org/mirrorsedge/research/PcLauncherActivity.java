@@ -117,7 +117,7 @@ public class PcLauncherActivity extends Activity {
             setup.showData();
             setup.receive(getIntent().getBooleanExtra("receiveTest", false));
         } else if (!prefs().getBoolean("setupDone", false) && !PcSetup.filesReady(pcDir())) setup.show(0);
-        checkForUpdate();
+        if (!BuilderActivity.enabled(this)) checkForUpdate();
         showPage(state == null ? 0 : state.getInt("page", 0));
     }
 
@@ -398,6 +398,10 @@ public class PcLauncherActivity extends Activity {
 
     private void launch() {
         PcSetup.refreshBundled(this, pcDir());
+        if (BuilderActivity.enabled(this) && !BuilderActivity.library(this).isFile()) {
+            startActivity(new Intent(this, BuilderActivity.class));
+            return;
+        }
         startActivity(new Intent(this, PcGameActivity.class).putExtra("fov", prefs().getInt("fov", 0)));
     }
 
@@ -614,7 +618,7 @@ public class PcLauncherActivity extends Activity {
 
     private boolean ready() {
         File lib = new File(getApplicationInfo().nativeLibraryDir);
-        return new File(lib, "libmepc.so").isFile() && new File(lib, "libdxvk_d3d9.so").isFile() && PcSetup.filesReady(pcDir());
+        return BuilderActivity.library(this).isFile() && new File(lib, "libdxvk_d3d9.so").isFile() && PcSetup.filesReady(pcDir());
     }
 
     private static String mark(boolean ok) { return ok ? "✓  " : "✗  "; }
@@ -622,7 +626,7 @@ public class PcLauncherActivity extends Activity {
     private String filesReport() {
         File pc = pcDir(), lib = new File(getApplicationInfo().nativeLibraryDir);
         return Tr.t("Папка: ") + pc
-            + "\n" + mark(new File(lib, "libmepc.so").isFile()) + Tr.t("libmepc.so (только личная сборка)")
+            + "\n" + mark(BuilderActivity.library(this).isFile()) + Tr.t("libmepc.so (только личная сборка)")
             + "\n" + mark(new File(lib, "libdxvk_d3d9.so").isFile()) + "libdxvk_d3d9.so"
             + "\n" + mark(new File(pc, "MirrorsEdge/Binaries/MirrorsEdge.exe").isFile()) + "MirrorsEdge/Binaries/MirrorsEdge.exe"
             + "\n" + mark(new File(pc, "MirrorsEdge/TdGame/CookedPC").isDirectory()) + "MirrorsEdge/TdGame/CookedPC"
@@ -631,18 +635,23 @@ public class PcLauncherActivity extends Activity {
 
     void refresh() {
         boolean ok = ready();
-        play.setEnabled(ok);
-        play.setAlpha(ok ? 1f : 0.4f);
+        boolean build = !ok && BuilderActivity.enabled(this) && PcSetup.filesReady(pcDir());
+        play.setText(build ? BuilderActivity.tr(this,"Собрать игру","Build game") : Tr.t("▶  Играть"));
+        play.setEnabled(ok || build);
+        play.setAlpha(ok || build ? 1f : 0.4f);
         int fov = prefs().getInt("fov", 0);
         String lang = prefs().getString("lang", defaultLanguage());
         String name = lang;
         for (String[] l : LANGUAGES) if (l[0].equals(lang)) name = l[1];
         playMeta.setText(ok ? name + Tr.t(" · до ") + prefs().getInt("fps", 62) + Tr.t(" кадров/с · ") + (fov > 0 ? Tr.t("поле зрения ") + fov + "°" : Tr.t("поле зрения как в игре"))
-            : !new File(getApplicationInfo().nativeLibraryDir, "libmepc.so").isFile() && PcSetup.filesReady(pcDir())
+            : !BuilderActivity.library(this).isFile() && PcSetup.filesReady(pcDir())
             // RunnerBuilder copies the game files while it still builds the game's code, then installs
             // the finished app over this one.
             ? Tr.t("Файлы игры на месте. Код игры ещё собирается на компьютере: RunnerBuilder сам установит его, когда закончит.")
             : Tr.t("Не хватает файлов игры — смотрите раздел «Файлы»"));
+        if (build) playMeta.setText(BuilderActivity.tr(this,
+            "Сборка на устройстве · около 15–30 минут\nПодключите питание и оставьте приложение открытым.",
+            "Build on this device · about 15–30 minutes\nConnect power and keep the app open."));
         filesText.setText(filesReport());
         if (setup.isBusy()) play.setEnabled(false);
         showAchievements();
