@@ -19,9 +19,10 @@ runtime in this repository, and the graphics go to Vulkan through DXVK.
 **No game files or game code are included or linked.** You need your own copy of the game
 from GOG; other releases do not work.
 
-> **Status: in testing, version 0.3.3.** The game installs, starts, goes through the menus
-> and has been played through several chapters on a real tablet. Expect bugs, and please
-> [report them](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml).
+> **Version 0.3.4 is in testing.** RunnerBuilder now caches transfer checksums, adjusts
+> parallel builds to available memory and shows estimated time per stage. Android verifies
+> imported files before replacing existing copies. The download links above point to the
+> latest published release. Please [report issues](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml).
 
 ## Getting it running
 

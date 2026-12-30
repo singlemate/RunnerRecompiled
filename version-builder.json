@@ -1,5 +1,5 @@
 {
-  "versionCode": 8,
-  "versionName": "0.3.3",
-  "notes": "Much faster: the game is copied to the device while it builds, a first build takes about 5 minutes on a fast PC, and an update of the program about a minute."
+  "versionCode": 9,
+  "versionName": "0.3.4",
+  "notes": "RunnerBuilder reuses verified files, adjusts worker counts to available memory and estimates time remaining. Repeated device transfers reuse cached checksums."
 }
