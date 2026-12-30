@@ -25,7 +25,11 @@ Before the build the window asks where the result goes: to a device over USB or 
 
 So the whole run takes about as long as the longer of the two, not their sum. These lines of `builder.py` start with `[device] `; the window shows them under the progress bar.
 
-The build is kept in `RunnerBuilder\build` between runs and versions of the program. The lifted C is made again only when the lifter's own files, the binary or its catalog change (a stamp in each generated folder), the catalogs only when their scripts or binary change, and every object only when its source, headers, compiler or flags change (SHA-256 in `<object>.key`, not file dates: each version unpacks the sources anew). An update of the program then builds in a minute or two. `--clean-build` removes the folder after the run.
+The build is kept in `RunnerBuilder\build` between runs and versions of the program. The lifted C is made again only when the lifter's own files, the binary or its catalog change (a stamp in each generated folder), the catalogs only when their scripts or binary change, and every object only when its source, headers, compiler or flags change (SHA-256 in `<object>.key`, independent of file dates). An update of the program then builds in a minute or two. `--clean-build` removes the folder after the run.
+
+The window checks the embedded SHA-256 manifest and reuses matching files in a directory named by version and manifest digest. Missing or changed files are restored via temporary files. The progress bar and remaining time refer to the current phase. Estimates use the observed rate after two seconds of progress. The log shows phase durations and the worker count. Parallel device work overlaps the build, so timings are not additive.
+
+On Windows the default worker limit is one per logical CPU, capped at 61 and at one per GiB of available physical memory after reserving 2 GiB (minimum one). This is a scheduling heuristic. Use `--jobs N` with `builder.py` or `selfbuild.py` to override it.
 
 Times on a 20-thread PC (2026-11-18): a first build in an empty folder 320 s (was about 10 minutes): finding the functions about 1 minute (the game's catalog; the 14 other modules at the same time), translating the game 24 s in parallel processes (was 109 s in one), compiling about 4 minutes. A second run with the same sources but new file dates: 3 s; one runtime file changed: only that object and the link. The longest files are compiled first, and two huge functions that never ran in profiles of a whole chapter are not optimized (`COLD_HUGE` in `gen_module.py`): one of them alone kept clang busy for 2 to 3 minutes at the end of every build.
 
@@ -39,7 +43,10 @@ After a build the window offers **Install on the device…** (`device.py`): it i
 
 - adb comes out of Google's platform-tools, only `adb.exe` and its two DLLs (`remotezip.py`).
 - The app writes the game files itself. `device.py` starts it with the extra `receiveFromPc` and streams the files through `adb forward` into a local socket of the app (`PcSetup.receive`, protocol described there). The app accepts only adbd (shell uid) as the other end, keeps every path inside `Binaries`, `Engine` and `TdGame`, checks the SHA-256 of `MirrorsEdge.exe` and prepares the libraries as after a ZIP import. Files that adb itself pushes into `Android/data` belong to the shell user, and on Android 16 the app could not be shown to read them.
-- Files already on the tablet with the same size are skipped: a second run resumes, and checking all 4237 files takes about 30 seconds.
+- RRX3 computes CRC-32 while sending uncached files and sends it after the bytes. The app verifies the staged file before replacing the destination. RunnerBuilder stores acknowledged CRCs in transfer-crc.sqlite under its home directory. A matching path, file identity, size and timestamps allow it to send the CRC first and skip matching files without reading the PC copy again. The app caches destination checksums in pc/import-crc.properties. Remove the corresponding cache to force a fresh check if changing content while preserving metadata.
+- RRX2 also checks CRCs but requires them before transmission, adding a read on a cache miss.
+- An older app replies RRX1 and keeps its original size-only resume behavior. An older builder connecting to the new app sends no checksums, so the app requests every file again.
+- ZIP and folder imports use the same staging directory and index. Streaming ZIP entries without an upfront CRC are read through EOF for validation. An interrupted import keeps completed files and discards leftover staging files on the next attempt.
 - A tablet with the app signed by another key is not touched: the window says to uninstall it there first.
 
 ## Parts
