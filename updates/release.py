@@ -1,34 +1,64 @@
-"""GitHub Actions driver. Only the trusted default branch supplies code."""
+"""Verify locally signed manifests against published GitHub release assets."""
+import base64
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
-import sys
-
-from publish import make_feed
 
 temp = Path(os.environ["RUNNER_TEMP"])
-release = json.loads((temp/"release.json").read_text())
 tag = os.environ["TAG"]
+match = re.fullmatch(r"builder-(\d+\.\d+\.\d+)(?:[.-][a-zA-Z0-9.-]+)?", tag)
+if not match:
+    raise ValueError("Invalid tag")
+version = match[1]
+release = json.loads(subprocess.check_output(
+    ["gh", "release", "view", tag, "--json", "isDraft,isPrerelease,assets,tagName"]))
 if release["isDraft"] or release["tagName"] != tag:
     raise ValueError("Not a published release")
 channel = "prerelease" if release["isPrerelease"] else "stable"
 assets = {a["name"]: a for a in release["assets"]}
-version = re.match(r"builder-(\d+\.\d+\.\d+)", tag).group(1)
-if not {f"RunnerBuilder-{version}.apk", "RunnerBuilder.exe"}.intersection(assets):
-    raise ValueError("No supported assets in release")
+
+
+def verify(path):
+    if path.stat().st_size > 65536 or path.is_symlink():
+        raise ValueError("Invalid feed file")
+    envelope = json.loads(path.read_bytes())
+    raw = base64.b64decode(envelope["data"], validate=True)
+    sig = temp/"signature.bin"
+    sig.write_bytes(base64.b64decode(envelope["signature"], validate=True))
+    subprocess.run(["openssl", "dgst", "-sha256", "-verify", str(Path(__file__).with_name("update-public.pem")),
+                    "-signature", str(sig)], input=raw, check=True)
+    return json.loads(raw)
+
+
+published = 0
 for platform, name in (("android", f"RunnerBuilder-{version}.apk"), ("windows", "RunnerBuilder.exe")):
     if name not in assets:
         continue
-    path = temp/name
-    if sys.argv[1] == "fetch":
-        subprocess.run(["gh", "release", "download", tag, "-p", name, "-D", str(temp)], check=True)
-        continue
-    with path.open("rb") as f:
+    feed = f"{platform}-{channel}.json"
+    if feed not in assets or assets[feed]["size"] > 65536:
+        raise ValueError(f"Missing or invalid {feed}")
+    for item in (feed, name):
+        subprocess.run(["gh", "release", "download", tag, "-p", item, "-D", str(temp)], check=True)
+    src = temp/feed
+    data = verify(src)
+    with (temp/name).open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
-    if "sha256:"+digest != assets[name]["digest"]:
-        raise ValueError("GitHub asset digest mismatch")
-    make_feed(path, platform, channel, tag, Path(os.environ.get("UPDATE_PEM", temp/"update.pem")),
-              temp/"feed", ssl=os.getenv("OPENSSL","openssl"), version=version)
+    expected = dict(file=name, platform=platform, tag=tag, channel=channel, versionName=version,
+                    sha256=digest, size=(temp/name).stat().st_size)
+    if any(data[k] != v for k, v in expected.items()) or data["versionCode"] < 1:
+        raise ValueError(f"Signed metadata mismatch for {name}")
+    target = temp/"feed"/feed
+    if target.exists():
+        previous = verify(target)
+        if data["versionCode"] < previous["versionCode"]:
+            raise ValueError("Refusing to downgrade the feed")
+        if data["versionCode"] == previous["versionCode"] and previous != data:
+            raise ValueError("Increment versionCode before replacing an asset")
+    target.write_bytes(src.read_bytes())
+    published += 1
+    print(name, digest)
+if not published:
+    raise ValueError("No supported assets")

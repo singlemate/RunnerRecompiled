@@ -32,12 +32,9 @@ the corresponding channel has a release.
 
 ## Publishing
 
-1. Merge the reviewed workflow and publishing scripts into the default
-   branch. Use a protected GitHub environment named **runner-updates**.
-   Configure **RUNNER_UPDATE_KEY** with the separate RSA signing key in
-   PEM format. The matching public modulus is in android/assets/update-key.txt.
-   Keep the private key out of source, logs and release assets. Back it up
-   securely. Losing it requires a manual client upgrade.
+1. The default branch needs the workflow, updates/release.py and
+   updates/update-public.pem. Keep the matching RSA private key offline.
+   Only the public key and signed manifests go to GitHub.
 2. Keep versionCode monotonically increasing for each platform. Synchronize
    version-builder.json with BuilderForm and version-pc.json with the mobile
    build. For an incompatible compiler or object format change bump CACHE
@@ -51,12 +48,14 @@ the corresponding channel has a release.
    apksigner and zipalign. Publish only the standalone RunnerBuilder-X.Y.Z.apk
    and/or RunnerBuilder.exe in a GitHub release tagged builder-X.Y.Z.
    Never attach a personal APK. Verify the binaries before approving signing.
-4. The release workflow checks GitHub asset digests, reads each binary's
-   embedded metadata, signs the exact JSON bytes with RSA-SHA256 and pushes
-   only feed files to the runner-updates branch. It rejects lower codes and
-   different binaries with the same code. For a release created by a workflow
-   token, or assets added after publication, run **Publish signed update
-   feeds** manually with the tag after all uploads finish.
+4. Before publishing, run the local signing commands below and attach
+   each generated JSON next to its binary in the same release draft.
+   Select stable or prerelease to match the GitHub release. The workflow
+   verifies signatures, downloads each asset and compares SHA-256 and size.
+   It publishes the verified manifests to runner-updates, rejecting
+   downgrades and replacements with unchanged version codes.
+   For a release created by a workflow token, or assets added after
+   publication, run **Publish signed update feeds** manually with the tag.
 5. Check the correct feed under runner-updates, then test from an older
    updater-aware build. Test skipping and a manual check, an interrupted
    transfer and an update with a build in progress. Do not reuse the code
