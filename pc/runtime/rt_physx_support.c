@@ -14,6 +14,11 @@
 static void c_NoDevice(X86Ctx *ctx) { RET(CUDA_ERROR_NO_DEVICE); }
 static void c_Void(X86Ctx *ctx) { RET(0); }
 
+/* The game's online sign-in asks for the network card, the PC's name and the Windows key store.
+   None is there: each call fails as Windows reports it, and the game goes on offline. */
+static void n_Netbios(X86Ctx *ctx) { RET(0x34); }          /* NRC_ENVNOTDEF */
+static void n_GetAdaptersInfo(X86Ctx *ctx) { RET(232); }   /* ERROR_NO_DATA */
+
 static void c_RegisterFatBinary(X86Ctx *ctx)
 {
     static uint32_t handle;
@@ -80,6 +85,9 @@ static const HleDef physx_support[] = {
     {"setupapi.dll", "SetupDiEnumDeviceInterfaces", s_False, 5},
     {"setupapi.dll", "SetupDiGetDeviceInterfaceDetailA", s_False, 6},
     {"setupapi.dll", "SetupDiDestroyDeviceInfoList", s_True, 1},
+    {"netapi32.dll", "Netbios", n_Netbios, 1}, {"iphlpapi.dll", "GetAdaptersInfo", n_GetAdaptersInfo, 2},
+    {"kernel32.dll", "GetComputerNameA", s_False, 2},
+    {"crypt32.dll", "CryptProtectData", s_False, 7}, {"crypt32.dll", "CryptUnprotectData", s_False, 7},
     /* Winsock by ordinal, for ws2_32 and wsock32 alike. */
     {"ws2_32.dll", "#3", s_Invalid, 1}, {"wsock32.dll", "#3", s_Invalid, 1},        /* closesocket */
     {"ws2_32.dll", "#4", s_Invalid, 3}, {"wsock32.dll", "#4", s_Invalid, 3},        /* connect */
