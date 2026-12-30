@@ -20,7 +20,7 @@ import java.util.*;
 /**
  * First-run setup of the PC version: language, the user's own GOG copy, frame limit and resolution.
  * The game copy comes from one ZIP of the installed game or from its folder (the GOG installer only
- * runs on Windows); nothing of it is in the APK. Files already there with the right size are
+ * runs on Windows); nothing of it is in the APK. Files with matching size and CRC are
  * skipped, so an interrupted install resumes. Private builds carry
  * the four runtime DLLs the game copy does not have (assets/pcdeps); the game's own DLLs are
  * rebased here, each result checked against the build the code was lifted from.
@@ -306,6 +306,8 @@ final class PcSetup {
         return hex(sha.digest());
     }
 
+    private ImportFiles imports;
+
     /** One file of the archive, as its central directory describes it. */
     private static final class ZipItem {
         final int method; final long packed, size, crc, offset; final File target;
@@ -373,17 +375,20 @@ final class PcSetup {
         return items;
     }
 
-    /** Inflates one file with its own buffers; called from several threads. A file that fails its CRC is removed. */
-    private void extract(java.nio.channels.FileChannel in, ZipItem z) throws IOException, java.util.zip.DataFormatException {
-        mkdirs(z.target.getParentFile());
+    private void extract(java.nio.channels.FileChannel in, ZipItem z, boolean executable) throws Exception {
+        imports.replace(z.target, z.size, z.crc, out -> inflate(in, z, out),
+                executable ? PcSetup::checkExe : null);
+    }
+
+    private void inflate(java.nio.channels.FileChannel in, ZipItem z, OutputStream out)
+            throws IOException, java.util.zip.DataFormatException {
         ByteBuffer head = readAt(in, z.offset, 30);
         if (head.getInt(0) != 0x04034b50) throw new IOException(Tr.t("архив повреждён"));
         long position = z.offset + 30 + (head.getShort(26) & 0xFFFF) + (head.getShort(28) & 0xFFFF), left = z.packed, total = 0;
         byte[] input = new byte[1 << 20], output = new byte[1 << 20];
-        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
         java.util.zip.Inflater inflater = z.method == 8 ? new java.util.zip.Inflater(true) : null;
         boolean padded = false;
-        try (OutputStream out = new FileOutputStream(z.target)) {
+        try {
             while (inflater == null ? left > 0 : !inflater.finished()) {
                 int ready = 0;
                 if (inflater == null || inflater.needsInput()) {
@@ -406,17 +411,13 @@ final class PcSetup {
                 byte[] data = inflater == null ? input : output;
                 int n = inflater == null ? ready : inflater.inflate(output);
                 if (n > 0) {
+                    if (n > z.size - total) throw new IOException(Tr.t("архив повреждён"));
                     out.write(data, 0, n);
-                    crc.update(data, 0, n);
                     total += n;
                 } else if (inflater != null && inflater.needsDictionary()) throw new IOException(Tr.t("архив повреждён"));
             }
         } finally {
             if (inflater != null) inflater.end();
-        }
-        if (total != z.size || crc.getValue() != z.crc) {
-            z.target.delete();
-            throw new IOException(Tr.t("архив повреждён: ") + z.target.getName());
         }
     }
 
@@ -427,10 +428,12 @@ final class PcSetup {
         long missing = 0;
         bytesDone = bytesTotal = 0;
         java.util.concurrent.ConcurrentLinkedQueue<ZipItem> queue = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        Set<File> seen = new HashSet<>();
         for (ZipItem z : items) {
+            if (!seen.add(z.target.getCanonicalFile())) throw new IOException(Tr.t("архив повреждён"));
             bytesTotal += z.packed;
-            boolean present = z.target.isFile() && z.target.length() == z.size;
-            if (!present) missing += z.size;
+            boolean present = imports.matches(z.target, z.size, z.crc);
+            if (!present) missing += Math.max(0, z.size - z.target.length());
             if (z.target.equals(exe)) first = z;
             else if (present) bytesDone += z.packed;
             else queue.add(z);
@@ -438,15 +441,16 @@ final class PcSetup {
         if (first == null) throw new IOException(Tr.t("в архиве нет Binaries/MirrorsEdge.exe"));
         if (pc.getUsableSpace() < missing + (1L << 30))
             throw new IOException(String.format(Locale.US, Tr.t("мало места: нужно не меньше %.1f ГБ"), (missing + (1L << 30)) / 1e9));
-        if (exe.isFile() && exe.length() == first.size) advance(first.packed);
-        else extract(in, first);
-        checkExe(exe);
+        if (imports.matches(exe, first.size, first.crc)) {
+            checkExe(exe);
+            advance(first.packed);
+        } else extract(in, first, true);
         int threads = Math.max(2, Math.min(6, Runtime.getRuntime().availableProcessors()));
         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
         List<java.util.concurrent.Future<Void>> runs = new ArrayList<>();
         for (int i = 0; i < threads; ++i) runs.add(pool.submit(() -> {
             try {
-                for (ZipItem z; (z = queue.poll()) != null; ) extract(in, z);
+                for (ZipItem z; (z = queue.poll()) != null; ) extract(in, z, false);
             } catch (Exception e) {
                 queue.clear();  // the other threads finish their current file and stop
                 throw e;
@@ -454,10 +458,26 @@ final class PcSetup {
             return null;
         }));
         pool.shutdown();
+        // Wait for every worker before releasing the staging area after an error.
+        Exception failure = null;
+        boolean interrupted = false;
         for (java.util.concurrent.Future<Void> run : runs) {
-            try { run.get(); }
-            catch (java.util.concurrent.ExecutionException e) { throw e.getCause() instanceof Exception ? (Exception) e.getCause() : e; }
+            while (true) {
+                try {
+                    run.get();
+                    break;
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                    queue.clear();
+                    if (failure == null) failure = e;
+                } catch (java.util.concurrent.ExecutionException e) {
+                    if (failure == null) failure = e.getCause() instanceof Exception ? (Exception) e.getCause() : e;
+                    break;
+                }
+            }
         }
+        if (interrupted) Thread.currentThread().interrupt();
+        if (failure != null) throw failure;
     }
 
     private synchronized void advance(long n) {
@@ -485,9 +505,10 @@ final class PcSetup {
         try (Cursor c = a.getContentResolver().query(uri, new String[] {android.provider.OpenableColumns.SIZE}, null, null, null)) {
             if (c != null && c.moveToFirst() && !c.isNull(0)) size = c.getLong(0);
         }
-        if (size > 0 && pc.getUsableSpace() < size + (1L << 30))
-            throw new IOException(String.format(Locale.US, Tr.t("мало места: нужно не меньше %.1f ГБ"), (size + (1L << 30)) / 1e9));
         bytesDone = 0;
+        long available = pc.getUsableSpace() + size(new File(pc, "MirrorsEdge"));
+        if (size > 0 && available < size + (1L << 30))
+            throw new IOException(String.format(Locale.US, Tr.t("мало места: нужно не меньше %.1f ГБ"), (size + (1L << 30)) / 1e9));
         bytesTotal = Math.max(size, 0);
         File exe = new File(pc, "MirrorsEdge/Binaries/MirrorsEdge.exe");
         boolean checked = false;
@@ -505,15 +526,15 @@ final class PcSetup {
                 String rel = e.isDirectory() ? null : gamePath(e.getName());
                 if (rel == null) continue;
                 File target = new File(pc, "MirrorsEdge/" + rel);
-                if (e.getSize() >= 0 && target.isFile() && target.length() == e.getSize()) {
+                if (imports.matches(target, e.getSize(), e.getCrc())) {
                     if (target.equals(exe) && !checked) { checkExe(exe); checked = true; }
                     continue;
                 }
-                mkdirs(target.getParentFile());
-                try (OutputStream out = new FileOutputStream(target)) {
-                    for (int n; (n = zip.read(buf)) > 0; ) out.write(buf, 0, n);
-                }
-                if (target.equals(exe)) { checkExe(exe); checked = true; }
+                // ZipInputStream verifies the data descriptor (including CRC) at EOF.
+                imports.replace(target, e.getSize(), e.getCrc(), out -> {
+                    for (int n; (n = zip.read(buf)) != -1; ) out.write(buf, 0, n);
+                }, target.equals(exe) ? PcSetup::checkExe : null);
+                if (target.equals(exe)) checked = true;
             }
         }
         if (!checked) throw new IOException(Tr.t("в архиве нет Binaries/MirrorsEdge.exe"));
@@ -521,7 +542,6 @@ final class PcSetup {
 
     private static void checkExe(File exe) throws Exception {
         if (!EXE_SHA256.equals(sha256(exe))) {
-            exe.delete();
             throw new IOException(Tr.t("эта версия игры не подходит: нужна копия GOG той же сборки"));
         }
     }
@@ -576,8 +596,10 @@ final class PcSetup {
      * to the device by hand. This app writes the files itself: files that adb writes into
      * Android/data belong to the shell user, and FUSE may not let the app read them.
      * Only adbd may connect (shell uid); any other local client is turned away.
-     * Protocol (big-endian): server "RRX1"; client "RRX1", then 'T' total, 'F' path size (reply
+     * Protocol (big-endian): server and client "RRX3" (also "RRX2"/"RRX1"), then 'T' total, 'C' path size crc32 (reply
      * 0 = already there, 1 = send; after the bytes 1 = written), 'E' (reply 1).
+     * RRX3 'S' sends the CRC after the body for files without a cached checksum.
+     * Legacy 'F' has no checksum and always sends the file again.
      * Any error is 3 + message, then the connection is closed.
      */
     void receive(boolean test) {
@@ -640,12 +662,14 @@ final class PcSetup {
         File test = new File(pc, "transfer-test");
         File root = testing ? new File(test, "MirrorsEdge") : new File(pc, "MirrorsEdge");
         byte[] buf = new byte[1 << 20];
-        out.writeBytes("RRX1");
+        String version = a.getIntent().getBooleanExtra("receiveCrc", false) ? "RRX2" : "RRX1";
+        if (a.getIntent().getBooleanExtra("streamCrc", false)) version = "RRX3";
+        out.writeBytes(version);
         out.flush();
         byte[] magic = new byte[4];
         in.readFully(magic);
-        if (!"RRX1".equals(new String(magic, "US-ASCII"))) return false;
-        try {
+        if (!version.equals(new String(magic, "US-ASCII"))) return false;
+        try (ImportFiles transfer = new ImportFiles(testing ? test : pc)) {
             mkdirs(pc);
             for (String[] b : BUNDLED) {
                 try (InputStream ignored = a.getAssets().open("pcdeps/" + b[0])) { /* present */ }
@@ -660,11 +684,13 @@ final class PcSetup {
                     if (pc.getUsableSpace() + have < bytesTotal + (1L << 30))
                         throw new IOException(String.format(Locale.US, Tr.t("мало места: нужно ещё %.1f ГБ"),
                             (bytesTotal + (1L << 30) - have - pc.getUsableSpace()) / 1e9));
-                } else if (cmd == 'F') {
+                } else if (cmd == 'C' || cmd == 'F' || cmd == 'S') {
                     String path = in.readUTF();
                     long size = in.readLong();
                     File target = gameFile(root, path);
-                    if (target.isFile() && target.length() == size) {
+                    if (size < 0) throw new IOException("Invalid file size");
+                    long expected = cmd == 'C' ? Integer.toUnsignedLong(in.readInt()) : -1;
+                    if (transfer.matches(target, size, expected)) {
                         bytesDone += size;
                         out.write(0);
                         out.flush();
@@ -673,9 +699,8 @@ final class PcSetup {
                     }
                     out.write(1);
                     out.flush();
-                    mkdirs(target.getParentFile());
-                    File part = new File(target.getPath() + ".part");
-                    try (OutputStream f = new FileOutputStream(part)) {
+                    boolean exe = !testing && path.replace('\\', '/').equals("Binaries/MirrorsEdge.exe");
+                    transfer.replace(target, size, expected, f -> {
                         for (long left = size; left > 0; ) {
                             int n = in.read(buf, 0, (int) Math.min(buf.length, left));
                             if (n < 0) throw new EOFException(Tr.t("связь с компьютером прервалась"));
@@ -684,11 +709,9 @@ final class PcSetup {
                             bytesDone += n;
                             report(path);
                         }
-                    }
-                    if (!part.renameTo(target)) {
-                        target.delete();
-                        if (!part.renameTo(target)) throw new IOException(Tr.t("не удалось записать ") + path);
-                    }
+                        if (cmd == 'S' && Integer.toUnsignedLong(in.readInt()) != f.getChecksum().getValue())
+                            throw new IOException("CRC mismatch: " + path);
+                    }, exe ? PcSetup::checkExe : null);
                     out.write(1);
                     out.flush();
                 } else if (cmd == 'E' && testing) {
@@ -703,11 +726,7 @@ final class PcSetup {
                     say(Tr.t("Проверяю копию игры…"), "", 1);
                     File exe = new File(root, "Binaries/MirrorsEdge.exe");
                     if (!exe.isFile()) throw new IOException(Tr.t("в Binaries нет MirrorsEdge.exe"));
-                    MessageDigest sha = MessageDigest.getInstance("SHA-256");
-                    try (InputStream f = new FileInputStream(exe)) {
-                        for (int n; (n = f.read(buf)) > 0; ) sha.update(buf, 0, n);
-                    }
-                    if (!EXE_SHA256.equals(hex(sha.digest()))) throw new IOException(Tr.t("эта версия игры не подходит: нужна копия GOG той же сборки"));
+                    checkExe(exe);
                     finish(pc, buf);
                     out.write(1);
                     out.flush();
@@ -759,9 +778,14 @@ final class PcSetup {
                 catch (IOException e) { throw new IOException(Tr.t("в этой сборке приложения нет библиотек ПК-версии")); }
             }
             byte[] buf = new byte[1 << 20];
-            if (zip) unzip(tree, pc);
-            else copyFolder(tree, pc, buf);
-            finish(pc, buf);
+            try (ImportFiles files = new ImportFiles(pc)) {
+                imports = files;
+                if (zip) unzip(tree, pc);
+                else copyFolder(tree, pc, buf);
+                finish(pc, buf);
+            } finally {
+                imports = null;
+            }
         } catch (Exception e) {
             error = e.getMessage() == null ? e.toString() : e.getMessage();
         }
@@ -799,17 +823,33 @@ final class PcSetup {
             for (int i = 0; i < from.size(); ++i) {
                 long size = Math.max(0, from.get(i).size);
                 bytesTotal += size;
-                if (!(to.get(i).isFile() && to.get(i).length() == size)) missing += size;
+                missing += Math.max(0, size - to.get(i).length());
             }
             if (pc.getUsableSpace() < missing + (1L << 30))
                 throw new IOException(String.format(Locale.US, Tr.t("мало места: нужно ещё %.1f ГБ"), (missing + (1L << 30)) / 1e9));
             for (int i = 0; i < from.size(); ++i) {
                 Entry e = from.get(i); File target = to.get(i);
-                if (target.isFile() && e.size >= 0 && target.length() == e.size) { bytesDone += e.size; continue; }
-                mkdirs(target.getParentFile());
-                try (InputStream in = open(tree, e); OutputStream out = new FileOutputStream(target)) {
-                    for (int n; (n = in.read(buf)) > 0; ) { out.write(buf, 0, n); bytesDone += n; report(e.name); }
+                long expected = -1;
+                if (target.isFile() && target.length() == e.size) {
+                    try (InputStream in = open(tree, e)) {
+                        expected = ImportFiles.crc(in, buf);
+                    }
+                    if (imports.matches(target, e.size, expected)) {
+                        if (i == exe) checkExe(target);
+                        bytesDone += e.size;
+                        report(e.name);
+                        continue;
+                    }
                 }
+                imports.replace(target, e.size, expected, out -> {
+                    try (InputStream in = open(tree, e)) {
+                        for (int n; (n = in.read(buf)) != -1; ) {
+                            out.write(buf, 0, n);
+                            bytesDone += n;
+                            report(e.name);
+                        }
+                    }
+                }, i == exe ? PcSetup::checkExe : null);
             }
     }
 

@@ -1,5 +1,5 @@
 {
-  "versionCode": 13,
-  "versionName": "0.3.3",
-  "notes": "Fixes 1-second freezes, PlayStation button icons when a DualSense is connected during play. Rebuild with RunnerBuilder."
+  "versionCode": 14,
+  "versionName": "0.3.4",
+  "notes": "Safer ZIP, folder and USB or Wi-Fi imports with checksum verification and atomic file replacement. Rebuild with RunnerBuilder 0.3.4."
 }

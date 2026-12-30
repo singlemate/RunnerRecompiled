@@ -19,6 +19,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from build_metrics import PhaseTimer, worker_count  # noqa: E402
 from rebase_pe import rebase  # noqa: E402
 
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -115,7 +116,11 @@ def main():
     ap.add_argument("--crt", help="folder with msvcr80.dll and msvcp80.dll, if not in WinSxS")
     ap.add_argument("--keystore", help="signing key; created if missing (default: in the workspace). "
                     "Keep the same one, or a new APK will not install over the old one.")
+    ap.add_argument("--jobs", type=int, help="override automatic worker count")
     args = ap.parse_args()
+    if args.jobs is not None and args.jobs < 1:
+        ap.error("--jobs must be positive")
+    timer = PhaseTimer()
 
     if os.name != "nt":
         fail("the build scripts run on Windows only.")
@@ -127,6 +132,7 @@ def main():
 
     binaries = os.path.join(args.game, "Binaries")
     exe = os.path.join(binaries, "MirrorsEdge.exe")
+    timer.start('input checks')
     print("[1/6] Checking your files")
     if not os.path.isfile(exe):
         fail(f"no Binaries/MirrorsEdge.exe in {args.game}: point --game at the installed GOG game.")
@@ -152,6 +158,7 @@ def main():
     if os.path.exists(ready):
         os.remove(ready)
 
+    timer.start('libraries')
     print("[2/6] Preparing the libraries")
     shutil.copyfile(exe, os.path.join(pc_bin, "MirrorsEdge.exe"))
     for name in CRT:
@@ -171,6 +178,7 @@ def main():
     open(ready, "w").close()
 
     bindir = os.path.join(args.toolchain, "bin")
+    timer.start('catalogs')
     print("[3/6] Finding the functions of the game (about a minute)")
     # One process per module, all at once: the game's own catalog is the long one. A catalog made by
     # another version of the scripts (or of another binary) is made again; see catalog_stamp.
@@ -192,21 +200,25 @@ def main():
             f.write(stamp)
     recomp = os.path.join("work", "pc-recomp")
     import concurrent.futures as cf
-    with cf.ThreadPoolExecutor(len(CATALOGS) + 1) as ex:
+    with cf.ThreadPoolExecutor(min(args.jobs or worker_count(), len(CATALOGS) + 1)) as ex:
         list(ex.map(lambda item: catalog(*item), [("work/pc/Binaries/MirrorsEdge.exe", recomp)] +
                     [(binary, os.path.join(recomp, tag)) for tag, binary in CATALOGS]))
 
+    timer.start('runtime build')
     print("[4/6] Translating and compiling (5 to 30 minutes, depending on the CPU)")
-    subprocess.run([sys.executable, "-I", os.path.join(HERE, "build_pc_runtime.py"), "--toolchain", args.toolchain,
-                    "--work", recomp, "--android", args.ndk], cwd=work, check=True)
+    subprocess.run([sys.executable, "-I", "-u", os.path.join(HERE, "build_pc_runtime.py"), "--toolchain", args.toolchain,
+                    "--work", recomp, "--android", args.ndk,
+                    *(["--jobs", str(args.jobs)] if args.jobs else [])], cwd=work, check=True)
     lib = os.path.join(work, recomp, "bin-android", "libmepc.so")
 
+    timer.start('APK packaging')
     print("[5/6] Packing the APK")
     apk = os.path.join(work, "RunnerRecompiled-pc-personal.apk")
     keystore = os.path.abspath(args.keystore) if args.keystore else os.path.join(work, "personal-key.json")
     import apk_pack
     apk_pack.pack(args.shell, lib, deps, keystore, apk)
 
+    timer.start(None)
     print(f"\n[6/6] Done: {apk}")
     print("Install it, then choose a ZIP of your game folder (or the unpacked folder) in the app.")
     print("This APK contains code derived from your copy of the game: keep it to yourself, do not publish or share it.")

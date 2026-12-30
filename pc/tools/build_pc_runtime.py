@@ -18,6 +18,9 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from build_metrics import PhaseTimer, worker_count  # noqa: E402
+
 RUNTIME = os.path.normpath(os.path.join(HERE, "..", "runtime"))
 CFLAGS = ["-O2", "-g0", "-fwrapv", "-ffp-contract=off", "-fno-strict-aliasing", "-Wno-unused-label",
           "-Wno-unused-variable", "-Wno-unused-but-set-variable", "-Wno-unused-function"]
@@ -142,10 +145,15 @@ def main():
     ap.add_argument("--work", required=True)
     ap.add_argument("--regen", action="store_true", help="regenerate the lifted C even if present")
     ap.add_argument("--regen-only", help="comma-separated module tags to regenerate")
-    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 8)
+    ap.add_argument("--jobs", type=int, default=worker_count())
     ap.add_argument("--android", metavar="NDK", help="build libmepc.so for Android ARM64 with this NDK "
                     "(the lifted C is generated with --toolchain's LLVM as usual)")
     args = ap.parse_args()
+    if args.jobs < 1:
+        ap.error("--jobs must be positive")
+    print(f"[workers] {args.jobs}", flush=True)
+    timer = PhaseTimer()
+    timer.start("translation")
     bindir = os.path.join(args.toolchain, "bin")
     cc = os.path.join(bindir, "x86_64-w64-mingw32-clang" + (".exe" if os.name == "nt" else ""))
     extra = ()
@@ -198,6 +206,8 @@ def main():
     for f in ("rt_core.c", "rt_kernel32.c", "rt_sync.c", "rt_files.c", "rt_user32.c", "rt_d3d9.c", "rt_d3d9_gen.c", "rt_physx_support.c", "rt_dinput.c", "rt_ue3.c", "rt_openal.c", "rt_stubs.c", host_file, "rt_main.c"):
         jobs.append((os.path.join(RUNTIME, f), os.path.join(od, f[:-2] + ".o")))
 
+    timer.start("compilation")
+    print(f"compiled 0/{len(jobs)}", flush=True)
     errors = 0
     with cf.ThreadPoolExecutor(args.jobs) as ex:
         futures = [ex.submit(compile_one, cc, j[0], j[1], tuple(extra) + (j[2] if len(j) > 2 else ()))
@@ -209,6 +219,7 @@ def main():
                 print(f"error in {obj}:\n{err[:3000]}")
             if (i + 1) % 5 == 0 or i + 1 == len(jobs):
                 print(f"compiled {i + 1}/{len(jobs)} ({time.time() - t0:.0f} s)", flush=True)
+    timer.start("link")
     if errors:
         sys.exit(f"{errors} files failed to compile")
 
@@ -221,6 +232,7 @@ def main():
                 fp.write(j[1].replace("\\", "/") + "\n")
         subprocess.run([cc, "--target=aarch64-linux-android29", "-shared", f"@{rsp}", "-o", lib,
                         "-Wl,-z,max-page-size=16384", "-Wl,-Bsymbolic", "-llog", "-landroid", "-ldl", "-lm"], check=True)
+        timer.start(None)
         print(f"built {lib} in {time.time() - t0:.0f} s")
         return
     exe = os.path.join(args.work, "bin", "me_pc.exe")
@@ -230,6 +242,7 @@ def main():
         for j in jobs:
             fp.write(j[1].replace("\\", "/") + "\n")
     subprocess.run([cc, f"@{rsp}", "-o", exe, "-Wl,--stack,8388608", "-lwinmm"], check=True)
+    timer.start(None)
     print(f"built {exe} in {time.time() - t0:.0f} s")
 
 
