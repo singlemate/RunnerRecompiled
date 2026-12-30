@@ -44,9 +44,37 @@ static int has_maintenance_compat(void)
     return supported;
 }
 
-static int check_device(VkPhysicalDevice device, uint32_t api, PFN_vkGetPhysicalDeviceProperties properties,
+/* DXVK enableQueues requires both capabilities in the same family. */
+static int graphics_queue(VkPhysicalDevice device, PFN_vkGetPhysicalDeviceQueueFamilyProperties queues)
+{
+    uint32_t count = 0;
+    queues(device, &count, NULL);
+    if (!count) return 0;
+    VkQueueFamilyProperties *families = calloc(count, sizeof *families);
+    if (!families) return -1;
+    queues(device, &count, families);
+    const VkQueueFlags required = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT;
+    int found = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (families[i].queueCount && (families[i].queueFlags & required) == required) {
+            found = 1;
+            break;
+        }
+    }
+    free(families);
+    return found;
+}
+
+static void missing(char *error, size_t capacity, const char *name)
+{
+    size_t used = strlen(error);
+    if (used < capacity) snprintf(error + used, capacity - used, " %s", name);
+}
+
+static int check_device(VkPhysicalDevice device, PFN_vkGetPhysicalDeviceProperties properties,
                         PFN_vkEnumerateDeviceExtensionProperties extensions, PFN_vkGetPhysicalDeviceFeatures2 features,
-                        char *error, size_t capacity)
+                        PFN_vkGetPhysicalDeviceQueueFamilyProperties queues,
+                        int (*maintenance_compat)(void), char *error, size_t capacity)
 {
     VkPhysicalDeviceProperties p;
     properties(device, &p);
@@ -68,26 +96,76 @@ static int check_device(VkPhysicalDevice device, uint32_t api, PFN_vkGetPhysical
         snprintf(error, capacity, "%s: vkEnumerateDeviceExtensionProperties", p.deviceName);
         return 0;
     }
-    int core = api >= VK_API_VERSION_1_4 && p.apiVersion >= VK_API_VERSION_1_4;
     int swap = has_extension(list, n, VK_KHR_SWAPCHAIN_EXTENSION_NAME);
-    int m5 = core || has_extension(list, n, VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
-    int m6 = core || has_extension(list, n, VK_KHR_MAINTENANCE_6_EXTENSION_NAME);
+    int depth = has_extension(list, n, VK_EXT_DEPTH_CLIP_ENABLE_EXTENSION_NAME);
+    int robust = has_extension(list, n, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME);
+    int heap = has_extension(list, n, "VK_EXT_descriptor_heap");
+    /* DXVK requests API 1.3 and chains these features by extension name. */
+    int m5 = has_extension(list, n, VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
+    int m6 = has_extension(list, n, VK_KHR_MAINTENANCE_6_EXTENSION_NAME);
     free(list);
-    VkPhysicalDeviceFeatures2 f = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
-    VkPhysicalDeviceMaintenance5Features five = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES };
-    VkPhysicalDeviceMaintenance6Features six = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES };
-    if (m5) f.pNext = &five;
-    if (m6) { six.pNext = f.pNext; f.pNext = &six; }
-    features(device, &f);
-    if (swap && five.maintenance5 && six.maintenance6) return 1;
-    if (swap && has_maintenance_compat()) {
+
+    VkPhysicalDeviceVulkan13Features vk13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
+    VkPhysicalDeviceVulkan12Features vk12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &vk13 };
+    VkPhysicalDeviceVulkan11Features vk11 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES, .pNext = &vk12 };
+    VkPhysicalDeviceFeatures2 core = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &vk11 };
+    VkPhysicalDeviceDepthClipEnableFeaturesEXT clip = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_ENABLE_FEATURES_EXT };
+    VkPhysicalDeviceRobustness2FeaturesEXT robustness = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT };
+    VkPhysicalDeviceMaintenance5FeaturesKHR five = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR };
+    VkPhysicalDeviceMaintenance6FeaturesKHR six = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR };
+    if (depth) { clip.pNext = core.pNext; core.pNext = &clip; }
+    if (robust) { robustness.pNext = core.pNext; core.pNext = &robustness; }
+    if (m5) { five.pNext = core.pNext; core.pNext = &five; }
+    if (m6) { six.pNext = core.pNext; core.pNext = &six; }
+    features(device, &core);
+
+    int queue = graphics_queue(device, queues);
+    int compat = (!five.maintenance5 || !six.maintenance6) && maintenance_compat();
+    LOG("DXVK: GPU=%s graphics+compute=%d pushConstants=%u BC=%u depthClip=%u "
+        "robustBufferAccess2=%u nullDescriptor=%u maintenance5=%u maintenance6=%u compat=%d",
+        p.deviceName, queue, p.limits.maxPushConstantsSize, core.features.textureCompressionBC,
+        clip.depthClipEnable, robustness.robustBufferAccess2, robustness.nullDescriptor,
+        five.maintenance5, six.maintenance6, compat);
+
+    /* Mirror DxvkDeviceCapabilities::getFeatureList in patched DXVK 3.1.1.
+     * Report all failures on this device so testers need only one log. */
+    snprintf(error, capacity, "%s:", p.deviceName);
+    int ok = 1;
+#define REQUIRE(condition, name) do { if (!(condition)) { missing(error, capacity, name); ok = 0; } } while (0)
+    REQUIRE(queue == 1, queue < 0 ? "queue allocation failed" : "graphics+compute queue");
+    REQUIRE(swap, "VK_KHR_swapchain");
+    REQUIRE(depth, "VK_EXT_depth_clip_enable");
+    if (depth) REQUIRE(clip.depthClipEnable, "depthClipEnable");
+    REQUIRE(robust, "VK_EXT_robustness2");
+    if (robust) {
+        REQUIRE(robustness.robustBufferAccess2, "robustBufferAccess2");
+        REQUIRE(robustness.nullDescriptor, "nullDescriptor");
+    }
+    if (compat) {
         LOG("DXVK compatibility path: maintenance5=%u maintenance6=%u",
             five.maintenance5, six.maintenance6);
-        return 1;
+    } else {
+        REQUIRE(five.maintenance5, "VK_KHR_maintenance5");
+        REQUIRE(six.maintenance6, "VK_KHR_maintenance6");
     }
-    snprintf(error, capacity, "%s:%s%s%s", p.deviceName, swap ? "" : " VK_KHR_swapchain",
-             five.maintenance5 ? "" : " VK_KHR_maintenance5", six.maintenance6 ? "" : " VK_KHR_maintenance6");
-    return 0;
+
+    /* DXVK only waives the 256-byte limit with a descriptor heap enabled.
+     * Its driver/config policy is internal. Defer ambiguous cases to DXVK. */
+    if (p.limits.maxPushConstantsSize < 256) {
+        if (heap && five.maintenance5 && six.maintenance6) {
+            LOG("DXVK: push constant limit depends on descriptor heap selection");
+        } else {
+            char limit[64];
+            snprintf(limit, sizeof limit, "maxPushConstantsSize=%u (<256)", p.limits.maxPushConstantsSize);
+            REQUIRE(0, limit);
+        }
+    }
+#define DXVK_FEATURE(group, name) REQUIRE(group.name, #name)
+#include "dxvk_required.inc"
+#undef DXVK_FEATURE
+#undef REQUIRE
+    if (ok) LOG("DXVK preflight passed: %s", p.deviceName);
+    return ok;
 }
 
 static int probe(PFN_vkGetInstanceProcAddr get, char *error, size_t capacity)
@@ -99,9 +177,9 @@ static int probe(PFN_vkGetInstanceProcAddr get, char *error, size_t capacity)
         snprintf(error, capacity, "Vulkan loader < 1.3");
         return 0;
     }
-    if (api > VK_API_VERSION_1_4) api = VK_API_VERSION_1_4;
+    /* Match DxvkVulkanApiVersion even on a Vulkan 1.4 loader. */
     const char *wsi[] = { "VK_KHR_surface", "VK_KHR_android_surface" };
-    VkApplicationInfo app = { .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .apiVersion = api };
+    VkApplicationInfo app = { .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .apiVersion = VK_API_VERSION_1_3 };
     VkInstanceCreateInfo info = { .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app,
         .enabledExtensionCount = 2, .ppEnabledExtensionNames = wsi };
     VkInstance instance;
@@ -116,16 +194,24 @@ static int probe(PFN_vkGetInstanceProcAddr get, char *error, size_t capacity)
     PFN_vkGetPhysicalDeviceProperties properties = PROC(vkGetPhysicalDeviceProperties);
     PFN_vkEnumerateDeviceExtensionProperties extensions = PROC(vkEnumerateDeviceExtensionProperties);
     PFN_vkGetPhysicalDeviceFeatures2 features = PROC(vkGetPhysicalDeviceFeatures2);
+    PFN_vkGetPhysicalDeviceQueueFamilyProperties queues = PROC(vkGetPhysicalDeviceQueueFamilyProperties);
 #undef PROC
     int supported = 0;
     uint32_t count = 0;
-    snprintf(error, capacity, "vkEnumeratePhysicalDevices: 0");
-    if (enumerate && properties && extensions && features &&
-        enumerate(instance, &count, NULL) == VK_SUCCESS && count) {
+    if (!enumerate || !properties || !extensions || !features || !queues) {
+        snprintf(error, capacity, "Vulkan: missing physical device query function");
+    } else if ((result = enumerate(instance, &count, NULL)) != VK_SUCCESS || !count) {
+        snprintf(error, capacity, "vkEnumeratePhysicalDevices: %d (count=%u)", result, count);
+    } else {
         VkPhysicalDevice *devices = calloc(count, sizeof *devices);
-        if (devices && enumerate(instance, &count, devices) == VK_SUCCESS) {
+        if (!devices) {
+            snprintf(error, capacity, "Vulkan: device allocation failed");
+        } else if ((result = enumerate(instance, &count, devices)) != VK_SUCCESS || !count) {
+            snprintf(error, capacity, "vkEnumeratePhysicalDevices: %d (count=%u)", result, count);
+        } else {
             for (uint32_t i = 0; i < count; ++i) {
-                if (check_device(devices[i], api, properties, extensions, features, error, capacity)) {
+                if (check_device(devices[i], properties, extensions, features, queues,
+                                 has_maintenance_compat, error, capacity)) {
                     supported = 1;
                     break;
                 }
@@ -143,7 +229,7 @@ JNIEXPORT jstring JNICALL Java_org_mirrorsedge_research_VulkanCheck_checkDriver(
     (void)cls;
     void *lib = load_driver();
     PFN_vkGetInstanceProcAddr get = lib ? (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr") : NULL;
-    char error[512] = "libvulkan.so: vkGetInstanceProcAddr";
+    char error[3072] = "libvulkan.so: vkGetInstanceProcAddr";
     if (get && probe(get, error, sizeof error)) return NULL;
     /* Driver names are UTF-8, whereas NewStringUTF requires modified UTF-8. */
     for (char *p = error; *p; ++p) if ((unsigned char)*p > 127) *p = '?';

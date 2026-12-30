@@ -28,3 +28,28 @@ ninja -C build-android
 ```
 
 The result is `build-android/src/d3d9/libdxvk_d3d9.so` (~11.6 MB). It depends only on libandroid, libm, libdl and libc, plus the system Vulkan loader, which is loaded at run time. The runtime's Android host (`pc/runtime/rt_host_android.c`) loads it with `dlopen`, passes the view to it, and calls `Direct3DCreate9`.
+
+## Vulkan preflight and Mali investigation
+
+[Issue #5](https://github.com/singlemate/RunnerRecompiled/issues/5) reports a black screen followed by a crash on an OPPO Find X9 Pro with the system driver on 0.3.3. There is no driver feature dump or crash log in the report. The symptom alone cannot identify the failing component.
+
+The patched DXVK 3.1.1 source already selects tiled rendering hints for ARM proprietary and Mesa PanVK drivers in `DxvkDevice::getPerfHints`. The Android probe evaluates each GPU separately using the selected loader. It does not reject a GPU by name. When updating DXVK, compare these checks against the source **after applying all Android patches**.
+
+| DXVK source | Android check |
+| --- | --- |
+| `dxvk_instance.h`, `DxvkVulkanApiVersion` | Vulkan 1.3 loader and physical device, instance with surface and Android surface support |
+| `dxvk_device_info.cpp`, `enableQueues` | A nonempty family supporting graphics and compute together |
+| `getFeatureList` | All 46 required core flags in [dxvk_required.inc](../../android/native/dxvk_required.inc), including BC compression, geometry shaders, dual-source blending and descriptor indexing |
+| Required extensions | Swapchain, EXT depth clip enable with depthClipEnable, EXT robustness2 with robustBufferAccess2 and nullDescriptor |
+| Maintenance compatibility patch | Query extension features by name as DXVK does at API 1.3. Missing maintenance5/6 requires the compatibility export. |
+| `checkDeviceCompatibility`, `dxvk_limits.h` | 256 bytes of push constants unless descriptor heaps are enabled. If the driver advertises descriptor heaps and both maintenance features, the final heap decision depends on DXVK configuration and driver policy. A low limit in that case is logged and deferred to DXVK. |
+
+### Reproducing #5
+
+Build with the updated probe, select the system driver and keep the original settings for the first run. After an error or crash, use the launcher's log export. In `logcat.txt`, find the `me_pc` entries for the matching launch.
+
+- A preflight failure lists the GPU and missing requirements. Keep the entire list, driver version and API version.
+- If `DXVK preflight passed` appears, check the first subsequent DXVK error and native crash backtrace. The probe does not create a logical device, a real swapchain or shader pipelines.
+- If the service exits during probing, include the crash record for the `:vulkan` process. Remove private information before sharing logs.
+
+[The native regression test](../../android/tests/VulkanProbeTest.c) injects synthetic device queries. It exercises each flag separately, missing extensions, split queues, push constant limits, combined failures and both maintenance paths. Run it again after changing the requirements.
