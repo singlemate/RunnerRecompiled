@@ -59,14 +59,6 @@
     "pool/main/p/python/python_3.14.11_aarch64.deb",
     "d04ae745668ec828ac98aa2761111dc98e3cb7d879a4d1cb13ef0d80022dc1a4"
   ],
-  "gdbm": [
-    "pool/main/g/gdbm/gdbm_1.26-1_aarch64.deb",
-    "c378de833aae3cf41f3028491ea11836479d9833ab653edc27d0c0e0e691d5c5"
-  ],
-  "readline": [
-    "pool/main/r/readline/readline_8.3.6_aarch64.deb",
-    "616cc73009bc0223f61caed8dd09455714455aa5ea5e180126e2f69c4c775136"
-  ],
   "libandroid-support": [
     "pool/main/liba/libandroid-support/libandroid-support_29-1_aarch64.deb",
     "f2f145d6135ad4843ac9670153be3e3944dc1e6f1736d46d2306c28f2b86f517"

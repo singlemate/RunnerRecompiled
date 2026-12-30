@@ -154,6 +154,61 @@ public final class BuilderActivity extends Activity {
         else if (line.equals("@inputs")) stage = tr(c,"Проверка GOG","Checking GOG files");
     }
 
+    private static boolean matches(File file, String hash) throws Exception {
+        if (!file.isFile()) return false;
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        byte[] buf = new byte[131072];
+        try (InputStream in = new FileInputStream(file)) {
+            for (int n; (n=in.read(buf))!=-1;) md.update(buf,0,n);
+        }
+        return String.format(Locale.ROOT,"%064x",new java.math.BigInteger(1,md.digest())).equals(hash);
+    }
+
+    private static void download(Context c, File dir, File pc, String vendor) throws Exception {
+        String url, hash;
+        boolean ready = true;
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(c.getAssets().open(vendor+".txt")))) {
+            url = in.readLine();
+            hash = in.readLine();
+            for (String line; (line=in.readLine())!=null;) {
+                String[] pair = line.split(" ");
+                ready &= matches(new File(pc,"deps/"+pair[0]),pair[1]);
+            }
+        }
+        if (ready) return;
+        File dest = new File(dir,vendor+".bin");
+        if (matches(dest,hash)) return;
+        String label = tr(c,"Загрузка","Downloading")+" · "+vendor;
+        stage = label;
+        File tmp = new File(dir,vendor+".part");
+        javax.net.ssl.HttpsURLConnection conn = (javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
+        conn.setConnectTimeout(20000);
+        conn.setReadTimeout(60000);
+        conn.setRequestProperty("User-Agent","RunnerBuilder");
+        try {
+            if (conn.getResponseCode()!=200) throw new IOException("HTTP "+conn.getResponseCode());
+            try (InputStream in=conn.getInputStream(); OutputStream out=new FileOutputStream(tmp)) {
+                byte[] buf = new byte[131072];
+                long total=0;
+                for (int n; (n=in.read(buf))!=-1;) {
+                    total+=n;
+                    if (total>128L*1024*1024) throw new IOException("Unexpected file size");
+                    out.write(buf,0,n);
+                    stage=label+" · "+total/1048576+" MiB";
+                }
+            }
+            if (!matches(tmp,hash)) throw new IOException("SHA-256 mismatch");
+            Os.rename(tmp.getPath(),dest.getPath());
+            Log.i(TAG,vendor+" SHA-256 OK");
+        } catch(IOException e) {
+            throw new IOException(vendor+" · "+e.getMessage()+tr(c,
+                ". Проверьте подключение и повторите сборку.",". Check your connection and retry Build game."),e);
+        } finally {
+            conn.disconnect();
+            tmp.delete();
+        }
+    }
+
     private static void runBuild(Context c, boolean test) {
         File dir=root(c), bin=new File(c.getApplicationInfo().nativeLibraryDir);
         File tmp=new File(dir,"tmp");
@@ -166,7 +221,10 @@ public final class BuilderActivity extends Activity {
                 "-s","-P","-u","runner.py"));
             if (!test) {
                 File pc = new File(c.getExternalFilesDir(null),"pc");
-                if (!PcSetup.filesReady(pc)) throw new IOException("Incomplete GOG import");
+                if (!PcSetup.gameReady(pc)) throw new IOException("Incomplete GOG import");
+                download(c,dir,pc,"Microsoft");
+                download(c,dir,pc,"NVIDIA");
+                stage=tr(c,"Извлечение Visual C++ и PhysX","Extracting Visual C++ and PhysX");
                 args.add(pc.getPath());
                 args.add(Integer.toString(Math.min(4,Math.max(1,Runtime.getRuntime().availableProcessors()/2))));
             }

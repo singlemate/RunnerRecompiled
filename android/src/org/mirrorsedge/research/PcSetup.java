@@ -52,15 +52,20 @@ final class PcSetup {
 
     /** True when everything the runtime opens at the start is in place. */
     static boolean filesReady(File pc) {
+        for (String[] b : BUNDLED) if (!new File(pc, b[1]).isFile()) return false;
+        return gameReady(pc);
+    }
+
+    static boolean gameReady(File pc) {
         if (!new File(pc, "MirrorsEdge/Binaries/MirrorsEdge.exe").isFile() || !new File(pc, "MirrorsEdge/Engine").isDirectory()
             || !new File(pc, "MirrorsEdge/TdGame/CookedPC").isDirectory()) return false;
-        for (String[] b : BUNDLED) if (!new File(pc, b[1]).isFile()) return false;
         for (String[] r : REBASE) if (!new File(pc, "deps/rebased/" + r[0]).isFile()) return false;
         return true;
     }
 
     /** A new APK may be built from other runtime DLLs than the installed ones: the code has to match them. */
     static void refreshBundled(android.content.Context c, File pc) {
+        if (BuilderActivity.enabled(c)) return;
         for (String[] b : BUNDLED) {
             File target = new File(pc, b[1]);
             if (!target.isFile()) continue;
@@ -211,8 +216,8 @@ final class PcSetup {
                 card.addView(row(a, text(a, Tr.t("Язык игры"), 15, INK, false), a.languageBox()), wide(16));
                 if (BuilderActivity.enabled(a)) {
                     card.addView(body(BuilderActivity.tr(a,
-                        "После импорта выберите «Собрать игру». Оставьте 16 ГиБ свободного места сверх архива и подключите питание.",
-                        "After importing, choose Build game. Allow 16 GiB free in addition to the archive and connect power.")), gap(10));
+                        "При первой сборке нужен интернет для загрузки Visual C++ и PhysX с сайтов Microsoft и NVIDIA. Оставьте 16 ГиБ свободного места сверх архива и подключите питание.",
+                        "The first build downloads Visual C++ and PhysX from Microsoft and NVIDIA. Allow 16 GiB free in addition to the archive and connect power.")), gap(10));
                     card.addView(ghost(a, BuilderActivity.tr(a,"Проверить сборщик","Test compiler"),
                         v -> a.startActivity(new Intent(a, BuilderActivity.class).putExtra("test",true))), gap(10));
                 }
@@ -257,12 +262,16 @@ final class PcSetup {
                 break;
         }
         card.addView(next, gap(20));
-        if (step == DATA) next.setVisibility(PcSetup.filesReady(a.pcDir()) ? View.VISIBLE : View.GONE);
+        if (step == DATA) next.setVisibility(imported() ? View.VISIBLE : View.GONE);
+    }
+
+    private boolean imported() {
+        return BuilderActivity.enabled(a) ? gameReady(a.pcDir()) : filesReady(a.pcDir());
     }
 
     private void updateData() {
         if (status == null) return;
-        boolean ready = filesReady(a.pcDir());
+        boolean ready = imported();
         status.setText(busy ? lastStatus : ready ? Tr.t("Файлы игры на месте.") : lastStatus);
         progress.setText(lastProgress);
         bar.set(lastFraction);
@@ -678,7 +687,7 @@ final class PcSetup {
         if (!version.equals(new String(magic, "US-ASCII"))) return false;
         try (ImportFiles transfer = new ImportFiles(testing ? test : pc)) {
             mkdirs(pc);
-            for (String[] b : BUNDLED) {
+            if (!BuilderActivity.enabled(a)) for (String[] b : BUNDLED) {
                 try (InputStream ignored = a.getAssets().open("pcdeps/" + b[0])) { /* present */ }
                 catch (IOException e) { throw new IOException(Tr.t("в этой сборке приложения нет библиотек ПК-версии")); }
             }
@@ -780,7 +789,7 @@ final class PcSetup {
         try {
             File pc = a.pcDir();
             mkdirs(pc);
-            for (String[] b : BUNDLED) {
+            if (!BuilderActivity.enabled(a)) for (String[] b : BUNDLED) {
                 try (InputStream in = a.getAssets().open("pcdeps/" + b[0])) { /* present */ }
                 catch (IOException e) { throw new IOException(Tr.t("в этой сборке приложения нет библиотек ПК-версии")); }
             }
@@ -864,7 +873,7 @@ final class PcSetup {
             say(Tr.t("Подготавливаю библиотеки…"), "", 1);
             mkdirs(new File(pc, "deps/rebased"));
             mkdirs(new File(pc, "user"));
-            for (String[] b : BUNDLED) {
+            if (!BuilderActivity.enabled(a)) for (String[] b : BUNDLED) {
                 try (InputStream in = a.getAssets().open("pcdeps/" + b[0]); OutputStream out = new FileOutputStream(new File(pc, b[1]))) {
                     for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
                 }

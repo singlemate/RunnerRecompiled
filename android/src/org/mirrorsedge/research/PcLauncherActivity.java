@@ -116,7 +116,7 @@ public class PcLauncherActivity extends Activity {
             // Started by RunnerBuilder (adb shell am start): take the game files from the computer.
             setup.showData();
             setup.receive(getIntent().getBooleanExtra("receiveTest", false));
-        } else if (!prefs().getBoolean("setupDone", false) && !PcSetup.filesReady(pcDir())) setup.show(0);
+        } else if (!prefs().getBoolean("setupDone", false) && !(BuilderActivity.enabled(this) ? PcSetup.gameReady(pcDir()) : PcSetup.filesReady(pcDir()))) setup.show(0);
         if (!BuilderActivity.enabled(this)) checkForUpdate();
         showPage(state == null ? 0 : state.getInt("page", 0));
     }
@@ -398,7 +398,7 @@ public class PcLauncherActivity extends Activity {
 
     private void launch() {
         PcSetup.refreshBundled(this, pcDir());
-        if (BuilderActivity.enabled(this) && !BuilderActivity.library(this).isFile()) {
+        if (BuilderActivity.enabled(this) && (!BuilderActivity.library(this).isFile() || !PcSetup.filesReady(pcDir()))) {
             startActivity(new Intent(this, BuilderActivity.class));
             return;
         }
@@ -635,7 +635,7 @@ public class PcLauncherActivity extends Activity {
 
     void refresh() {
         boolean ok = ready();
-        boolean build = !ok && BuilderActivity.enabled(this) && PcSetup.filesReady(pcDir());
+        boolean build = !ok && BuilderActivity.enabled(this) && PcSetup.gameReady(pcDir());
         play.setText(build ? BuilderActivity.tr(this,"Собрать игру","Build game") : Tr.t("▶  Играть"));
         play.setEnabled(ok || build);
         play.setAlpha(ok || build ? 1f : 0.4f);
@@ -650,8 +650,8 @@ public class PcLauncherActivity extends Activity {
             ? Tr.t("Файлы игры на месте. Код игры ещё собирается на компьютере: RunnerBuilder сам установит его, когда закончит.")
             : Tr.t("Не хватает файлов игры — смотрите раздел «Файлы»"));
         if (build) playMeta.setText(BuilderActivity.tr(this,
-            "Сборка на устройстве · около 15–30 минут\nПодключите питание и оставьте приложение открытым.",
-            "Build on this device · about 15–30 minutes\nConnect power and keep the app open."));
+            "Первая сборка · нужен интернет · 15–30 минут\nПодключите питание и оставьте приложение открытым.",
+            "First build · internet required · 15–30 minutes\nConnect power and keep the app open."));
         filesText.setText(filesReport());
         if (setup.isBusy()) play.setEnabled(false);
         showAchievements();

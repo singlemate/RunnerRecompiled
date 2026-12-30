@@ -1,4 +1,4 @@
-"""Build a personal, single-package Android development APK. No lifted game code."""
+"""Build a single-package Android APK. No lifted game code."""
 import argparse
 import io
 from pathlib import Path
@@ -11,11 +11,13 @@ import zlib
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "pc/tools"))
 import apk_pack
+import builder
+import selfbuild
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("tools", "ndk", "shell", "base", "dex", "deps", "key", "out"):
+    for name in ("tools", "ndk", "shell", "base", "dex", "key", "out"):
         parser.add_argument("--"+name, type=Path, required=True)
     a = parser.parse_args()
     entries = apk_pack._entries(a.base) + apk_pack._entries(a.dex)
@@ -33,10 +35,21 @@ def main():
     def native(name, data):
         put("lib/arm64-v8a/"+name, data)
 
-    for name in ("msvcp80.dll", "msvcr80.dll", "PhysXCore.dll", "PhysXCooking.dll"):
-        p = a.deps / name
-        put("assets/pcdeps/"+name, (p if p.exists() else a.deps/"rebased"/name).read_bytes())
+    for label, (url, digest), files in (
+        ("Microsoft", builder.VCREDIST, [(name, h[1]) for name, h in selfbuild.CRT.items()]),
+        ("NVIDIA", builder.PHYSX, [("rebased/"+name, h) for name, _, _, h in selfbuild.PHYSX]),
+    ):
+        lines = [url, digest] + [path+" "+h for path, h in files]
+        put("assets/"+label+".txt", ("\n".join(lines)+"\n").encode())
 
+    for label, src in (("Runner", ROOT/"LICENSE"), ("DXVK", Path(__file__).with_name("DXVK.txt")),
+                       ("DXVK-third-party", ROOT/"pc/dxvk/THIRD-PARTY.md"),
+                       ("libadrenotools", Path(__file__).with_name("libadrenotools.txt"))):
+        put("assets/licenses/"+label+".txt", src.read_bytes())
+
+    for name in ("libcxx", "openssl", "zstd"):
+        put("assets/licenses/"+name+".txt", Path(__file__).with_name(name+".txt").read_bytes())
+    put("assets/licenses/libiconv.txt", b"GNU libiconv 1.19.1 (LGPL 2.1 or later). See usr/share/doc/liblzma/COPYING.LGPLv2.1\nhttps://ftp.gnu.org/gnu/libiconv/\nhttps://github.com/termux/termux-packages/tree/master/packages/libiconv\n")
     payload = io.BytesIO()
     with zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as z:
         def tree(folder, dest):
@@ -59,9 +72,13 @@ def main():
                 if not m.isfile():
                     continue
                 p = Path(m.name)
-                if m.name in tools:
+                if m.name.startswith("usr/share/doc/") or m.name=="usr/lib/python3.14/LICENSE.txt":
+                    put("assets/licenses/"+m.name, tar.extractfile(m).read())
+                elif m.name in tools:
                     native(tools[m.name], tar.extractfile(m).read())
                 elif m.name.startswith("usr/lib/python3.14/lib-dynload/") and p.suffix == ".so":
+                    if p.name.split(".")[0] in ("readline", "_gdbm"):
+                        continue
                     lib = "librrpy"+p.name.split(".")[0]+".so"
                     native(lib, tar.extractfile(m).read())
                     links[m.name] = lib
@@ -91,6 +108,9 @@ def main():
                     links[path.split(".so.")[0]+".so."+path.split(".so.")[1].split(".")[0]] = lib
         z.writestr("links.txt", "".join(f"{p} {lib}\n" for p, lib in links.items()))
     put("assets/compiler.zip", payload.getvalue())
+    for name in [e[0] for e in entries] + z.namelist():
+        if name.lower().endswith((".dll", ".exe", ".apk", ".key", ".p12", ".jks", "libmepc.so")) or "pcdeps/" in name:
+            raise ValueError("Unexpected personal file: "+name)
     a.out.write_bytes(apk_pack.sign(entries, apk_pack.load_key(str(a.key))))
     print(a.out, a.out.stat().st_size)
 

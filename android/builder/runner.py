@@ -49,7 +49,39 @@ def stage(source, dest, hashes):
     os.replace(part, dest)
 
 
+def dependencies(pc):
+    import redist
+    import tempfile
+    import builder
+    for vendor, spec, entries, extract in (
+        ("Microsoft", builder.VCREDIST, [(n, h[1], None, h[1]) for n, h in selfbuild.CRT.items()], redist.extract),
+        ("NVIDIA", builder.PHYSX, selfbuild.PHYSX, redist.extract_7z),
+    ):
+        installer = Path(vendor+".bin")
+        def target(name, base):
+            return pc/"deps"/("rebased" if base else "")/name
+        if all(target(n, base).is_file() and selfbuild.sha256(target(n, base)) == digest
+               for n, _, base, digest in entries):
+            installer.unlink(missing_ok=True)
+            continue
+        if selfbuild.sha256(installer) != spec[1]:
+            raise ValueError(vendor+" SHA-256 mismatch")
+        with tempfile.TemporaryDirectory(dir="tmp") as tmp:
+            missing = extract(installer, {h: n for n, h, *_ in entries}, tmp)
+            if missing:
+                raise ValueError("Missing: "+", ".join(missing))
+            for name, _, base, digest in entries:
+                raw = Path(tmp)/name
+                if base:
+                    selfbuild.rebase(raw, raw.with_suffix(".rebased"), base)
+                    raw = raw.with_suffix(".rebased")
+                stage(raw, target(name, base), [digest])
+                print("Verified", name, flush=True)
+        installer.unlink()
+
+
 def compile_game(pc, jobs):
+    dependencies(pc)
     print("@inputs", flush=True)
     game = "MirrorsEdge/Binaries/MirrorsEdge.exe"
     stage(pc/game, "work/pc/Binaries/MirrorsEdge.exe", [selfbuild.GAME_EXE])

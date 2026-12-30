@@ -2,9 +2,11 @@
   <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
 </p>
 
-**Android 0.3.8 test branch** · [Testing Shatter for PhysX on ARM64](SHATTER.md).
-The normal PhysX path remains the default.
+**Android 0.4.0 pre-release** · [Download the standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.4.0/RunnerBuilder-0.4.0.apk) · [Android setup and build instructions](android/builder/README.md)
 
+Import the installed GOG files as a folder or ZIP. The first build downloads
+the required Microsoft and NVIDIA redistributables and compiles locally.
+No PC or Termux is needed for compilation. The Windows workflow is described below.
 
 <p align="center">
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Download RunnerBuilder</b></a> ·

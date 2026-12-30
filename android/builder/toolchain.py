@@ -33,6 +33,11 @@ def add_package(out, data):
             if not path.startswith(PREFIX) or member.isdir():
                 continue
             rel = path[len(PREFIX):]
+            if rel.startswith("share/doc/") and member.isfile():
+                if posixpath.basename(rel).lower().startswith(("copyright", "license", "copying", "notice")):
+                    member.name = "usr/" + rel
+                    out.addfile(member, archive.extractfile(member))
+                continue
             if ".." in rel.split("/") or not rel.startswith(("lib/", "include/", "bin/")):
                 continue
             if rel.startswith("bin/") and not rel.startswith(("bin/clang", "bin/lld", "bin/ld.lld", "bin/python3")):

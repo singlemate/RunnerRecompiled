@@ -1,5 +1,5 @@
 {
   "versionCode": 18,
   "versionName": "0.4.0",
-  "notes": "Test build with offline Android ARM64 compilation inside the launcher."
+  "notes": "Android ARM64 pre-release with on-device compilation and verified Microsoft and NVIDIA downloads."
 }

@@ -1,12 +1,12 @@
-# Android RunnerBuilder 0.4.0 (personal test)
+# Android RunnerBuilder 0.4.0 (Android pre-release)
 
-This variant installs as org.mirrorsedge.research.offline. It has separate saves
+This variant installs as org.mirrorsedge.research.mobile. It has separate saves
 and storage. The existing Windows builder and the desktop shell keep their own
-package, provider and transfer socket. Use build.py for the offline variant.
+package, provider and transfer socket. Use build.py for the mobile variant.
 
 ## Tablet test
 
-1. Install the personal ARM64 APK. Allow at least 16 GiB free in addition to
+1. Install the ARM64 APK on Android 10 or later. Allow at least 16 GiB free in addition to
    the game archive, connect power and keep the app in the foreground.
 2. On the welcome screen optionally run **Test compiler**. This checks x86
    decoding, compiles and links a threaded C++ test and loads it locally.
@@ -20,22 +20,34 @@ package, provider and transfer socket. Use build.py for the offline variant.
    reuse the verified library. No secondary APK installation, Termux, USB
    connection or online compiler is required.
 
-This is a debuggable development APK. It includes four files from the user's
-personal dependency folder (msvcp80.dll, msvcr80.dll, PhysXCore.dll and
-PhysXCooking.dll). Keep it private. A public variant needs a different
-dependency import flow and a review of third-party distribution terms.
-Never commit the game archive, dependencies, APK or personal key.
+### First-build downloads
+
+The APK contains no game executable, compiled game library or Windows DLLs.
+The first build needs internet access to Microsoft and NVIDIA. The app
+downloads the Visual C++ 2005 x86 and PhysX 9.23.1019 installers over HTTPS
+and verifies their SHA-256 values before extraction. It never runs them.
+It selects msvcp80.dll, msvcr80.dll, PhysXCore.dll and PhysXCooking.dll by
+hash, rebases the two PhysX files, verifies the final bytes and removes the
+installers. The URLs and hashes come from pc/tools/builder.py and selfbuild.py.
+If a download fails, check the connection and tap **Build game** again.
+Valid downloads and completed modules are reused. If a vendor changes the
+installer, report the checksum error instead of using an unverified DLL.
+
+The app needs a supported ARMv8.4-A device with a compatible Vulkan driver.
+The GOG installer itself cannot be imported. Bring the installed files as a
+folder or ZIP. The on-device builder does not create a second APK to share.
+Never publish an archive of your game, the generated files or the signing key.
 
 ## Building the development APK
 
 Development host inputs used for testing were Python 3, Java with ECJ, Android
 SDK platform 35 and build tools with aapt2 and lib/d8.jar, the ARM64 parts of
-NDK 30 (Clang 21), the 0.3.8 empty shell APK, a personal pc-deps folder with
-its rebased subdirectory and a RunnerBuilder signing key. Keep the same key
+NDK 30 (Clang 21), the 0.3.8 empty shell APK and a dedicated
+Android signing key. Keep the same key
 for updates. Run from the repository root, substituting your local paths.
 
     python -I android/builder/toolchain.py --cache debs --download --out tools.tar
-    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --deps pc-deps --key personal-key.json --out Runner-0.4.0-offline.apk
+    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.4.0.apk
 
 The first command verifies the pinned SHA-256 of every Termux ARM64 package.
 Omit --download to use only cached files named PACKAGE.deb. The upstream
@@ -43,6 +55,14 @@ repository may rotate versions, so retain a verified cache. The test NDK
 subset contained sysroot/usr/include, the aarch64-linux-android static C++
 libraries and API 29 link inputs, plus AArch64 compiler builtins and unwind
 under lib/clang/21/lib/linux. A complete NDK will increase APK size.
+
+Before publishing, run the following checks on the signed APK with Android
+SDK build tools on PATH. The Python check reads both ZIP layers and checks
+the vendor metadata, known input hashes and toolchain links.
+
+    python -I android/builder/check_apk.py RunnerBuilder-0.4.0.apk
+    apksigner verify --verbose RunnerBuilder-0.4.0.apk
+    zipalign -c -P 16 4 RunnerBuilder-0.4.0.apk
 
 The installer supplies native executables via nativeLibraryDir. Java expands
 the compiler resources into no_backup, then launches the bundled Python.
