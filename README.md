@@ -4,7 +4,7 @@
 
 <p align="center">
   Download RunnerBuilder · <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Windows x64</b></a> ·
-  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-linux-x86_64.tar.gz"><b>Linux x86_64 (preview)</b></a> ·
+  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-2_amd64.deb"><b>Linux x86_64 (Qt 6 preview)</b></a> ·
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-macOS.zip"><b>macOS (preview)</b></a><br>
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest">Release notes</a> ·
   <a href="https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml">Report a bug</a>
@@ -47,20 +47,25 @@ The first build downloads about 150 MB.
 
 ### Linux x86_64
 
-[Download RunnerBuilder for Linux](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-linux-x86_64.tar.gz).
-On Ubuntu 24.04, open a terminal in the folder containing the downloaded archive and run
+[Download RunnerBuilder for Linux (Qt 6)](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-2_amd64.deb).
+On Ubuntu 24.04 or a compatible Debian-based distribution, open a terminal in the
+download directory and install or upgrade the package with
 
 ```sh
-sudo apt install python3 python3-tk libllvm18 ca-certificates
-tar -xzf RunnerBuilder-0.3.7-linux-x86_64.tar.gz
-cd RunnerBuilder-0.3.7-linux-x86_64
-./RunnerBuilder
+sudo apt install ./runnerbuilder_0.3.7-2_amd64.deb
 ```
 
-On other distributions, install Python 3.10 or later, Tk, shared LLVM and CA certificates.
-Run the launcher as your regular user. Choose the game and output folders, select
-**APK + ZIP**, **USB** or **Wi-Fi**, review and accept the Android SDK terms, then
-click **Build**. The builder downloads the required NDK tools and, for device installs, ADB.
+Open **RunnerBuilder** from the applications menu or run `runnerbuilder` as your regular user.
+Qt 6 is included. APT installs Python for the build scripts, LLVM and system dependencies.
+You do not need `python3-tk`. The older Linux tarball still uses Tk.
+
+Choose the game and output folders, select **APK + ZIP**, **USB** or **Wi-Fi**,
+review and accept the Android SDK terms, then click **Build**. The first run downloads
+the required NDK tools and, for device installs, ADB.
+
+If you built on Windows, copy your original `personal-key.json` or `personal-key.p12`
+to `~/.local/share/RunnerBuilder/` (or `$XDG_DATA_HOME/RunnerBuilder/`) before the
+first Linux build to keep the same signing key.
 
 ### macOS
 
@@ -76,7 +81,7 @@ click **Build**. The builder downloads the required NDK tools and, for device in
 
 Copy the APK and `MirrorsEdge-GOG.zip` to Android, install the APK, then open the app
 and select the ZIP. Keep your signing key for future updates. If you previously built on
-Windows, see the README in the downloaded archive before your first Linux or macOS build
+Windows, see the Linux section above or the README in the macOS archive
 for instructions on transferring the key.
 
 **The result contains code and files from your copy of the game. Keep it to yourself: do not
