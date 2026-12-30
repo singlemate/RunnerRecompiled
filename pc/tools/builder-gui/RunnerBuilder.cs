@@ -15,7 +15,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("RunnerBuilder")]
-[assembly: AssemblyVersion("0.4.2.0")]
+[assembly: AssemblyVersion("0.4.3.0")]
 
 /* Interface language: the Russian source text is the key into the embedded tables (i18n_<lang>). */
 static class Lang {
@@ -100,8 +100,8 @@ sealed class Meter : Control {
 }
 
 sealed partial class BuilderForm : Form {
-    internal const int VersionCode = 21;
-    internal const string VersionName = "0.4.2";
+    internal const int VersionCode = 22;
+    internal const string VersionName = "0.4.3";
     const string TermsUrl = "https://developer.android.com/studio/terms";
     const string PythonUrl = "https://www.python.org/ftp/python/3.13.1/python-3.13.1-embed-amd64.zip";
     const string PythonSha256 = "7b7923ff0183a8b8fca90f6047184b419b108cb437f75fc1c002f9d2f8bcec16";

@@ -1,6 +1,6 @@
 {
-  "versionCode": 21,
-  "versionName": "0.4.2",
-  "notes": "Signed updates, release channels and automatic build checks.",
-  "notesRu": "Подписанные обновления, выбор канала и проверка необходимости пересборки."
+  "versionCode": 22,
+  "versionName": "0.4.3",
+  "notes": "Update test. Reuse the compiled game from 0.4.2.",
+  "notesRu": "Проверка обновления с сохранением сборки игры из 0.4.2."
 }
