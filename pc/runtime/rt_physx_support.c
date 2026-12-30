@@ -14,10 +14,23 @@
 static void c_NoDevice(X86Ctx *ctx) { RET(CUDA_ERROR_NO_DEVICE); }
 static void c_Void(X86Ctx *ctx) { RET(0); }
 
-/* The game's online sign-in asks for the network card, the PC's name and the Windows key store.
-   None is there: each call fails as Windows reports it, and the game goes on offline. */
-static void n_Netbios(X86Ctx *ctx) { RET(0x34); }          /* NRC_ENVNOTDEF */
-static void n_GetAdaptersInfo(X86Ctx *ctx) { RET(232); }   /* ERROR_NO_DATA */
+/* Offline sign-in probes. Synchronous Netbios also reports completion in the NCB. */
+static void n_Netbios(X86Ctx *ctx)
+{
+    uint32_t ncb = ARG(0);
+    if (!ncb) { RET(0x39); return; } /* NRC_INVADDRESS */
+    st8(ncb + 1, 0x34);  /* ncb_retcode: NRC_ENVNOTDEF */
+    st8(ncb + 49, 0x34); /* ncb_cmd_cplt in the 32-bit NCB */
+    RET(0x34);
+}
+
+static void n_GetAdaptersInfo(X86Ctx *ctx) { RET(232); } /* ERROR_NO_DATA */
+
+static void n_Unavailable(X86Ctx *ctx)
+{
+    st32(rt_thread_self()->teb + 0x34, 120); /* ERROR_CALL_NOT_IMPLEMENTED */
+    RET(0);
+}
 
 static void c_RegisterFatBinary(X86Ctx *ctx)
 {
@@ -86,8 +99,7 @@ static const HleDef physx_support[] = {
     {"setupapi.dll", "SetupDiGetDeviceInterfaceDetailA", s_False, 6},
     {"setupapi.dll", "SetupDiDestroyDeviceInfoList", s_True, 1},
     {"netapi32.dll", "Netbios", n_Netbios, 1}, {"iphlpapi.dll", "GetAdaptersInfo", n_GetAdaptersInfo, 2},
-    {"kernel32.dll", "GetComputerNameA", s_False, 2},
-    {"crypt32.dll", "CryptProtectData", s_False, 7}, {"crypt32.dll", "CryptUnprotectData", s_False, 7},
+    {"crypt32.dll", "CryptProtectData", n_Unavailable, 7}, {"crypt32.dll", "CryptUnprotectData", n_Unavailable, 7},
     /* Winsock by ordinal, for ws2_32 and wsock32 alike. */
     {"ws2_32.dll", "#3", s_Invalid, 1}, {"wsock32.dll", "#3", s_Invalid, 1},        /* closesocket */
     {"ws2_32.dll", "#4", s_Invalid, 3}, {"wsock32.dll", "#4", s_Invalid, 3},        /* connect */

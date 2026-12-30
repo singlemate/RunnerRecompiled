@@ -19,9 +19,9 @@ runtime in this repository, and the graphics go to Vulkan through DXVK.
 **No game files or game code are included or linked.** You need your own copy of the game
 from GOG; other releases do not work.
 
-> **Version 0.3.4 is in testing.** RunnerBuilder now caches transfer checksums, adjusts
-> parallel builds to available memory and shows estimated time per stage. Android verifies
-> imported files before replacing existing copies. The download links above point to the
+> **Version 0.3.5 is in testing.** Android checks the selected Vulkan driver before
+> starting DXVK and reports missing features. The runtime now handles offline sign-in
+> calls including Netbios. The download links above point to the
 > latest published release. Please [report issues](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml).
 
 ## Getting it running

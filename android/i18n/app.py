@@ -12,6 +12,9 @@ NUMBERED = [
 ]
 
 ROWS = [
+    ("Проверка Vulkan…", "Checking Vulkan…", "Vulkan wird geprüft…", "Vérification de Vulkan…", "Comprobando Vulkan…", "Verificando Vulkan…", "Sprawdzanie Vulkan…", "正在检查 Vulkan…"),
+    ("Не удалось запустить DXVK", "Could not start DXVK", "DXVK konnte nicht gestartet werden", "Impossible de lancer DXVK", "No se pudo iniciar DXVK", "Falha ao iniciar o DXVK", "Nie udało się uruchomić DXVK", "无法启动 DXVK"),
+    ("Проверьте драйвер Vulkan в настройках. Для Adreno можно попробовать совместимый драйвер Turnip.", "Check the Vulkan driver in Settings. On Adreno, try a compatible Turnip driver.", "Prüfe den Vulkan-Treiber in den Einstellungen. Bei Adreno kannst du einen kompatiblen Turnip-Treiber ausprobieren.", "Vérifiez le pilote Vulkan dans les paramètres. Sur Adreno, essayez un pilote Turnip compatible.", "Revisa el controlador Vulkan en Ajustes. En Adreno, prueba un controlador Turnip compatible.", "Verifique o driver Vulkan nas configurações. Em Adreno, tente um driver Turnip compatível.", "Sprawdź sterownik Vulkan w ustawieniach. Na Adreno wypróbuj zgodny sterownik Turnip.", "请在设置中检查 Vulkan 驱动程序。Adreno 用户可以尝试兼容的 Turnip 驱动程序。"),
     (r"Играть", "Play", "Spielen", "Jouer", "Jugar", "Jogar", "Graj", "开始游戏"),
     (r"Настройки", "Settings", "Einstellungen", "Paramètres", "Ajustes", "Configurações", "Ustawienia", "设置"),
     (r"Достижения", "Achievements", "Erfolge", "Succès", "Logros", "Conquistas", "Osiągnięcia", "成就"),

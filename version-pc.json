@@ -1,5 +1,5 @@
 {
-  "versionCode": 14,
-  "versionName": "0.3.4",
-  "notes": "Safer ZIP, folder and USB or Wi-Fi imports with checksum verification and atomic file replacement. Rebuild with RunnerBuilder 0.3.4."
+  "versionCode": 15,
+  "versionName": "0.3.5",
+  "notes": "Checks the selected Vulkan driver before launch and handles missing offline networking imports."
 }

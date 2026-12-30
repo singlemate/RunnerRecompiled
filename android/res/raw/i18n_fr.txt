@@ -1,3 +1,6 @@
+Проверка Vulkan…	Vérification de Vulkan…
+Не удалось запустить DXVK	Impossible de lancer DXVK
+Проверьте драйвер Vulkan в настройках. Для Adreno можно попробовать совместимый драйвер Turnip.	Vérifiez le pilote Vulkan dans les paramètres. Sur Adreno, essayez un pilote Turnip compatible.
 Играть	Jouer
 Настройки	Paramètres
 Достижения	Succès

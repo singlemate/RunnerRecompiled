@@ -1,5 +1,5 @@
 {
-  "versionCode": 9,
-  "versionName": "0.3.4",
-  "notes": "RunnerBuilder reuses verified files, adjusts worker counts to available memory and estimates time remaining. Repeated device transfers reuse cached checksums."
+  "versionCode": 10,
+  "versionName": "0.3.5",
+  "notes": "Test build with Vulkan startup checks and offline Windows API handlers."
 }

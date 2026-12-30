@@ -55,7 +55,7 @@ Check
 & "$bt\d8.bat" --lib $android --min-api 26 --output "$build\dex" "$build\classes.jar"
 Check
 # JNI glue (loads libmepc.so when the APK has it; no game code itself).
-& $clang --target=aarch64-linux-android26 -shared -fPIC -O2 '-Wl,-z,max-page-size=16384' (Join-Path $root 'native\pc_jni.c') -o "$build\native\lib\arm64-v8a\libmepcjni.so" -llog -landroid
+& $clang --target=aarch64-linux-android26 -shared -fPIC -O2 '-Wl,-z,max-page-size=16384' (Join-Path $root 'native\pc_jni.c') (Join-Path $root 'native\vulkan_probe.c') -o "$build\native\lib\arm64-v8a\libmepcjni.so" -llog -landroid -ldl
 Check
 # Resources (adaptive launcher icon in res/): compile to flat files, then link with the manifest.
 Remove-Item -Force -ErrorAction SilentlyContinue "$build\res.zip"

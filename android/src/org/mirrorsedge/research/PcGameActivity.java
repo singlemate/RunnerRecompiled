@@ -1,6 +1,13 @@
 package org.mirrorsedge.research;
 
 import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.os.IBinder;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.RemoteException;
 import android.hardware.input.InputManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -248,7 +255,89 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             message(Tr.t("Нет libmepcjni.so: ") + e);
             return;
         }
+        if (started) start();
+        else checkVulkan();
+    }
+
+    private boolean bound, resumed, pendingStart;
+    private final List<String> driverEnv = new ArrayList<>();
+    private final Runnable timeout = () -> completeCheck("Vulkan timeout");
+
+    private final ServiceConnection probe = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+            Message request = Message.obtain();
+            Bundle config = new Bundle();
+            for (String item : driverEnv) {
+                int eq = item.indexOf('=');
+                if (eq > 0) config.putString(item.substring(0, eq), item.substring(eq + 1));
+            }
+            request.setData(config);
+            request.replyTo = new Messenger(new Handler(Looper.getMainLooper(), reply -> {
+                completeCheck(reply.getData().getString("error"));
+                return true;
+            }));
+            try { new Messenger(binder).send(request); }
+            catch (RemoteException e) { completeCheck(e.toString()); }
+        }
+        @Override public void onServiceDisconnected(ComponentName name) { completeCheck("Vulkan driver process exited"); }
+        @Override public void onBindingDied(ComponentName name) { completeCheck("Vulkan service disconnected"); }
+        @Override public void onNullBinding(ComponentName name) { completeCheck("Vulkan service unavailable"); }
+    };
+
+    private void checkVulkan() {
+        if (!getIntent().hasExtra("env")) {
+            String driver = GpuDriver.env(this, getSharedPreferences("pc", MODE_PRIVATE)).trim();
+            if (!driver.isEmpty()) {
+                driverEnv.addAll(java.util.Arrays.asList(driver.split(" ")));
+                driverEnv.add("ME_NATIVE_LIB_DIR=" + getApplicationInfo().nativeLibraryDir);
+            }
+        }
+        for (String key : new String[] {"env", "envAdd"}) {
+            String extra = getIntent().getStringExtra(key);
+            if (extra != null) for (String item : extra.trim().split("\\s+"))
+                if (item.contains("=")) driverEnv.add(item);
+        }
+        message(Tr.t("Проверка Vulkan…"));
+        bound = bindService(new Intent(this, VulkanCheck.class), probe, BIND_AUTO_CREATE);
+        if (bound) handler.postDelayed(timeout, 15000);
+        else showDriverError("Vulkan service unavailable");
+    }
+
+    private void releaseProbe() {
+        handler.removeCallbacks(timeout);
+        if (bound) unbindService(probe);
+        bound = false;
+    }
+
+    private void completeCheck(String error) {
+        if (!bound) return;
+        releaseProbe();
+        if (isFinishing() || isDestroyed()) return;
+        if (error != null) { showDriverError(error); return; }
+        status.setVisibility(View.GONE);
+        pendingStart = true;
+        if (resumed) launchChecked();
+    }
+
+    private void showDriverError(String error) {
+        Log.e(TAG, "Vulkan preflight: " + error);
+        status.setVisibility(View.GONE);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle(Tr.t("Не удалось запустить DXVK"))
+            .setMessage(error + "\n\n" + Tr.t("Проверьте драйвер Vulkan в настройках. Для Adreno можно попробовать совместимый драйвер Turnip."))
+            .setPositiveButton(Tr.t("Понятно"), (dialog, which) -> finish())
+            .setOnCancelListener(dialog -> finish()).show();
+    }
+
+    private void launchChecked() {
+        pendingStart = false;
         start();
+        updateDevices();
+    }
+
+    @Override protected void onDestroy() {
+        releaseProbe();
+        super.onDestroy();
     }
 
     // Share of the screen's pixels on each side: the same steps as the modes of the Android WSI
@@ -421,11 +510,6 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             if (upscaler > 0) env.add("ME_PC_UPSCALER=" + (upscaler == 1 ? "fsr" : "sgsr"));
             GpuDriver.Info gpu = GpuDriver.current(this, prefs);
             env.add("ME_PC_PIPELINE_CACHE=" + new File(pc, "pipeline-" + (gpu == null ? "system" : gpu.folder) + ".cache"));
-            String driver = GpuDriver.env(this, prefs).trim();
-            if (!driver.isEmpty()) {
-                env.addAll(java.util.Arrays.asList(driver.split(" ")));
-                env.add("ME_NATIVE_LIB_DIR=" + getApplicationInfo().nativeLibraryDir);
-            }
             if (prefs.getInt("intro", 0) == 1) env.add("ME_PC_NO_INTRO=1");
             // Button strings are read at start: the pad connected now decides them.
             for (int id : InputDevice.getDeviceIds()) {
@@ -450,12 +534,8 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 if (kv.length == 2) setIni(systemIni, "SystemSettings", kv[0], kv[1]);
             }
         logSystemSettings(systemIni);
-        // "env" replaces the launcher's settings (adb tests); "envAdd" keeps them and adds variables
-        // (diagnostics during normal play, e.g. ME_PC_HITCH=1).
-        for (String key : new String[] {"env", "envAdd"}) {
-            String extra = getIntent().getStringExtra(key);
-            if (extra != null) for (String item : extra.trim().split("\\s+")) if (item.contains("=")) env.add(item);
-        }
+        // Use the same driver and adb overrides that the probe checked.
+        env.addAll(driverEnv);
         for (String item : env) if (item.startsWith("ME_PC_TOUCH=")) touchMode = item.endsWith("=1") ? 1 : 0;
         for (String item : env) if (item.startsWith("ME_PC_AB=")) powerLog(item.substring(9));
         String[] args = {new File(game, "Binaries").getPath(), deps.getPath(), user.getPath()};
@@ -473,6 +553,8 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
+        if (pendingStart) launchChecked();
         hideSystemBars();
         ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(inputListener, null);
         ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).registerAudioDeviceCallback(audioDevices, handler);
@@ -482,6 +564,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         if (started) nativeSetForeground(true);
     }
     @Override protected void onPause() {
+        resumed = false;
         super.onPause();
         ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(inputListener);
         ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).unregisterAudioDeviceCallback(audioDevices);
