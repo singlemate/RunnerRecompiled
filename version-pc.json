@@ -1,5 +1,5 @@
 {
-  "versionCode": 18,
-  "versionName": "0.4.0",
-  "notes": "Android ARM64 pre-release with on-device compilation and verified Microsoft and NVIDIA downloads."
+  "versionCode": 19,
+  "versionName": "0.4.1",
+  "notes": "Experimental single-player damage protection and health recovery."
 }

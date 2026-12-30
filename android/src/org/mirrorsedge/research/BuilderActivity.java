@@ -34,7 +34,7 @@ public final class BuilderActivity extends Activity {
         return new File(c.getNoBackupFilesDir(), REV);
     }
     static File library(Context c) {
-        return new File(enabled(c) ? root(c) : new File(c.getApplicationInfo().nativeLibraryDir), "libmepc.so");
+        return new File(enabled(c) ? root(c) : new File(c.getApplicationInfo().nativeLibraryDir), enabled(c) ? "libmepc-041-arm64.so" : "libmepc.so");
     }
     static String tr(Context c, String ru, String en) {
         String lang = c.getSharedPreferences("pc", MODE_PRIVATE).getString("lang", PcLauncherActivity.defaultLanguage());
@@ -53,7 +53,7 @@ public final class BuilderActivity extends Activity {
         card.setPadding(p,p,p,p);
         card.setBackgroundColor(Color.WHITE);
         card.addView(wordmark(this, 17));
-        add(card, kicker(this, "RUNNERBUILDER   /   ANDROID ARM64   ·   0.4.0"), 20);
+        add(card, kicker(this, "RUNNERBUILDER   /   ANDROID ARM64   ·   0.4.1"), 20);
         title = text(this,"",24,INK,true);
         add(card,title,10);
         bar = new LauncherUi.Bar(this);

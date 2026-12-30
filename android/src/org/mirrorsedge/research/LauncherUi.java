@@ -129,6 +129,7 @@ final class LauncherUi {
         private boolean on;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private java.util.function.Consumer<Boolean> listener;
+        void resetOff() { on = false; invalidate(); }
         Toggle(Context c, boolean on, java.util.function.Consumer<Boolean> listener) {
             super(c);
             this.on = on;

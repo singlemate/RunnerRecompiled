@@ -472,7 +472,9 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         user.mkdirs();
         List<String> env = new ArrayList<>();
         env.add("ME_PC_LOG_PATH=" + new File(pc, "pc-runtime.log"));
-        env.add("ME_PC_ACH_PATH=" + new File(pc, "achievements.txt"));
+        int solo = getIntent().getIntExtra("soloMask", 0) & 15;
+        if (solo != 0) env.add("ME_PC_SOLO=" + solo);
+        else env.add("ME_PC_ACH_PATH=" + new File(pc, "achievements.txt"));
         if (!getIntent().hasExtra("env")) {
             android.content.SharedPreferences prefs = getSharedPreferences("pc", MODE_PRIVATE);
             File ini = new File(user, "other/C/Documents and Settings/Runner/My Documents/EA Games/Mirror's Edge/TdGame/Config/TdEngine.ini");

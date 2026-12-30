@@ -376,10 +376,15 @@ static struct {
     int nseen, logged;
 } fovs;
 
+/* Solo assists. Resolve UE properties by owner, name and type. Never persist
+   modifications to the game files, and never write to NPCs or class defaults. */
+static unsigned solo;
+static void solo_tick(void);
+
 /* Called from Sleep: does its work on the game thread, at most twice a second. */
 void rt_ue_fov_tick(void)
 {
-    if (fovs.fov == 0 || rt_thread_self() != fovs.game_thread) return;
+    if ((!solo && fovs.fov == 0) || rt_thread_self() != fovs.game_thread) return;
     uint64_t now = host_ticks_ns();
     if (now < fovs.next_ns) return;
     fovs.next_ns = now + 500000000ull;
@@ -392,6 +397,8 @@ void rt_ue_fov_tick(void)
         if (ue_nnames) ue_find_objects();
         if (!ue_objs_array) return;
     }
+    if (solo) solo_tick();
+    if (!fovs.fov) return;
     if (!fovs.cam_class || !fovs.pc_class) {
         fovs.cam_default = ue_prop_offset("Camera", "DefaultFOV");
         fovs.pc_angle = ue_prop_offset("PlayerController", "FOVAngle");
@@ -439,6 +446,8 @@ void rt_ue_fov_tick(void)
 /* From the main thread before the game starts: it is the game thread. */
 void rt_ue_start_fov(void)
 {
+    const char *flags = getenv("ME_PC_SOLO");
+    solo = flags ? (unsigned)atoi(flags) & 15 : 0;
     const char *v = getenv("ME_PC_FOV");
     fovs.game_thread = rt_thread_self();  /* also without a value: the app can set one later */
     if (!v) return;
@@ -468,6 +477,84 @@ static uint32_t ue_prop_offset_typed(const char *owner, const char *prop, const 
         if (on && !strcmp(on, owner) && cn && !strcmp(cn, type) && ue_ok(o + 0x68)) return ld32(o + 0x64);
     }
     return 0;
+}
+
+/* UE3 stores a BoolProperty's bit mask at +0x84 in the supported GOG build.
+   Resolve it from metadata, preserve adjacent flags and reject other layouts. */
+typedef struct { uint32_t offset, mask; } SoloFlag;
+static SoloFlag solo_flag(const char *owner, const char *prop)
+{
+    uint32_t n = ld32(ue_objs_array+4), d = ld32(ue_objs_array);
+    for (uint32_t i=0; i<n; ++i) {
+        uint32_t o = ld32(d+4*i);
+        const char *nm = ue_obj_name(o);
+        if (!nm || strcmp(nm, prop) || !ue_ok(o+0x87)) continue;
+        const char *on = ue_obj_name(ld32(o+0x28)), *cn = ue_obj_name(ld32(o+0x34));
+        if (!on || strcmp(on,owner) || !cn || strcmp(cn,"BoolProperty")) continue;
+        uint32_t off = ld32(o+0x64), mask = ld32(o+0x84);
+        if (off >= 0x38 && off < 0x8000 && !(off & 3) && mask && !(mask & (mask-1)))
+            return (SoloFlag){off,mask};
+    }
+    return (SoloFlag){0,0};
+}
+
+static int solo_set(uint32_t o, SoloFlag f, int on)
+{
+    if (!f.mask || !ue_ok(o+f.offset+3)) return 0;
+    uint32_t a = o+f.offset, old = ld32(a), val = on ? old | f.mask : old & ~f.mask;
+    if (old != val) st32(a,val);
+    return ld32(a) == val;
+}
+
+static void solo_tick(void)
+{
+    static uint32_t player, tutorial, controller, bullets, fall, delay, rate;
+    static SoloFlag god, take_fall;
+    static unsigned logged;
+    if (!player || !controller) {
+        player = ue_class("TdPlayerPawn");
+        controller = ue_class("TdPlayerController");
+        if (!player || !controller) return;
+        god = solo_flag("Controller", "bGodMode");
+        take_fall = solo_flag("TdPawn", "bTakeFallDamage");
+        bullets = ue_prop_offset("TdPlayerPawn", "PlayerBulletDamageMultiplier");
+        fall = ue_prop_offset("TdPawn", "UnrealEngineFallDamageScale");
+        delay = ue_prop_offset("TdPawn", "RegenerateDelay");
+        rate = ue_prop_offset("TdPawn", "RegenerateHealthPerSecond");
+        rt_log("Solo: mode=%u god=%x/%x bullet=%x fall=%x/%x scale=%x delay=%x rate=%x",
+               solo, god.offset, god.mask, bullets, take_fall.offset, take_fall.mask, fall, delay, rate);
+    }
+    if (!tutorial) tutorial = ue_class("TdTutorialPawn");
+    uint32_t n = ld32(ue_objs_array+4), d = ld32(ue_objs_array);
+    if (!n || n > 1000000 || !ue_ok(d) || !ue_ok(d+4*(n-1))) return;
+    unsigned applied = 0;
+    for (uint32_t i=0; i<n; ++i) {
+        uint32_t o = ld32(d+4*i);
+        if (!o) continue;
+        uint32_t cls = ld32(o+0x34);
+        if (cls != controller && cls != player && (!tutorial || cls != tutorial)) continue;
+        const char *name = ue_obj_name(o);
+        if (!name || !strncmp(name,"Default__",9)) continue;
+        if (cls == controller) {
+            if ((solo & 1) && solo_set(o,god,1)) applied |= 1;
+            continue;
+        }
+        if ((solo & 5) && solo_set(o,take_fall,0)) applied |= 4;
+        uint32_t fields[] = {bullets,fall,delay,rate};
+        unsigned masks[] = {1|2,1|4,1|8,1|8};
+        for (int j=0; j<4; j++) {
+            uint32_t off = fields[j];
+            if (!(solo & masks[j]) || off < 0x38 || off > 0x8000 || !ue_ok(o+off+3)) continue;
+            float v = j == 3 ? 1000.0f : 0.0f;
+            ue_store_f32(o+off,v);
+            if (ue_f32(o+off) == v) applied |= 16u << j;
+        }
+    }
+    if (logged != applied) {
+        rt_log("Solo: god=%d bullet=%d fallOff=%d scaleZero=%d delayZero=%d regenFast=%d",
+               !!(applied&1),!!(applied&16),!!(applied&4),!!(applied&32),!!(applied&64),!!(applied&128));
+        logged = applied;
+    }
 }
 
 static struct { int on, ready; uint32_t space, atoms; uint64_t next_ns; void *game_thread; } bones;
@@ -750,6 +837,7 @@ void rt_ue_start_achievements(void)
 {
     extern void rt_ue_font_start(void);
     rt_ue_font_start();
+    if (solo) { rt_log("Solo: achievements disabled"); return; }
     ach.path = getenv("ME_PC_ACH_PATH");
     ach.test = getenv("ME_PC_ACH_TEST");
     if (!ach.path) return;

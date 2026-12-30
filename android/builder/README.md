@@ -1,4 +1,16 @@
-# Android RunnerBuilder 0.4.0 (Android pre-release)
+# Android RunnerBuilder 0.4.1 (local test)
+
+The Cheats tab offers experimental single-player invincibility, bullet
+protection, fall protection and rapid recovery. They default to off and
+apply at next game start. Disable all and restart to restore normal play.
+Any active option disables Runner achievement recording for that session.
+Scripted deaths and out-of-bounds resets can still occur.
+
+The first update from 0.4.0 requires one Build game pass. Cached objects
+are reused, and the launcher selects libmepc-041-arm64.so only after the
+build succeeds. Changing a cheat does not require recompilation.
+
+[REDLINE feasibility review](REDLINE.md)
 
 This variant installs as org.mirrorsedge.research.mobile. It has separate saves
 and storage. The existing Windows builder and the desktop shell keep their own
@@ -47,7 +59,7 @@ Android signing key. Keep the same key
 for updates. Run from the repository root, substituting your local paths.
 
     python -I android/builder/toolchain.py --cache debs --download --out tools.tar
-    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.4.0.apk
+    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.4.1.apk
 
 The first command verifies the pinned SHA-256 of every Termux ARM64 package.
 Omit --download to use only cached files named PACKAGE.deb. The upstream
@@ -60,9 +72,9 @@ Before publishing, run the following checks on the signed APK with Android
 SDK build tools on PATH. The Python check reads both ZIP layers and checks
 the vendor metadata, known input hashes and toolchain links.
 
-    python -I android/builder/check_apk.py RunnerBuilder-0.4.0.apk
-    apksigner verify --verbose RunnerBuilder-0.4.0.apk
-    zipalign -c -P 16 4 RunnerBuilder-0.4.0.apk
+    python -I android/builder/check_apk.py RunnerBuilder-0.4.1.apk
+    apksigner verify --verbose RunnerBuilder-0.4.1.apk
+    zipalign -c -P 16 4 RunnerBuilder-0.4.1.apk
 
 The installer supplies native executables via nativeLibraryDir. Java expands
 the compiler resources into no_backup, then launches the bundled Python.

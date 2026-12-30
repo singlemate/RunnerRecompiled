@@ -82,9 +82,9 @@ public class PcLauncherActivity extends Activity {
         brand.setSingleLine(true);
         brand.setPadding(0, 0, dp(this, 18), dp(this, wide ? 22 : 0));
         nav.addView(brand);
-        for (int i = 0; i < PAGES.length; ++i) {
+        for (int i = 0; i <= PAGES.length; ++i) {
             final int index = i;
-            TextView item = text(this, PAGES[i], 15, NAV, false);
+            TextView item = text(this, i == PAGES.length ? soloText("Читы", "Cheats") : PAGES[i], 15, NAV, false);
             item.setPadding(dp(this, 14), dp(this, 10), dp(this, 14), dp(this, 10));
             item.setClickable(true);
             item.setFocusable(true);
@@ -106,6 +106,7 @@ public class PcLauncherActivity extends Activity {
         pages.add(settingsPage());
         pages.add(achievementsPage());
         pages.add(filesPage());
+        pages.add(cheatsPage());
         for (View page : pages) content.addView(page, new FrameLayout.LayoutParams(-1, -1));
         FrameLayout host = new FrameLayout(this);
         host.addView(root, new FrameLayout.LayoutParams(-1, -1));
@@ -402,7 +403,7 @@ public class PcLauncherActivity extends Activity {
             startActivity(new Intent(this, BuilderActivity.class));
             return;
         }
-        startActivity(new Intent(this, PcGameActivity.class).putExtra("fov", prefs().getInt("fov", 0)));
+        startActivity(new Intent(this, PcGameActivity.class).putExtra("soloMask",soloMask()).putExtra("fov", prefs().getInt("fov", 0)));
     }
 
     /** The language list, saved as it changes; also on the first-run screen. */
@@ -438,6 +439,41 @@ public class PcLauncherActivity extends Activity {
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
         return language;
+    }
+
+    private String soloText(String ru, String en) { return BuilderActivity.tr(this,ru,en); }
+
+    private int soloMask() { return prefs().getInt("soloMask",0) & 15; }
+
+    private View cheatsPage() {
+        LinearLayout c = column(56);
+        c.addView(kicker(this, soloText("ЧИТЫ   /   ОДИНОЧНАЯ ИГРА", "CHEATS   /   SINGLE PLAYER")));
+        c.addView(text(this, soloText("Защита персонажа", "Player protection"), 25, INK, true), gap(8));
+        String[][] options = {
+            {soloText("Неуязвимость", "Invincibility"), soloText("Включает все виды защиты и восстановление", "Includes all protection and health recovery")},
+            {soloText("Защита от пуль", "Bullet protection"), soloText("Урон от огнестрельного оружия", "Suppress firearm damage")},
+            {soloText("Защита при падении", "Fall protection"), soloText("Не спасает от падения за пределы карты", "Does not prevent falling out of the map")},
+            {soloText("Быстрое восстановление", "Rapid recovery"), soloText("Восстановление здоровья без ожидания", "Restore health without waiting")}
+        };
+        LauncherUi.Toggle[] toggles = new LauncherUi.Toggle[options.length];
+        for (int i=0; i<options.length; i++) {
+            int bit = 1 << i;
+            LauncherUi.Toggle toggle = new LauncherUi.Toggle(this,(soloMask() & bit)!=0, on -> {
+                prefs().edit().putInt("soloMask", on ? soloMask() | bit : soloMask() & ~bit).apply();
+                refresh();
+            });
+            toggle.setContentDescription(options[i][0]);
+            toggles[i] = toggle;
+            c.addView(row(this,label(options[i][0],options[i][1]),toggle));
+        }
+        c.addView(text(this,soloText("Экспериментально. Изменения действуют со следующего запуска игры. С активными читами достижения отключены. Сюжетная гибель возможна.",
+            "Experimental. Changes apply on the next launch. Cheats disable achievements. Scripted deaths can still occur."),14,MUTED,false), gap(14));
+        c.addView(ghost(this,soloText("Отключить все", "Disable all"),v -> {
+            for (LauncherUi.Toggle t : toggles) t.resetOff();
+            prefs().edit().remove("soloMask").apply();
+            refresh();
+        }),gap(16));
+        return page(LauncherUi.Backdrop.STRIPE,c,true);
     }
 
     private View settingsPage() {
@@ -649,6 +685,7 @@ public class PcLauncherActivity extends Activity {
             // the finished app over this one.
             ? Tr.t("Файлы игры на месте. Код игры ещё собирается на компьютере: RunnerBuilder сам установит его, когда закончит.")
             : Tr.t("Не хватает файлов игры — смотрите раздел «Файлы»"));
+        if (ok && soloMask()!=0) playMeta.append(soloText("\nЧиты включены · достижения отключены","\nCheats enabled · achievements disabled"));
         if (build) playMeta.setText(BuilderActivity.tr(this,
             "Первая сборка · нужен интернет · 15–30 минут\nПодключите питание и оставьте приложение открытым.",
             "First build · internet required · 15–30 minutes\nConnect power and keep the app open."));
