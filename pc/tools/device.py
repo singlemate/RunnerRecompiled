@@ -10,16 +10,19 @@ adb comes out of Google's platform-tools (only adb.exe and its two DLLs, through
 The app writes the game files itself: it is started with the extra receiveFromPc and listens on a
 local socket that only adbd may reach (PcSetup.receive); files that adb pushed into Android/data
 would belong to the shell user, and the app may not be able to read them. The protocol is in
-PcSetup.java. Files already on the device with the same size are skipped, so a second run resumes.
+PcSetup.java. Files already on the device with matching size and CRC-32 are skipped, so a second run resumes.
 """
 import argparse
 import os
 import re
 import socket
+import sqlite3
 import struct
 import subprocess
 import sys
 import time
+import zlib
+from contextlib import closing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -187,9 +190,10 @@ def connect(port, seconds=60):
         s = None
         try:
             s = socket.create_connection(("127.0.0.1", port), timeout=30)
-            if Link(s).read(4) == b"RRX1":
+            version = Link(s).read(4)
+            if version in (b"RRX1", b"RRX2", b"RRX3"):
                 s.settimeout(120)
-                return s
+                return s, version
         except (OSError, ConnectionError):
             pass
         if s:
@@ -199,44 +203,100 @@ def connect(port, seconds=60):
         time.sleep(1)
 
 
-def send_game(adb, game, test=False):
+def fingerprint(path, size):
+    info = os.stat(path)
+    if info.st_size != size:
+        stop(t("Файл игры изменился во время копирования: {name}", name=path))
+    return f"{info.st_dev}:{info.st_ino}:{info.st_size}:{info.st_mtime_ns}:{info.st_ctime_ns}"
+
+
+def transfer_files(sock, version, files, total, cache):
+    link = Link(sock)
+    sock.sendall(version + b"T" + struct.pack(">q", total))
+    cache.execute("CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, stamp TEXT, crc INTEGER)")
+    done = sent = shown = hits = 0
+    started = time.monotonic()
+    print(PREFIX + t("  копирование, {speed} МБ/с: {p}%", p=0, speed="0"), flush=True)
+    for number, (path, rel, size) in enumerate(files, 1):
+        stamp = fingerprint(path, size)
+        row = cache.execute("SELECT crc FROM files WHERE path=? AND stamp=?", (path, stamp)).fetchone()
+        header = modified_utf8(rel) + struct.pack(">q", size)
+        stream = version == b"RRX3" and not row
+        expected = None
+        if version == b"RRX1":
+            request = b"F" + header
+        elif stream:
+            request = b"S" + header
+        else:
+            if row:
+                expected = row[0]
+                hits += 1
+            else:  # RRX2 needs the checksum before the body.
+                expected = 0
+                with open(path, "rb") as source:
+                    for chunk in iter(lambda: source.read(1 << 20), b""):
+                        expected = zlib.crc32(chunk, expected)
+            request = b"C" + header + struct.pack(">I", expected)
+        sock.sendall(request)
+        reply = link.reply()
+        if reply == 1:
+            crc = 0
+            with open(path, "rb") as source:
+                left = size
+                while left:
+                    chunk = source.read(min(1 << 20, left))
+                    if not chunk:
+                        stop(t("Файл игры изменился во время копирования: {name}", name=rel))
+                    crc = zlib.crc32(chunk, crc)
+                    sock.sendall(chunk)
+                    sent += len(chunk)
+                    left -= len(chunk)
+            if fingerprint(path, size) != stamp or (expected is not None and crc != expected):
+                cache.execute("DELETE FROM files WHERE path=?", (path,))
+                cache.commit()
+                stop(t("Файл игры изменился во время копирования: {name}", name=rel))
+            if stream:
+                sock.sendall(struct.pack(">I", crc))
+            if link.reply() != 1:
+                raise ConnectionError("Missing file acknowledgement")
+            expected = crc
+        elif reply != 0 or stream:
+            raise ConnectionError("Unexpected transfer response")
+        if reply == 0 and fingerprint(path, size) != stamp:
+            stop(t("Файл игры изменился во время копирования: {name}", name=rel))
+        if expected is not None and not row:
+            cache.execute("INSERT OR REPLACE INTO files VALUES (?,?,?)", (path, stamp, expected))
+        if number % 64 == 0:
+            cache.commit()
+        done += size
+        percent = done * 100 // max(total, 1)
+        if percent >= shown + 2 or (percent == 100 and shown < 100):
+            shown = percent
+            speed = sent / max(time.monotonic() - started, 0.1) / 2 ** 20
+            print(PREFIX + t("  копирование, {speed} МБ/с: {p}%", p=shown, speed=f"{speed:.0f}"), flush=True)
+    cache.commit()
+    print(f"{PREFIX}[CRC] {hits}/{len(files)} hits, {sent} bytes sent, {time.monotonic()-started:.1f} s", flush=True)
+    say(t("Проверка файлов на устройстве"))
+    sock.sendall(b"E")
+    if link.reply() != 1:
+        raise ConnectionError("Missing transfer acknowledgement")
+
+
+def send_game(adb, game, home, test=False):
     say(t("Копирование игры на устройство"))
     files = game_files(game)
     total = sum(size for _, _, size in files)
     # --test-transfer: the app takes the files into a folder of its own and deletes it after counting them.
     adb.run("shell", "am", "start", "-S", "-n", PACKAGE + "/.PcLauncherActivity", "--ez", "receiveFromPc", "true",
-            *(["--ez", "receiveTest", "true"] if test else []))
+            "--ez", "receiveCrc", "true", "--ez", "streamCrc", "true", *(["--ez", "receiveTest", "true"] if test else []))
     port = int(adb.run("forward", "tcp:0", "localabstract:" + SOCKET).split()[-1])
     try:
-        sock = connect(port)
-        link = Link(sock)
-        sock.sendall(b"RRX1" + b"T" + struct.pack(">q", total))
-        done = shown = 0
-        started = time.monotonic()
-        for path, rel, size in files:
-            sock.sendall(b"F" + modified_utf8(rel) + struct.pack(">q", size))
-            if link.reply() == 1:
-                with open(path, "rb") as f:
-                    left = size
-                    while left:
-                        chunk = f.read(min(1 << 20, left))
-                        if not chunk:
-                            stop(t("Файл игры изменился во время копирования: {name}", name=rel))
-                        sock.sendall(chunk)
-                        left -= len(chunk)
-                        done += len(chunk)
-                        percent = done * 100 // max(total, 1)
-                        if percent >= shown + 5:
-                            shown = percent - percent % 5
-                            speed = done / max(time.monotonic() - started, 0.1) / 2 ** 20
-                            print(PREFIX + t("  копирование, {speed} МБ/с: {p}%", p=shown, speed=f"{speed:.0f}"), flush=True)
-                link.reply()
-            else:
-                done += size
-        say(t("Проверка файлов на устройстве"))
-        sock.sendall(b"E")
-        link.reply()
-        sock.close()
+        sock, version = connect(port)
+        with sock, closing(sqlite3.connect(os.path.join(home, "transfer-crc.sqlite"))) as cache:
+            try:
+                transfer_files(sock, version, files, total, cache)
+            finally:
+                cache.commit()  # Keep acknowledged files even if the connection dropped.
     finally:
         adb.run("forward", "--remove", f"tcp:{port}", check=False)
 
@@ -284,7 +344,7 @@ def main():
     adb = open_device(os.path.abspath(args.home), args.adb, args.serial, args.pair, args.code, args.connect)
     if not args.skip_install:
         install(adb, os.path.abspath(args.apk))
-    send_game(adb, os.path.abspath(args.game), args.test_transfer)
+    send_game(adb, os.path.abspath(args.game), args.home, args.test_transfer)
     stage(t("Готово: откройте приложение на устройстве"))
     print("INSTALLED", flush=True)
 

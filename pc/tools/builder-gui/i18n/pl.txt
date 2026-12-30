@@ -102,3 +102,8 @@ README	Mirror's Edge na Androida, przygotowane z Twojej kopii gry\n\nW tym folde
 Ожидание копирования на устройство	Oczekiwanie na kopiowanie na urządzenie
 Копирование закончено, ждёт сборки приложения	Kopiowanie zakończone, czeka na aplikację
 Приложение собрано, но установить его на устройство не удалось (причина выше). Нажмите «Установить на устройство…», чтобы повторить без новой сборки.	Aplikacja jest zbudowana, ale nie udało się jej zainstalować na urządzeniu (przyczyna powyżej). Naciśnij „Zainstaluj na urządzeniu…”, aby spróbować ponownie bez budowania.
+До конца этапа ≈ {0}:{1:00}	Do końca etapu ≈ {0}:{1:00}
+Подготовка библиотек	Przygotowywanie bibliotek
+Поиск функций	Wyszukiwanie funkcji
+Перевод и компиляция	Tłumaczenie i kompilacja
+Упаковка APK	Pakowanie APK

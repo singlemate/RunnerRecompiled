@@ -22,6 +22,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from build_metrics import PhaseTimer  # noqa: E402
 import redist  # noqa: E402
 import remotezip  # noqa: E402
 import selfbuild  # noqa: E402
@@ -227,14 +228,17 @@ def zip_game(game, target):
     tmp = target + ".part"
     files = [(os.path.join(base, f), os.path.relpath(os.path.join(base, f), game))
              for name in GAME_DIRS for base, _, names in os.walk(os.path.join(game, name)) for f in names]
-    shown = 0
+    total = sum(os.path.getsize(path) for path, _ in files)
+    done = shown = 0
+    print(t("  архив игры: {shown}%", shown=0), flush=True)
     # Stored, not deflated: the packages of the game are already compressed.
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
-        for number, (path, rel) in enumerate(files, 1):
+        for path, rel in files:
             z.write(path, rel.replace(os.sep, "/"))
-            percent = number * 100 // len(files)
-            if percent >= shown + 10:
-                shown = percent - percent % 10
+            done += z.filelist[-1].file_size
+            percent = done * 100 // max(total, 1)
+            if percent >= shown + 2 or (percent == 100 and shown < 100):
+                shown = percent
                 print(t("  архив игры: {shown}%", shown=shown), flush=True)
     os.replace(tmp, target)
 
@@ -267,10 +271,10 @@ class DeviceJob(threading.Thread):
             first = os.path.join(self.workspace, "RunnerRecompiled-first.apk")
             apk_pack.pack(self.shell, None, deps, self.key, first)
             device.install(adb, first)
-            device.send_game(adb, self.game)
+            device.send_game(adb, self.game, self.home)
             device.say(t("Копирование закончено, ждёт сборки приложения"))
             self.built.wait()
-            if not os.path.isfile(self.final):
+            if not self.ok_build or not os.path.isfile(self.final):
                 return
             device.install(adb, self.final)
             device.say(t("Готово: откройте приложение на устройстве"))
@@ -298,7 +302,12 @@ def main():
     ap.add_argument("--serial", help="устройство из adb devices")
     ap.add_argument("--zip", action="store_true", help="сделать ZIP игры и при установке на устройство")
     ap.add_argument("--lang", default="ru", help="язык сообщений: ru, en, de, fr, es, pt, pl, zh")
+    ap.add_argument("--jobs", type=int, help="override automatic worker count")
     args = ap.parse_args()
+    if args.jobs is not None and args.jobs < 1:
+        ap.error("--jobs must be positive")
+    timer = PhaseTimer()
+    timer.start("preflight")
     set_language(args.lang)
     if sys.platform not in HOSTS:
         stop(t("Эта версия программы работает только в Windows. Версии для Linux и macOS запланированы."))
@@ -314,10 +323,12 @@ def main():
     if free < NEED_FREE_GB:
         stop(t("На диске свободно {free} ГБ, а нужно {need} ГБ.", free=f"{free:.0f}", need=NEED_FREE_GB))
 
+    timer.start("tool setup")
     tools = ensure_tools(home, args.accept_android_terms)
     crt, physx = ensure_crt(home), ensure_physx(home)
 
     stage(t("Сборка приложения из вашей копии игры (от 5 минут до получаса)"))
+    timer.start("personal build")
     prebuilt = os.path.join(REPO, "prebuilt")
     shell = os.path.join(prebuilt, "RunnerRecompiled-shell.apk")
     # Kept between runs and versions of the program: the lifted code and the compiled objects are
@@ -334,6 +345,10 @@ def main():
     built = threading.Event()
     device_job = None
     if args.device:
+        # Do not let a previous build's ready marker race the new library checks.
+        ready = os.path.join(workspace, "work", "pc-deps", ".ready")
+        if os.path.isfile(ready):
+            os.remove(ready)
         device_job = DeviceJob(args, home, game, workspace, shell, key, final, built)
         device_job.start()
     try:
@@ -341,19 +356,23 @@ def main():
                         *(["--crt", crt] if crt else []), *(["--physx", physx] if physx else []),
                         "--shell", shell,
                         "--toolchain", os.path.join(tools, "llvm-mingw"), "--ndk", os.path.join(tools, "android-ndk"),
-                        "--workspace", workspace, "--keystore", key], check=True)
+                        "--workspace", workspace, "--keystore", key,
+                        *(["--jobs", str(args.jobs)] if args.jobs else [])], check=True)
+        if device_job:
+            device_job.ok_build = True
     finally:
         built.set()
-    if device_job:
-        device_job.ok_build = True
 
+    timer.start("output")
     stage(t("Подготовка папки для устройства"))
     shutil.copyfile(final, os.path.join(out, "RunnerRecompiled-pc-personal.apk"))
     if device_job:
         if device_job.is_alive():
             stage(t("Ожидание копирования на устройство"))
+        timer.start("device wait")
         device_job.join()
     if not args.device or args.zip:
+        timer.start("game ZIP")
         zip_game(game, os.path.join(out, "MirrorsEdge-GOG.zip"))
     for name in os.listdir(prebuilt):
         if name.startswith("turnip-") and name.endswith(".zip"):
@@ -365,6 +384,7 @@ def main():
     if device_job and not device_job.ok:
         stop(t("Приложение собрано, но установить его на устройство не удалось (причина выше). "
                "Нажмите «Установить на устройство…», чтобы повторить без новой сборки."))
+    timer.start(None)
     stage(t("Готово"))
     print(f"DONE {out}", flush=True)
     if device_job:
