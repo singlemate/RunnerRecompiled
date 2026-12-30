@@ -4,7 +4,7 @@
 
 <p align="center">
   Download RunnerBuilder · <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Windows x64</b></a> ·
-  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-2_amd64.deb"><b>Linux x86_64 (Qt 6 preview)</b></a> ·
+  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-3_amd64.deb"><b>Linux x86_64 (Qt 6 preview)</b></a> ·
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-macOS.zip"><b>macOS (preview)</b></a><br>
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest">Release notes</a> ·
   <a href="https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml">Report a bug</a>
@@ -47,12 +47,12 @@ The first build downloads about 150 MB.
 
 ### Linux x86_64
 
-[Download RunnerBuilder for Linux (Qt 6)](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-2_amd64.deb).
+[Download RunnerBuilder for Linux (Qt 6)](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-3_amd64.deb).
 On Ubuntu 24.04 or a compatible Debian-based distribution, open a terminal in the
 download directory and install or upgrade the package with
 
 ```sh
-sudo apt install ./runnerbuilder_0.3.7-2_amd64.deb
+sudo apt install ./runnerbuilder_0.3.7-3_amd64.deb
 ```
 
 Open **RunnerBuilder** from the applications menu or run `runnerbuilder` as your regular user.
@@ -66,6 +66,8 @@ the required NDK tools and, for device installs, ADB.
 If you built on Windows, copy your original `personal-key.json` or `personal-key.p12`
 to `~/.local/share/RunnerBuilder/` (or `$XDG_DATA_HOME/RunnerBuilder/`) before the
 first Linux build to keep the same signing key.
+
+RunnerBuilder 0.3.7-3 checks GitHub for Linux packages at startup, including previews. Click the version button to open the release page or the refresh icon to check again. Updates are never installed automatically.
 
 ### macOS
 
