@@ -3,9 +3,10 @@
 </p>
 
 <p align="center">
-  Download RunnerBuilder · <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Windows x64</b></a> ·
+  Download RunnerBuilder · <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Windows x64 (stable)</b></a> ·
+  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.8/RunnerBuilder-0.3.8-2-Windows.exe"><b>Windows preview</b></a> ·
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-3_amd64.deb"><b>Linux x86_64 (Qt 6 preview)</b></a> ·
-  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-macOS.zip"><b>macOS (preview)</b></a><br>
+  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-2-macOS.pkg"><b>macOS (preview)</b></a><br>
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest">Release notes</a> ·
   <a href="https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml">Report a bug</a>
 </p>
@@ -23,7 +24,8 @@ from GOG; other releases do not work.
 
 ## Getting it running
 
-The Windows download tracks the latest stable release. Linux and macOS use the
+The stable Windows download tracks the latest stable release. The Windows preview uses
+[RunnerBuilder 0.3.8](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.3.8). Linux and macOS use the
 [RunnerBuilder 0.3.7 preview](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.3.7).
 
 On all platforms, start with the **installed Windows GOG game folder** containing
@@ -35,8 +37,9 @@ and about 12 GB on Android.
 
 The first build downloads about 150 MB.
 
-1. Download [RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe).
-   It is not signed, so Windows may warn you the first time.
+1. Download [RunnerBuilder.exe (stable)](https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe)
+   or [RunnerBuilder 0.3.8-2 (preview)](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.8/RunnerBuilder-0.3.8-2-Windows.exe)
+   for automatic update checks and the **Check** button. Windows may warn you on first launch because the executable is unsigned.
 2. Choose the folder of the installed game, accept the Android SDK terms and press Build.
 3. Choose where it goes: to your device over USB or Wi-Fi debugging, or to a folder only.
    With a device, the game files are copied to it while the app is being built, and the app
@@ -67,24 +70,28 @@ If you built on Windows, copy your original `personal-key.json` or `personal-key
 to `~/.local/share/RunnerBuilder/` (or `$XDG_DATA_HOME/RunnerBuilder/`) before the
 first Linux build to keep the same signing key.
 
-RunnerBuilder 0.3.7-3 checks GitHub for Linux packages at startup, including previews. Click the version button to open the release page or the refresh icon to check again. Updates are never installed automatically.
-
 ### macOS
 
-1. Install [Homebrew](https://brew.sh/), [download RunnerBuilder for macOS](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-macOS.zip) and extract the entire ZIP.
-2. Double-click `RunnerBuilder.command` in Finder. If it lost its execute permission,
-   open Terminal in the extracted folder and run `bash RunnerBuilder.command`.
-3. Choose the game and output folders. Select **APK + ZIP** for manual installation or
-   **ADB** for one connected device with USB debugging enabled and authorized.
-4. Approve the installation of missing tools via Homebrew and keep Terminal open until
-   the build finishes. This preview has yet to be tested end to end on Mac hardware.
+1. Install [Homebrew](https://brew.sh/). Download the [macOS installer](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-2-macOS.pkg)
+   or the [app ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-2-macOS.zip)
+   for macOS 12 or later (Intel and Apple Silicon). The app and package lack Apple Developer ID signing and notarization. macOS may block them.
+2. Run the installer or extract the ZIP, then open **RunnerBuilder** and click **Launch builder**.
+3. Choose the game and output folders. Select **APK + ZIP** for manual installation or **ADB** for one connected device with USB debugging enabled and authorized.
+4. Approve missing tools in the prompt and leave Terminal open until the build finishes. A full game build on Mac hardware remains unverified.
+
+### Checking for updates
+
+The Windows 0.3.8-2, Linux 0.3.7-3 and macOS 0.3.7-2 previews check GitHub in the
+background for releases with a package for your platform, including previews.
+Click the version to open the release page. Use **Check** on Windows, the refresh icon
+on Linux or **Check for updates** on macOS to check again. No updates are installed automatically.
 
 ### Installing from APK + ZIP
 
 Copy the APK and `MirrorsEdge-GOG.zip` to Android, install the APK, then open the app
 and select the ZIP. Keep your signing key for future updates. If you previously built on
-Windows, see the Linux section above or the README in the macOS archive
-for instructions on transferring the key.
+Windows, copy your signing key before the first build. Use the Linux path above or
+`~/Library/Application Support/RunnerBuilder/` on macOS.
 
 **The result contains code and files from your copy of the game. Keep it to yourself: do not
 publish or share it.**
