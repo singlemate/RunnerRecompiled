@@ -46,6 +46,7 @@ HOSTS = {
          "6ab691b7002ff16f153ed020be267d418f436566f58f1d320d41a530505e205c", "android-ndk-r30/",
          r"toolchains/llvm/prebuilt/windows-x86_64/(bin/(clang\.exe|ld\.lld\.exe|libwinpthread-1\.dll|libxml2\.dll)"
          r"|lib/clang/21/include/.*|lib/clang/21/lib/linux/(libclang_rt\.builtins-aarch64-android\.a|aarch64/lib(unwind|atomic)\.a)"
+         r"|sysroot/usr/lib/aarch64-linux-android/(libc\+\+(_static|abi)\.a|29/libc\+\+\.a)"
          r"|sysroot/usr/include/.*|sysroot/usr/lib/aarch64-linux-android/29/(crtbegin_so\.o|crtend_so\.o|lib(c|m|dl|log|android)\.so))"),
     ],
 }
@@ -193,9 +194,13 @@ def ensure_tools(home, accepted):
             shutil.rmtree(os.path.join(tools, name), ignore_errors=True)
     # A folder counts as ready only with the mark of this listing: the full trees of 0.2.x have the
     # same names and proof files, so without the mark they would stay.
+    def listing_mark(folder, listing):
+        # The NDK subset now includes static libc++ for Shatter.
+        return ".listing-" + listing[:16] + ("-cxx" if folder == "android-ndk" else "")
+
     absent = [t for t in HOSTS[sys.platform]
               if not (os.path.isfile(os.path.join(tools, t[0], t[1]))
-                      and os.path.isfile(os.path.join(tools, t[0], ".listing-" + t[3][:16])))]
+                      and os.path.isfile(os.path.join(tools, t[0], listing_mark(t[0], t[3]))))]
     if absent and not accepted:
         stop(t("Для скачивания Android SDK и NDK нужно принять условия Google (--accept-android-terms)."))
     for number, (folder, _, url, listing, inside, keep) in enumerate(absent, 1):
@@ -218,7 +223,7 @@ def ensure_tools(home, accepted):
         partial = target + ".part"
         shutil.rmtree(partial, ignore_errors=True)
         remotezip.fetch(url, choose, partial, listing, progress)
-        open(os.path.join(partial, ".listing-" + listing[:16]), "w").close()
+        open(os.path.join(partial, listing_mark(folder, listing)), "w").close()
         shutil.rmtree(target, ignore_errors=True)
         os.replace(partial, target)
     return tools

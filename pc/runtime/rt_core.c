@@ -348,8 +348,9 @@ static X86Fn fn_find(uint32_t addr)
 
 typedef struct { char dll[64], name[512]; HleFn fn; uint8_t nargs, stub, called; uint32_t calls; } Thunk;
 int rt_stub_for(const char *dll, const char *name, HleFn *fn, uint8_t *nargs, int *is_data);
-static Thunk *thunks;
-static uint32_t nthunks, cap_thunks;
+// Physics callbacks can register more thunks during dispatch. Keep pointers stable.
+static Thunk *thunks[65536];
+static _Atomic uint32_t nthunks;
 static const HleDef **hle_sets;
 static size_t *hle_set_len, n_hle_sets;
 static HostMutex *thunk_lock;
@@ -411,7 +412,7 @@ void x86_dispatch(X86Ctx *ctx, uint32_t target)
     if (target >= RT_THUNK_BASE && target < RT_THUNK_BASE + 0x01000000u) {
         uint32_t i = (target - RT_THUNK_BASE) / RT_THUNK_STEP;
         if (i >= nthunks) rt_fatal("call to unknown thunk %#x", target);
-        Thunk *t = &thunks[i];
+        Thunk *t = thunks[i];
         if (!t->fn)
             rt_fatal("missing import %s!%s called (return address %#x)", t->dll, t->name, ld32(ctx->esp));
         if (t->stub && !t->called) {
@@ -485,7 +486,7 @@ static void rt_dump_hle_ring(void)
     for (uint32_t k = pos > 64 ? pos - 64 : 0; k < pos; k++) {
         uint32_t sl = k & 63;
         uint32_t th = self ? self->hle_ring[sl].thunk : no_thread_ring[sl].thunk;
-        rt_log("  hle %s!%s esp %#x ret %#x -> %#x", thunks[th].dll, thunks[th].name,
+        rt_log("  hle %s!%s esp %#x ret %#x -> %#x", thunks[th]->dll, thunks[th]->name,
                self ? self->hle_ring[sl].esp : no_thread_ring[sl].esp, self ? self->hle_ring[sl].ret : no_thread_ring[sl].ret,
                self ? self->hle_ring[sl].eax_after : no_thread_ring[sl].eax_after);
     }
@@ -507,23 +508,23 @@ static void lower(char *d, const char *s, size_t n)
     d[i] = 0;
 }
 
-uint32_t rt_hle_thunk(const char *dll, const char *name)
+uint32_t rt_hle_thunk_fn(const char *dll, const char *name, HleFn fn, uint8_t nargs)
 {
     char ldll[64];
     lower(ldll, dll, sizeof ldll);
     if (!thunk_lock) thunk_lock = host_mutex_new();
     host_lock(thunk_lock);
-    for (uint32_t i = 0; i < nthunks; i++)
-        if (!strcmp(thunks[i].dll, ldll) && !strcmp(thunks[i].name, name)) {
+    uint32_t count = nthunks;
+    for (uint32_t i = 0; i < count; i++)
+        if (!strcmp(thunks[i]->dll, ldll) && !strcmp(thunks[i]->name, name)) {
             host_unlock(thunk_lock);
             return RT_THUNK_BASE + i * RT_THUNK_STEP;
         }
-    if (nthunks == cap_thunks) {
-        cap_thunks = cap_thunks ? cap_thunks * 2 : 1024;
-        thunks = realloc(thunks, cap_thunks * sizeof *thunks);
-    }
-    Thunk *t = &thunks[nthunks];
-    memset(t, 0, sizeof *t);
+    if (nthunks == sizeof thunks / sizeof *thunks) rt_fatal("thunk table full");
+    Thunk *t = calloc(1, sizeof *t);
+    if (!t) rt_fatal("cannot allocate thunk");
+    t->fn = fn;
+    t->nargs = nargs;
     snprintf(t->dll, sizeof t->dll, "%s", ldll);
     snprintf(t->name, sizeof t->name, "%s", name);
     for (size_t s = 0; s < n_hle_sets && !t->fn; s++)
@@ -541,9 +542,15 @@ uint32_t rt_hle_thunk(const char *dll, const char *name)
         if (rt_stub_for(ldll, name, &t->fn, &t->nargs, &is_data) && !is_data) t->stub = 1;
     }
     uint32_t a = RT_THUNK_BASE + nthunks * RT_THUNK_STEP;
-    nthunks++;
+    thunks[count] = t;
+    nthunks = count + 1;
     host_unlock(thunk_lock);
     return a;
+}
+
+uint32_t rt_hle_thunk(const char *dll, const char *name)
+{
+    return rt_hle_thunk_fn(dll, name, NULL, 0);
 }
 
 const char *rt_str(uint32_t a) { return a ? (const char *)rt_ptr(a) : NULL; }
@@ -551,13 +558,13 @@ const char *rt_str(uint32_t a) { return a ? (const char *)rt_ptr(a) : NULL; }
 const char *rt_thunk_name(uint32_t t)
 {
     uint32_t i = (t - RT_THUNK_BASE) / RT_THUNK_STEP;
-    return t >= RT_THUNK_BASE && i < nthunks ? thunks[i].name : "";
+    return t >= RT_THUNK_BASE && i < nthunks ? thunks[i]->name : "";
 }
 
 int rt_thunk_implemented(uint32_t t)
 {
     uint32_t i = (t - RT_THUNK_BASE) / RT_THUNK_STEP;
-    return t >= RT_THUNK_BASE && i < nthunks && thunks[i].fn != NULL;
+    return t >= RT_THUNK_BASE && i < nthunks && thunks[i]->fn != NULL;
 }
 
 /* ------------------------------------------------------------------ modules */
@@ -582,7 +589,11 @@ RtModule *rt_module_at(uint32_t addr)
     return NULL;
 }
 
-uint32_t rt_export(RtModule *m, const char *name)
+static RtExportHook export_hook;
+
+void rt_set_export_hook(RtExportHook hook) { export_hook = hook; }
+
+static uint32_t export_lookup(RtModule *m, const char *name)
 {
     if (name[0] == '#') {
         unsigned ord = (unsigned)atoi(name + 1);
@@ -593,6 +604,12 @@ uint32_t rt_export(RtModule *m, const char *name)
     for (uint32_t i = 0; i < m->nexports; i++)
         if (!strcmp(m->exports[i].name, name)) return m->exports[i].addr;
     return 0;
+}
+
+uint32_t rt_export(RtModule *m, const char *name)
+{
+    uint32_t a = export_lookup(m, name);
+    return a && export_hook ? export_hook(m->name, name, a) : a;
 }
 
 RtModule *rt_load_module(const char *path, const char *name, const X86FnEntry *fns, uint32_t nfns)
@@ -711,7 +728,7 @@ void rt_resolve_imports(RtModule *m)
             } else if (addr) lifted++;
             else {
                 addr = rt_hle_thunk(dll, name);
-                Thunk *t = &thunks[(addr - RT_THUNK_BASE) / RT_THUNK_STEP];
+                Thunk *t = thunks[(addr - RT_THUNK_BASE) / RT_THUNK_STEP];
                 if (t->fn) hle++;
                 else {
                     missing++;
@@ -802,15 +819,15 @@ static void stall_watch(void *arg)
             RtThread *t = all_threads[i];
             uint32_t h = t->in_hle;
             rt_log("watch: thread %#x last dispatch %#x (return %#x)%s%s", t->id, t->last_target, t->last_ret,
-                   h ? " in HLE " : "", h ? thunks[h - 1].name : "");
+                   h ? " in HLE " : "", h ? thunks[h - 1]->name : "");
         }
         /* The busiest HLE functions of the last interval (Present, Sleep, ... tell the loop). */
         static uint32_t *prev;
         if (!prev) prev = calloc(65536, sizeof *prev);
         uint32_t top[8] = {0}, topn[8] = {0};
         for (uint32_t k = 0; k < nthunks && k < 65536; k++) {
-            uint32_t d = thunks[k].calls - prev[k];
-            prev[k] = thunks[k].calls;
+            uint32_t d = thunks[k]->calls - prev[k];
+            prev[k] = thunks[k]->calls;
             for (int j = 0; j < 8; j++)
                 if (d > topn[j]) {
                     memmove(top + j + 1, top + j, (7 - j) * sizeof *top); memmove(topn + j + 1, topn + j, (7 - j) * sizeof *topn);
@@ -818,12 +835,12 @@ static void stall_watch(void *arg)
                 }
         }
         char line[1024]; size_t o = 0;
-        for (int j = 0; j < 8 && topn[j]; j++) o += (size_t)snprintf(line + o, sizeof line - o, " %s=%u", thunks[top[j]].name, topn[j]);
+        for (int j = 0; j < 8 && topn[j]; j++) o += (size_t)snprintf(line + o, sizeof line - o, " %s=%u", thunks[top[j]]->name, topn[j]);
         rt_log("watch: busiest HLE in 10 s:%s", o ? line : " none");
         o = 0;
         for (uint32_t k = 0; k < nthunks && k < 65536; k++)
-            if (strstr(thunks[k].name, "::Present") || strstr(thunks[k].name, "::EndScene"))
-                o += (size_t)snprintf(line + o, sizeof line - o, " %s=%u", thunks[k].name, thunks[k].calls);
+            if (strstr(thunks[k]->name, "::Present") || strstr(thunks[k]->name, "::EndScene"))
+                o += (size_t)snprintf(line + o, sizeof line - o, " %s=%u", thunks[k]->name, thunks[k]->calls);
         if (o) rt_log("watch: frames so far:%s", line);
         static int ticks;
         if (++ticks == 12 && getenv("ME_PC_UE_NAMES")) { /* after two minutes: names of the loaded game */

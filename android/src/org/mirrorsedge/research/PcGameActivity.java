@@ -504,6 +504,23 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 }
             }
             if (prefs.getInt("fov", 0) > 0) env.add("ME_PC_FOV=" + prefs.getInt("fov", 0));
+            if (ini.isFile() && prefs.contains("pendingPhysX")) {
+                setIni(ini, "SystemSettings", "PhysXEnhanced", prefs.getBoolean("pendingPhysX", false) ? "True" : "False");
+                prefs.edit().remove("pendingPhysX").commit();
+            }
+            boolean fluid = prefs.getBoolean("shatterFluid", true);
+            boolean cloth = prefs.getBoolean("shatterCloth", true);
+            if (prefs.getBoolean("shatter", false) && (fluid || cloth)) {
+                env.add("ME_PC_SHATTER=1");
+                if (!fluid) env.add("PXSHIM_FLUID=off");
+                if (!cloth) env.add("PXSHIM_CLOTH=0");
+                int workers = prefs.getInt("shatterThreads", 0);
+                if (workers >= 1 && workers <= 4) env.add("PXSHIM_THREADS=" + workers);
+            }
+            if (prefs.getBoolean("physicsStats", false)) {
+                env.add("ME_PC_SHATTER_STATS=1");
+                env.add("ME_PC_PHYS=log");
+            }
             env.add("ME_PC_CPUS=" + prefs.getInt("cpus", 4));
             env.add("ME_PC_FILL_SCREEN=1");
             int upscaler = prefs.getInt("upscaler", 0);

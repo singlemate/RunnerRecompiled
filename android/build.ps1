@@ -63,7 +63,7 @@ Remove-Item -Force -ErrorAction SilentlyContinue "$build\res.zip"
 Check
 $manifest=$(if ($Manifest) { $Manifest } else { Join-Path $root 'AndroidManifest.xml' })
 $version = Get-Content -Raw -Encoding UTF8 (Join-Path (Split-Path $root -Parent) 'version-pc.json') | ConvertFrom-Json
-& "$bt\aapt2.exe" link "$build\res.zip" -I $android --manifest $manifest --min-sdk-version 26 --target-sdk-version 35 --version-code $version.versionCode --version-name $version.versionName -o "$build\base.apk"
+& "$bt\aapt2.exe" link "$build\res.zip" -A (Join-Path $root 'assets') -I $android --manifest $manifest --min-sdk-version 26 --target-sdk-version 35 --version-code $version.versionCode --version-name $version.versionName -o "$build\base.apk"
 Check
 $nativeLibs = @('lib/arm64-v8a/libmepcjni.so')
 # Earlier extras are not left behind: everything but the libraries below is rebuilt or copied anew.

@@ -16,7 +16,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 CSC = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe")
-TREES = ("pc/runtime",)
+TREES = ("pc/runtime", "pc/shatter")
 FILES = ("pc/dxvk/THIRD-PARTY.md", "LICENSE")
 
 
@@ -34,6 +34,9 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     payload = os.path.join(args.out, "payload.zip")
     notices = ""
+    for label, name in (("Shatter", "LICENSE"), ("RunnerRecompiled port by prasys", "PORT-LICENSE"),
+                        ("sse2neon", "NEON-LICENSE")):
+        args.licenses.append(label + "=" + os.path.join(REPO, "pc", "shatter", name))
     for item in args.licenses:
         label, path = item.split("=", 1)
         with open(path, encoding="utf-8") as f:

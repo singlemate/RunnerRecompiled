@@ -1,5 +1,5 @@
 {
-  "versionCode": 16,
-  "versionName": "0.3.6",
-  "notes": "Experimental mobile DXVK fallbacks for BC textures, 128-byte push constants, robustness and depth clipping. Expanded Vulkan preflight."
+  "versionCode": 17,
+  "versionName": "0.3.8",
+  "notes": "Test build with optional Shatter ARM64 NEON solvers for PhysX particles and cloth, thread controls and timing diagnostics."
 }

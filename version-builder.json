@@ -1,5 +1,5 @@
 {
-  "versionCode": 12,
-  "versionName": "0.3.7",
-  "notes": "RunnerBuilder now reports APK installation failures separately from build failures and creates a local install report. Includes the 0.3.6 Android app."
+  "versionCode": 13,
+  "versionName": "0.3.8",
+  "notes": "Test build with optional Shatter ARM64 NEON solvers for PhysX particles and cloth, thread controls and timing diagnostics."
 }

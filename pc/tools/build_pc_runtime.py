@@ -73,6 +73,23 @@ def write_module_table(path):
         open(path, "w").write(new)
 
 
+SHATTER = os.path.join(os.path.dirname(RUNTIME), "shatter")
+
+
+def shatter_files(suffix):
+    return sorted(os.path.join(root, f) for root, _, files in os.walk(SHATTER)
+                  for f in files if f.endswith(suffix))
+
+
+def shatter_jobs(obj_root):
+    dest = os.path.join(obj_root, "shatter")
+    os.makedirs(dest, exist_ok=True)
+    sources = shatter_files(".cpp")
+    if not sources:
+        sys.exit("Missing pc/shatter sources")
+    return [(src, os.path.join(dest, os.path.basename(src)[:-4] + ".o")) for src in sources]
+
+
 _header_digests = {}
 
 
@@ -94,8 +111,13 @@ def compile_one(cc, src, obj, extra=()):
     headers = ["x86rt.h", "x86rt_module.h"] + (["rt.h", "rt_d3d9.h", "rt_d3d9_idx.h"]
                                                if os.path.dirname(os.path.abspath(src)) == RUNTIME else [])
     flags = list(extra)
+    if src.endswith(".cpp"):
+        headers += ["rt.h"] + shatter_files((".h", ".hpp", ".inl"))
+        flags += ["-std=c++17", "-D__SSE2__=1"]
+        for directory in ("port", "port/neon", "shim"):
+            flags += ["-I", os.path.join(SHATTER, directory)]
     if os.path.basename(src) == "rt_main.c" and "-fPIC" in flags:
-        flags.append("-Dmain=me_pc_main")  # Android: a library entry the app calls on its thread
+        flags.extend(["-Dmain=me_pc_main", "-DRT_SHATTER"])  # Android: a library entry the app calls on its thread
     key = hashlib.sha256()
     key.update(repr((os.path.basename(cc), CFLAGS, flags)).encode())
     for h in headers:
@@ -206,6 +228,9 @@ def main():
     for f in ("rt_core.c", "rt_kernel32.c", "rt_sync.c", "rt_files.c", "rt_user32.c", "rt_d3d9.c", "rt_d3d9_gen.c", "rt_physx_support.c", "rt_dinput.c", "rt_ue3.c", "rt_openal.c", "rt_stubs.c", host_file, "rt_main.c"):
         jobs.append((os.path.join(RUNTIME, f), os.path.join(od, f[:-2] + ".o")))
 
+    if args.android:
+        jobs.extend(shatter_jobs(obj_root))
+
     timer.start("compilation")
     print(f"compiled 0/{len(jobs)}", flush=True)
     errors = 0
@@ -230,7 +255,8 @@ def main():
         with open(rsp, "w") as fp:
             for j in jobs:
                 fp.write(j[1].replace("\\", "/") + "\n")
-        subprocess.run([cc, "--target=aarch64-linux-android29", "-shared", f"@{rsp}", "-o", lib,
+        subprocess.run([cc, "--driver-mode=g++", "-static-libstdc++", "-Wl,--no-undefined",
+                        "--target=aarch64-linux-android29", "-shared", f"@{rsp}", "-o", lib,
                         "-Wl,-z,max-page-size=16384", "-Wl,-Bsymbolic", "-llog", "-landroid", "-ldl", "-lm"], check=True)
         timer.start(None)
         print(f"built {lib} in {time.time() - t0:.0f} s")

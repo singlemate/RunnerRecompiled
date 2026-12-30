@@ -2,6 +2,10 @@
   <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
 </p>
 
+**Android 0.3.8 test branch** · [Testing Shatter for PhysX on ARM64](SHATTER.md).
+The normal PhysX path remains the default.
+
+
 <p align="center">
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Download RunnerBuilder</b></a> ·
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest">Release notes</a> ·

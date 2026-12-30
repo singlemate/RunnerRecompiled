@@ -1,3 +1,10 @@
+Расширенные эффекты PhysX	Enhanced PhysX effects
+Обработка эффектов	Effect solver
+Shatter — экспериментальный режим	Shatter is experimental
+Shatter · Частицы и жидкости	Shatter · Particles and fluids
+Shatter · Ткань	Shatter · Cloth
+Потоки Shatter	Shatter threads
+Замеры PhysX в журнале	Log PhysX timings
 Проверка Vulkan…	Checking Vulkan…
 Не удалось запустить DXVK	Could not start DXVK
 Проверьте драйвер Vulkan в настройках. Для Adreno можно попробовать совместимый драйвер Turnip.	Check the Vulkan driver in Settings. On Adreno, try a compatible Turnip driver.

@@ -223,6 +223,31 @@ public class PcLauncherActivity extends Activity {
         return values;
     }
 
+    private void physicsSwitch(LinearLayout c, String title, String key, boolean initial) {
+        c.addView(row(this, label(title, ""), new LauncherUi.Toggle(this,
+            prefs().getBoolean(key, initial), on -> prefs().edit().putBoolean(key, on).apply())));
+    }
+
+    private void addPhysics(LinearLayout c) {
+        c.addView(kicker(this, "PHYSX"), gap(22));
+        File ini = PcGameActivity.systemIni(new File(pcDir(), "user"));
+        boolean enhanced = ini.isFile() && "true".equalsIgnoreCase(iniSection(ini, "SystemSettings").get("PhysXEnhanced"));
+        c.addView(row(this, label(Tr.t("Расширенные эффекты PhysX"), ""),
+            new LauncherUi.Toggle(this, prefs().getBoolean("pendingPhysX", enhanced), on -> {
+                if (ini.isFile()) PcGameActivity.setIni(ini, "SystemSettings", "PhysXEnhanced", on ? "True" : "False");
+                else prefs().edit().putBoolean("pendingPhysX", on).apply();
+            })));
+        c.addView(row(this, label(Tr.t("Обработка эффектов"), Tr.t("Shatter — экспериментальный режим")),
+            segments(this, new String[] {"PhysX", "Shatter"}, prefs().getBoolean("shatter", false) ? 1 : 0,
+                i -> prefs().edit().putBoolean("shatter", i == 1).apply())));
+        physicsSwitch(c, Tr.t("Shatter · Частицы и жидкости"), "shatterFluid", true);
+        physicsSwitch(c, Tr.t("Shatter · Ткань"), "shatterCloth", true);
+        c.addView(row(this, label(Tr.t("Потоки Shatter"), ""),
+            segments(this, new String[] {Tr.t("Авто"), "1", "2", "3", "4"}, prefs().getInt("shatterThreads", 0),
+                i -> prefs().edit().putInt("shatterThreads", i).apply())));
+        physicsSwitch(c, Tr.t("Замеры PhysX в журнале"), "physicsStats", false);
+    }
+
     private void addGraphics(LinearLayout c) {
         c.addView(kicker(this, Tr.t("ГРАФИКА")), gap(22));
         File ini = PcGameActivity.systemIni(new File(pcDir(), "user"));
@@ -465,6 +490,7 @@ public class PcLauncherActivity extends Activity {
         c.addView(row(this, label(Tr.t("Ядра для игры"), Tr.t("4 — отдельный поток отрисовки, быстрее")),
             segments(this, cpuNames, Math.max(0, indexOf(CPUS, prefs().getInt("cpus", 4))), i -> prefs().edit().putInt("cpus", CPUS[i]).apply())));
         addGraphics(c);
+        addPhysics(c);
 
         c.addView(kicker(this, Tr.t("ДРАЙВЕР ГРАФИКИ")), gap(22));
         LinearLayout driverLabel = new LinearLayout(this);
