@@ -15,7 +15,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("RunnerBuilder")]
-[assembly: AssemblyVersion("0.3.3.0")]
+[assembly: AssemblyVersion("0.3.4.0")]
 
 /* Interface language: the Russian source text is the key into the embedded tables (i18n_<lang>). */
 static class Lang {
@@ -99,8 +99,8 @@ sealed class Meter : Control {
 }
 
 sealed class BuilderForm : Form {
-    const int VersionCode = 8;
-    const string VersionName = "0.3.3";
+    const int VersionCode = 9;
+    const string VersionName = "0.3.4";
     const string UpdateUrl = "https://raw.githubusercontent.com/singlemate/RunnerRecompiled/main/version-builder.json";
     const string ProjectUrl = "https://github.com/singlemate/RunnerRecompiled";
     const string TermsUrl = "https://developer.android.com/studio/terms";
@@ -121,6 +121,10 @@ sealed class BuilderForm : Form {
     bool installing, installed;
     // The build installs on a device as it goes (builder.py --device).
     bool buildToDevice;
+    readonly Label estimate = new Label();
+    readonly Stopwatch transferClock = new Stopwatch();
+    readonly Stopwatch phaseClock = new Stopwatch();
+    string phaseName;
     readonly Label deviceStatus = new Label();
     // For tests: RunnerBuilder.exe --auto <game> <out> <log> presses Build and leaves when it ends.
     string autoLog;
@@ -222,6 +226,8 @@ sealed class BuilderForm : Form {
         var meterRow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false,
                                              Dock = DockStyle.Fill, Margin = new Padding(0) };
         meterRow.Controls.Add(meter);
+        estimate.AutoSize = true; estimate.ForeColor = Muted; estimate.Visible = false;
+        meterRow.Controls.Add(estimate);
         meterRow.Controls.Add(deviceStatus);
         meterRow.Resize += delegate { meter.Width = meterRow.ClientSize.Width; };
         table.Controls.Add(meterRow, 0, 8); table.SetColumnSpan(meterRow, 3);
@@ -340,6 +346,7 @@ sealed class BuilderForm : Form {
         openOut.Visible = false; log.Clear(); doneFolder = null;
         meter.Percent = -1;
         meter.Running = true;
+        ResetEstimate();
         clock.Restart();
         new Thread(() => Build(g, o, target)) { IsBackground = true }.Start();
     }
@@ -371,6 +378,7 @@ sealed class BuilderForm : Form {
         openOut.Visible = false; log.Clear(); doneFolder = null;
         meter.Percent = -1;
         meter.Running = true;
+        ResetEstimate();
         clock.Restart();
         string args = " --apk " + Quote(Apk) + " --game " + Quote(g) + extra;
         new Thread(() => Run("device.py", args)) { IsBackground = true }.Start();
@@ -384,7 +392,9 @@ sealed class BuilderForm : Form {
         try {
             string python = EnsurePython();
             SetStatus(Lang.T("Подготовка"));
-            string app = UnpackPayload();
+            var unpack = Stopwatch.StartNew();
+            string app = UnpackPayload(Home);
+            Line("[time] payload: " + unpack.Elapsed.TotalSeconds.ToString("F2") + " s");
             var info = new ProcessStartInfo(python) {
                 Arguments = "-I -X utf8 -u " + Quote(Path.Combine(app, "pc", "tools", script)) + args +
                             " --home " + Quote(Home) + " --lang " + Lang.Code,
@@ -425,20 +435,66 @@ sealed class BuilderForm : Form {
         return exe;
     }
 
-    // The sources are unpacked anew for every version of the program.
-    static string UnpackPayload() {
-        string app = Path.Combine(Home, "app-" + VersionName);
-        if (Directory.Exists(app)) Directory.Delete(app, true);
-        Directory.CreateDirectory(Home);
-        // Sources of earlier versions are not needed any more.
-        foreach (string old in Directory.GetDirectories(Home, "app-*"))
-            try { Directory.Delete(old, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        string zip = Path.Combine(Home, "payload.zip");
+    static string Digest(Stream input) {
+        using (var sha = SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
+    }
+
+    // Different payloads can share a version number during development.
+    static string UnpackPayload(string home) {
         using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
-        using (var f = File.Create(zip)) res.CopyTo(f);
-        ZipFile.ExtractToDirectory(zip, app);
-        File.Delete(zip);
-        return app;
+        using (var zip = new ZipArchive(res, ZipArchiveMode.Read)) {
+            var manifest = zip.GetEntry("payload.sha256");
+            string id;
+            using (var stream = manifest.Open()) id = Digest(stream);
+            string app = Path.Combine(home, "app-" + VersionName + "-" + id.Substring(0, 16));
+            using (var reader = new StreamReader(manifest.Open(), Encoding.UTF8)) {
+                for (string line; (line = reader.ReadLine()) != null; ) {
+                    string hash = line.Substring(0, 64), name = line.Substring(65);
+                    string target = Path.Combine(app, name);
+                    if (File.Exists(target)) {
+                        using (var file = File.OpenRead(target))
+                            if (Digest(file) == hash) continue;
+                    }
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try {
+                        zip.GetEntry(name).ExtractToFile(temp);
+                        using (var file = File.OpenRead(temp))
+                            if (Digest(file) != hash) throw new InvalidDataException(name);
+                        if (File.Exists(target)) File.Replace(temp, target, null);
+                        else File.Move(temp, target);
+                    } finally {
+                        File.Delete(temp);
+                    }
+                }
+            }
+            return app;
+        }
+    }
+
+    void ResetEstimate() {
+        phaseName = null;
+        phaseClock.Reset();
+        estimate.Visible = false;
+    }
+
+    void Progress(string phase, int done, int total) {
+        if (total <= 0) return;
+        if (phaseName != phase || done == 0) {
+            phaseName = phase;
+            phaseClock.Restart();
+        }
+        meter.Percent = done * 100 / total;
+        estimate.Text = Remaining(phaseClock, done, total);
+        estimate.Visible = estimate.Text.Length != 0;
+    }
+
+    static string Remaining(Stopwatch timer, int done, int total) {
+        double seconds = timer.Elapsed.TotalSeconds;
+        if (done <= 0 || done >= total || seconds < 2) return "";
+        var left = TimeSpan.FromSeconds(seconds * (total - done) / done);
+        return string.Format(Lang.T("До конца этапа ≈ {0}:{1:00}"), (int)left.TotalMinutes, left.Seconds);
     }
 
     static string Quote(string s) {
@@ -455,25 +511,34 @@ sealed class BuilderForm : Form {
             if (text.StartsWith("[device] ")) {
                 // The install that runs beside the build: its own line, the build keeps the meter.
                 string d = text.Substring(9);
-                if ((m = Regex.Match(d, @"(\d+)%$")).Success || !d.StartsWith(" "))
+                if ((m = Regex.Match(d, @"(\d+)%$")).Success) {
+                    int percent = int.Parse(m.Groups[1].Value);
+                    if (percent == 0) transferClock.Restart();
+                    deviceStatus.Text = Lang.T("Устройство: ") + d.Trim() + "  " + Remaining(transferClock, percent, 100);
+                } else if (!d.StartsWith(" ") && !d.StartsWith("[CRC]")) {
                     deviceStatus.Text = Lang.T("Устройство: ") + d.Trim();
+                }
                 log.AppendText(text + Environment.NewLine);
                 return;
             }
-            if (text.StartsWith("== ")) { status.Text = text.Substring(3); meter.Percent = -1; }
+            if (text.StartsWith("== ")) { status.Text = text.Substring(3); meter.Percent = -1; ResetEstimate(); }
+            else if (text.StartsWith("[time] ")) { ResetEstimate(); meter.Percent = -1; }
+            else if ((m = Regex.Match(text, @"^\[([1-5])/6\]")).Success) {
+                status.Text = Lang.T(new[] { "", "Проверка файлов игры", "Подготовка библиотек",
+                    "Поиск функций", "Перевод и компиляция", "Упаковка APK" }[int.Parse(m.Groups[1].Value)]);
+            }
             else if ((m = Regex.Match(text, @"^lifted (\d+)/(\d+) (\w+)")).Success) {
-                // Translating is about a third of the work and nearly all of it is the game's own module.
                 int done = int.Parse(m.Groups[1].Value), total = int.Parse(m.Groups[2].Value);
                 if (m.Groups[3].Value == "game") {
                     status.Text = string.Format(Lang.T("Перевод кода игры: {0}%"), done * 100 / total);
-                    meter.Percent = done * 35 / total;
+                    Progress("lift", done, total);
                 }
             } else if ((m = Regex.Match(text, @"^compiled (\d+)/(\d+)")).Success) {
                 int done = int.Parse(m.Groups[1].Value), total = int.Parse(m.Groups[2].Value);
                 status.Text = string.Format(Lang.T("Компиляция кода: {0} из {1}"), done, total);
-                meter.Percent = 35 + done * 60 / total;
+                Progress("compile", done, total);
             } else if ((m = Regex.Match(text, @"^  .*?(\d+)%$")).Success) {
-                meter.Percent = int.Parse(m.Groups[1].Value);
+                Progress("bytes", int.Parse(m.Groups[1].Value), 100);
             }
             log.AppendText(text + Environment.NewLine);
         });
@@ -485,6 +550,7 @@ sealed class BuilderForm : Form {
         if (IsDisposed) return;
         BeginInvoke((Action)delegate {
             clock.Stop();
+            ResetEstimate();
             meter.Running = false;
             meter.Percent = ok ? 100 : 0;
             start.Enabled = true; start.BackColor = Ink; start.FlatAppearance.BorderColor = Ink;

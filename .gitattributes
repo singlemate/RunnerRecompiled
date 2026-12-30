@@ -1,0 +1,11 @@
+# Match the inputs used for the 0.3.3 catalog, lifted-code and object cache keys.
+pc/tools/x86cfg.py text eol=lf
+pc/tools/catalog.py text eol=crlf
+pc/tools/pe32.py text eol=crlf
+pc/tools/eh.py text eol=crlf
+pc/tools/lift.py text eol=crlf
+pc/tools/gen_module.py text eol=crlf
+pc/tools/xflags.py text eol=crlf
+pc/runtime/*.h text eol=crlf
+pc/runtime/x86rt_module.h text eol=lf
+pc/runtime/rt_d3d9_idx.h text eol=lf

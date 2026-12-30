@@ -1,7 +1,6 @@
 """Builds RunnerBuilder.exe: the window (RunnerBuilder.cs) with the project sources embedded.
 
-  python -I outputs/mirrors-edge-native/pc/tools/builder-gui/make_exe.py --dxvk <libdxvk_d3d9.so> \
-      --adrenotools <folder> [--turnip <turnip-*.zip>] --out <folder>
+  python -I pc/tools/builder-gui/make_exe.py --shell RunnerRecompiled-shell.apk --out build
 
 The payload has no game code or data: the build scripts, the runtime sources and the published app
 without game code (it holds DXVK with the patches in pc/dxvk and adrenotools), so the exe can be shared. Leave out
@@ -9,6 +8,7 @@ without game code (it holds DXVK with the patches in pc/dxvk and adrenotools), s
 puts the licence texts into the exe and into THIRD-PARTY-NOTICES.txt next to it.
 """
 import argparse
+import hashlib
 import os
 import subprocess
 import zipfile
@@ -28,6 +28,9 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--keep-payload", action="store_true", help="leave payload.zip next to the exe (tests)")
     args = ap.parse_args()
+    with zipfile.ZipFile(args.shell) as shell:
+        if any(name.endswith("/libmepc.so") or name.startswith("assets/pcdeps/") for name in shell.namelist()):
+            ap.error("--shell must not contain personal game code or runtime DLLs")
     os.makedirs(args.out, exist_ok=True)
     payload = os.path.join(args.out, "payload.zip")
     notices = ""
@@ -59,6 +62,9 @@ def main():
         z.write(args.shell, "prebuilt/RunnerRecompiled-shell.apk")
         if args.turnip:
             z.write(args.turnip, f"prebuilt/{os.path.basename(args.turnip)}")
+    with zipfile.ZipFile(payload, "a", zipfile.ZIP_DEFLATED) as z:
+        manifest = "".join(f"{hashlib.sha256(z.read(name)).hexdigest()} {name}\n" for name in sorted(z.namelist()))
+        z.writestr("payload.sha256", manifest)
     exe = os.path.join(args.out, "RunnerBuilder.exe")
     subprocess.run([CSC, "/nologo", "/target:winexe", "/optimize+", "/codepage:65001", f"/out:{exe}",
                     f"/win32icon:{os.path.join(HERE, 'runner.ico')}",
