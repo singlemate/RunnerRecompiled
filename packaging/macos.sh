@@ -31,5 +31,7 @@ pkgutil --pkg-info "$id"
 codesign --verify --strict "/Applications/$app"
 cd "/Applications/$resources/RunnerBuilder"
 test -x RunnerBuilder.command
+test -s pc/tools/builder.py
+diff -r "$OLDPWD/$resources/RunnerBuilder" .
 test -s prebuilt/RunnerRecompiled-shell.apk
 python3 -I -X utf8 pc/tools/builder.py --help
