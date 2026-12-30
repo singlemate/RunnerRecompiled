@@ -1,5 +1,5 @@
 {
-  "versionCode": 11,
-  "versionName": "0.3.6",
-  "notes": "Experimental mobile DXVK fallbacks for BC textures, 128-byte push constants, robustness and depth clipping. Expanded Vulkan preflight."
+  "versionCode": 12,
+  "versionName": "0.3.7",
+  "notes": "RunnerBuilder now reports APK installation failures separately from build failures and creates a local install report. Includes the 0.3.6 Android app."
 }

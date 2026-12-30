@@ -19,10 +19,10 @@ runtime in this repository, and the graphics go to Vulkan through DXVK.
 **No game files or game code are included or linked.** You need your own copy of the game
 from GOG; other releases do not work.
 
-> **Version 0.3.6 is in testing.** Android checks the selected Vulkan driver before
-> starting DXVK and reports missing features. The runtime now handles offline sign-in
-> calls including Netbios. The download links above point to the
-> latest published release. Please [report issues](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml).
+> **[RunnerBuilder 0.3.7](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.3.7) is in testing.**
+> It adds an install report for failed APK installations and includes Android 0.3.6.
+> The download links above point to the latest stable release.
+> Please [report issues](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml).
 
 ## Getting it running
 
