@@ -714,8 +714,16 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         handler.removeCallbacks(rumblePoll);
         for (int k = 0; k < padIndex.size(); k++) { rumbleLast[padIndex.valueAt(k)] = 0; applyRumble(padIndex.keyAt(k), 0); }
         handler.removeCallbacks(touchPoll);
-        if (touchPad.getVisibility() == View.VISIBLE) touchPad.release();
+        if (touchPad.getVisibility() == View.VISIBLE) resetTouch();
         if (started) nativeSetForeground(false);
+    }
+
+    private void resetTouch() {
+        touchPad.release();
+        holdBits = holdLt = holdRt = 0;
+        holdUntil = 0;
+        java.util.Arrays.fill(touchState, 0);
+        if (started) sendPad(0);
     }
 
     /** The on-screen controller only while no gamepad or keyboard is connected (or env ME_PC_TOUCH=0/1). */
@@ -730,11 +738,10 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         if (touchMode == 1) external = false;
         if (touchMode == 0) external = true;
         boolean show = started && !external;
-        if (!show && touchPad.getVisibility() == View.VISIBLE) touchPad.release();
+        if (!show && (started || touchPad.getVisibility() == View.VISIBLE)) resetTouch();
         touchPad.setVisibility(show ? View.VISIBLE : View.GONE);
         handler.removeCallbacks(touchPoll);
         if (show) handler.post(touchPoll);
-        else if (started) { touchState = new int[7]; sendPad(0); }
     }
 
     @Override public void surfaceCreated(SurfaceHolder holder) {}
