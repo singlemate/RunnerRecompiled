@@ -104,6 +104,7 @@ You need Android 10 or newer, a 64-bit ARM system and a compatible Vulkan 1.3 dr
 | Device | Chip | Result |
 |---|---|---|
 | Lenovo Legion Y700 Gen 4 | Snapdragon 8 Elite, Adreno 830 | Main test device, works with the system driver |
+| Retroid Pocket G2 | QTI SG6275P | [@nbgwp reported](https://github.com/singlemate/RunnerRecompiled/issues/3#issuecomment-8262166613) a steady 30 FPS on the lowest settings |
 | Samsung Galaxy Z Fold6 | Snapdragon 8 Gen 3, Adreno 750 | Works with a Mesa Turnip driver chosen in the app's settings |
 
 ## What works
