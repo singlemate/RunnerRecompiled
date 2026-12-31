@@ -101,9 +101,12 @@ When installation fails, **Install report** selects a local `install-*.txt` file
 
 You need Android 10 or newer, a 64-bit ARM system and a compatible Vulkan 1.3 driver. For Mali-G57 try the system driver and the optional graphics preset after first launch.
 
+We tested Windows-built APKs from [RunnerBuilder 0.5.0](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.0) on the Lenovo and Redmi with the system GPU drivers. Both completed 20 minutes of movement and camera turns without a crash. The FPS figures are averages for different scenes and graphics settings.
+
 | Device | Chip | Result |
 |---|---|---|
-| Lenovo Legion Y700 Gen 4 | Snapdragon 8 Elite, Adreno 830 | Main test device, works with the system driver |
+| Lenovo Legion Y700 Gen 4 (TB322FC) | Snapdragon 8 Elite, Adreno 830 | **55.31 FPS** on the Prologue rooftops at 2024×1264. 62 FPS cap, 2× MSAA, 4× anisotropic filtering, dynamic shadows and bloom enabled. |
+| Redmi Note 14 Pro 4G | Helio G100 Ultra, Mali-G57 MC2 | **27.03 FPS** in the Training Area at 960×432. Mali-G57 preset with a 30 FPS cap, no MSAA, 2× anisotropic filtering, low world detail, dynamic shadows and bloom disabled. Occasional stutters. |
 | Retroid Pocket G2 | QTI SG6275P | [@nbgwp reported](https://github.com/singlemate/RunnerRecompiled/issues/3#issuecomment-8262166613) a steady 30 FPS on the lowest settings |
 | Samsung Galaxy Z Fold6 | Snapdragon 8 Gen 3, Adreno 750 | Works with a Mesa Turnip driver chosen in the app's settings |
 
