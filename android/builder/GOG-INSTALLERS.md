@@ -1,29 +1,43 @@
-# Direct offline installer import feasibility (issue 6)
+# Android offline installer import (issue 6)
 
-The current Android importer accepts a GOG installation folder or a ZIP.
-The 16 GiB recommendation is free internal space after the source has been
-saved. Import keeps a separate game copy. Compilation requires additional
-space for toolchain files, generated sources, objects and caches.
+RunnerBuilder 0.4.5 for Android accepts the GOG 1.01 JPfix (41238) offline release.
+Save all four original files together in a selectable subfolder such as
+`Downloads/Mirror` on your device.
 
-[innoextract](https://constexpr.org/innoextract/) supports Inno Setup based
-GOG releases and has been ported to Android. Compatibility with the exact
-Mirror's Edge offline installer has not been tested.
+- `setup_mirrors_edge_1.01_jpfix_(41238).exe`
+- `setup_mirrors_edge_1.01_jpfix_(41238)-1.bin`
+- `setup_mirrors_edge_1.01_jpfix_(41238)-2.bin`
+- `setup_mirrors_edge_1.01_jpfix_(41238)-3.bin`
 
-## Prototype plan
+Leave 21 GiB free in internal storage after saving these files. Choose
+**GOG installer folder** during setup and grant access to that folder.
+Keep the app open and the device powered. Select **Build game** after import.
+The first build still needs internet for Microsoft and NVIDIA runtime files.
+Other releases can use the installed folder or ZIP import if compatible.
 
-1. Test the installer EXE and all companion BIN parts with innoextract on
-   desktop. Compare Binaries, Engine and TdGame against the existing validated
-   GOG installation. Check language selection and whether GOG post-install
-   operations are required. Do not execute installer code on Android.
-2. Build the extractor and dependencies for ARM64 with the Android NDK.
-   Review the redistribution notices. Bundle the tool with the APK.
-3. Pick one source folder through the Storage Access Framework. Check for
-   missing parts. Use seekable file descriptors where possible. If staging
-   is needed, include that extra copy in the free-space calculation.
-4. Extract to a private staging directory. Reject absolute paths, traversal,
-   links, duplicates and unexpected roots. Enforce size limits. Use the same
-   binary validation and import completion checks as folder import. Keep the
-   previous installation and saves intact on interruption or validation failure.
+The importer copies only those four files into private storage and verifies
+their size and SHA-256 before extraction. It runs the packaged ARM64
+[innoextract](https://github.com/crazy-max/innoextract) 1.14.0 with Boost 1.92.0
+from the pinned Termux packages. No Windows program runs. There is no separate
+Termux or Winlator installation. The en-US installer selection includes the
+multilingual game files. Only Binaries, Engine and TdGame are extracted.
 
-Test missing volumes, cancellation, low space, non-English installs and a
-full offline launch after dependency setup before advertising support.
+The importer checks 4,237 files totaling 11,480,445,440 bytes, the game EXE
+hash and ten rebased DLL hashes before replacing the game folder. Replacing
+that folder removes mods inside it. The separate user directory is preserved.
+Cancel or retry starts the installer import from scratch. After a forced exit,
+retry with the same folder to clean up temporary files. An interrupted swap
+restores the previous folder on startup if the new folder is absent.
+
+## Testing
+
+Compile GogInstaller.java and pc/tests/GogInstallerTest.java with javac -d
+into a temporary directory. Run org.mirrorsedge.research.GogInstallerTest
+from that directory for cancellation, bad input, verification and rollback tests.
+Pass the original installer folder and an innoextract executable as two arguments
+to include a full copy, extraction and replacement test. Allow 21 GiB free.
+
+On Windows the full test passed and a separate comparison against the installed
+copy matched every file by path and SHA-256. Android device validation is pending.
+On Android also exercise folder access, missing parts, cancellation during extraction,
+low space, a full build and launching the game. Keep game data out of releases.

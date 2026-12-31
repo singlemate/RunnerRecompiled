@@ -98,5 +98,13 @@
   "ncurses-ui-libs": [
     "pool/main/n/ncurses-ui-libs/ncurses-ui-libs_6.6.20260307+really6.5.20250830-1_aarch64.deb",
     "d244fc4f48ddf44143d2916223ac286ce334d0ceb56a1560a59ae9ad5bffcf11"
+  ],
+  "innoextract": [
+    "pool/main/i/innoextract/innoextract_1.14.0_aarch64.deb",
+    "1c03a29ce251d9bfca966ee1e7d19415e3ef88be2e429ebc8b9a84f5cf395758"
+  ],
+  "boost": [
+    "pool/main/b/boost/boost_1:1.92.0_aarch64.deb",
+    "1cc81ed769453f84944095dab82228af747637e33e5eefdb8738ad2ca6964b24"
   ]
 }

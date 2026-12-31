@@ -135,8 +135,8 @@ public class PcLauncherActivity extends Activity {
             if (result == RESULT_OK && data != null && data.getData() != null) installDriver(data.getData());
             return;
         }
-        if ((request == PcSetup.PICK_GAME || request == PcSetup.PICK_ZIP) && result == RESULT_OK && data != null && data.getData() != null)
-            setup.picked(data.getData(), request == PcSetup.PICK_ZIP);
+        if ((request == PcSetup.PICK_GAME || request == PcSetup.PICK_ZIP || request == PcSetup.PICK_GOG) && result == RESULT_OK && data != null && data.getData() != null)
+            setup.picked(data.getData(), request == PcSetup.PICK_ZIP, request == PcSetup.PICK_GOG);
     }
 
     /** Public file with the newest version number; the APK itself is handed over privately. */

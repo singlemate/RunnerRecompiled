@@ -37,6 +37,14 @@ def check(path):
     forbidden.update(record[-1] for record in selfbuild.GAME_DLLS)
     with zipfile.ZipFile(path) as apk:
         count = check_entries(apk, forbidden)
+        apk.getinfo("lib/arm64-v8a/librrinnoextract.so")
+        apk.getinfo("assets/licenses/usr/share/doc/innoextract/copyright")
+        apk.getinfo("assets/licenses/boost.txt")
+        aliases = dict(line.split() for line in apk.read("assets/inno-links.txt").decode().splitlines())
+        if set(aliases) != {"libz.so.1", "libbz2.so.1.0", "liblzma.so.5"}:
+            raise ValueError("Invalid innoextract library aliases")
+        for lib in aliases.values():
+            apk.getinfo("lib/arm64-v8a/"+lib)
         for label, spec, files in (
             ("Microsoft", builder.VCREDIST, [(n, h[1]) for n, h in selfbuild.CRT.items()]),
             ("NVIDIA", builder.PHYSX, [("rebased/"+n, h) for n, _, _, h in selfbuild.PHYSX]),

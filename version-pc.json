@@ -1,6 +1,6 @@
 {
-  "versionCode": 24,
-  "versionName": "0.4.4",
-  "notes": "Launcher language fix and Vulkan startup reports.",
-  "notesRu": "Исправление языка лаунчера и отчёты о запуске Vulkan."
+  "versionCode": 25,
+  "versionName": "0.4.5",
+  "notes": "Direct GOG offline installer import on Android (41238).",
+  "notesRu": "Импорт офлайн-установщика GOG (41238) на Android."
 }

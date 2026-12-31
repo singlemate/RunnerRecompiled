@@ -40,7 +40,12 @@ def add_package(out, data):
                 continue
             if ".." in rel.split("/") or not rel.startswith(("lib/", "include/", "bin/")):
                 continue
-            if rel.startswith("bin/") and not rel.startswith(("bin/clang", "bin/lld", "bin/ld.lld", "bin/python3")):
+            if rel.startswith("lib/") and "boost" in rel and rel not in {
+                "lib/libboost_"+name+".so" for name in
+                ("atomic", "container", "filesystem", "iostreams", "program_options", "random")
+            }:
+                continue
+            if rel.startswith("bin/") and rel != "bin/innoextract" and not rel.startswith(("bin/clang", "bin/lld", "bin/ld.lld", "bin/python3")):
                 continue
             if member.issym() and member.linkname.startswith("/"):
                 if not member.linkname.startswith("/"+PREFIX):

@@ -48,7 +48,7 @@ def main():
                        ("libadrenotools", Path(__file__).with_name("libadrenotools.txt"))):
         put("assets/licenses/"+label+".txt", src.read_bytes())
 
-    for name in ("libcxx", "openssl", "zstd"):
+    for name in ("libcxx", "openssl", "zstd", "boost"):
         put("assets/licenses/"+name+".txt", Path(__file__).with_name(name+".txt").read_bytes())
     put("assets/licenses/libiconv.txt", b"GNU libiconv 1.19.1 (LGPL 2.1 or later). See usr/share/doc/liblzma/COPYING.LGPLv2.1\nhttps://ftp.gnu.org/gnu/libiconv/\nhttps://github.com/termux/termux-packages/tree/master/packages/libiconv\n")
     payload = io.BytesIO()
@@ -65,7 +65,7 @@ def main():
             z.write(f, "pc/tools/"+f.name)
         z.write(Path(__file__).with_name("runner.py"), "runner.py")
 
-        tools = {"usr/bin/python3.14":"librrpython.so", "usr/bin/clang-21":"librrclang.so",
+        tools = {"usr/bin/innoextract":"librrinnoextract.so", "usr/bin/python3.14":"librrpython.so", "usr/bin/clang-21":"librrclang.so",
                  "usr/bin/lld":"librrlld.so"}
         with tarfile.open(a.tools) as tar:
             mapped = {}
@@ -107,6 +107,14 @@ def main():
             for path, lib in mapped.items():
                 if ".so." in path:
                     links[path.split(".so.")[0]+".so."+path.split(".so.")[1].split(".")[0]] = lib
+        required = {"librrinnoextract.so", "libiconv.so", "libc++_shared.so"} | {
+            "libboost_"+name+".so" for name in
+            ("atomic", "container", "filesystem", "iostreams", "program_options", "random")}
+        missing = required - {Path(e[0]).name for e in entries}
+        if missing:
+            raise ValueError(f"Rebuild tools.tar for GOG support. Missing {missing}")
+        aliases = {n: links["usr/lib/"+n] for n in ("libz.so.1","libbz2.so.1.0","liblzma.so.5")}
+        put("assets/inno-links.txt", "".join(f"{n} {v}\n" for n,v in aliases.items()).encode())
         z.writestr("build-id", update_identity.identity())
         z.writestr("links.txt", "".join(f"{p} {lib}\n" for p, lib in links.items()))
     build_id = update_identity.identity().encode()

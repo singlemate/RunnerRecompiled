@@ -1,4 +1,4 @@
-# Android RunnerBuilder 0.4.4 (test, build 24)
+# Android RunnerBuilder 0.4.5 (test, build 25)
 
 The Cheats tab offers experimental single-player invincibility, bullet
 protection, fall protection and rapid recovery. They default to off and
@@ -21,12 +21,13 @@ package, provider and transfer socket. Use build.py for the mobile variant.
 
 ## Tablet test
 
-1. Install the ARM64 APK on Android 10 or later. Allow at least 16 GiB free in addition to
-   the game archive, connect power and keep the app in the foreground.
+1. Install the ARM64 APK on Android 10 or later. Keep the app in the foreground
+   and connect power. After saving the source, allow 21 GiB free for offline installers
+   or 16 GiB for installed files.
 2. On the welcome screen optionally run **Test compiler**. This checks x86
    decoding, compiles and links a threaded C++ test and loads it locally.
-3. Choose the ZIP of your installed GOG copy (Binaries, Engine and TdGame
-   at the archive root). A GOG installer executable is not a game archive.
+3. Choose the [GOG installer folder](GOG-INSTALLERS.md) for build 41238,
+   or import an installed game as a folder or ZIP containing Binaries, Engine and TdGame.
 4. After import, choose **Build game**. The first run checks supported binary
    hashes, catalogs and translates x86, then compiles and links for ARM64.
    Completed modules are cached. If Android kills the process, reopen the
@@ -49,8 +50,7 @@ Valid downloads and completed modules are reused. If a vendor changes the
 installer, report the checksum error instead of using an unverified DLL.
 
 The app needs a supported ARMv8.4-A device with a compatible Vulkan driver.
-The GOG installer itself cannot be imported. Bring the installed files as a
-folder or ZIP. The on-device builder does not create a second APK to share.
+The on-device builder does not create a second APK to share.
 Never publish an archive of your game, the generated files or the signing key.
 
 ## Building the development APK
