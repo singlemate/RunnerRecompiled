@@ -102,17 +102,31 @@ final class TouchPad extends View {
         run.restY = h - (26 + 50) * scale;
         look.restX = w - (24 + 50) * scale;  // close to the right edge
         look.restY = h - (26 + 50) * scale;
-        run.rest();
-        look.rest();
+        // Layout can change mid-gesture (e.g. transient system bars). The
+        // finger still owns its stick until Android ends that pointer.
+        if (!run.held()) run.rest();
+        if (!look.held()) look.rest();
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            // Reserve only the thumb zones, leaving Back available above them.
+            int top = Math.max(0, h - Math.round(Math.min(h * 0.32f, 200 * density)));
+            int edge = Math.round(32 * density);
+            setSystemGestureExclusionRects(java.util.Arrays.asList(
+                new Rect(0, top, edge, h), new Rect(w - edge, top, w, h)));
+        }
         stroke.setStrokeWidth(Math.max(2, 1.2f * scale));
+    }
+
+    private boolean hasContacts() {
+        return run.held() || look.held() || owners.size() != 0;
     }
 
     /** Lifts everything (menu opened, controller hidden). */
     void release() {
         owners.clear();
         for (Key k : keys) if (k.down) press(k, false);
-        run.rest(); input.touchStick(0, 0);
-        look.rest(); input.touchRightStick(0, 0);
+        run.rest();
+        look.rest();
+        input.clear();
         invalidate();
     }
 
@@ -156,6 +170,8 @@ final class TouchPad extends View {
         switch (action) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN: {
+                // Android may start a new stream without delivering the previous UP.
+                if (action == MotionEvent.ACTION_DOWN && hasContacts()) release();
                 int i = e.getActionIndex(), id = e.getPointerId(i);
                 float x = e.getX(i), y = e.getY(i);
                 Key k = hit(x, y);
@@ -183,9 +199,10 @@ final class TouchPad extends View {
                 int id = e.getPointerId(e.getActionIndex());
                 Key k = owners.get(id);
                 owners.remove(id);
-                if (k != null) press(k, false);
+                if (k != null && owners.indexOfValue(k) < 0) press(k, false);
                 if (run.pointer == id) { run.rest(); input.touchStick(0, 0); }
                 if (look.pointer == id) { look.rest(); input.touchRightStick(0, 0); }
+                if (action == MotionEvent.ACTION_UP && hasContacts()) release();
                 invalidate();
                 return true;
             }
