@@ -179,7 +179,7 @@ static int copy_file(const char *from, const char *to)
 }
 
 /* ---- file objects ---- */
-typedef struct { int fd, is_dir, fresh; char host[1024], guest[512]; } RtFile;
+typedef struct { int fd, is_dir, replace_ini; char host[1024], guest[512]; } RtFile;
 
 /* ME_PC_INI_SET="Section|Key=Value;...": when the game writes TdEngine.ini for the first time,
    these keys are set in it, so settings chosen before the first run apply on that run. The ini
@@ -235,7 +235,7 @@ void rt_file_close(uint32_t h)
     if (f) {
         if (f->fd >= 0) host_close(f->fd);
         size_t glen = strlen(f->guest);
-        if (f->fresh && glen >= 12 && !_stricmp(f->guest + glen - 12, "TdEngine.ini")) ini_first_write(f->host);
+        if (f->replace_ini && glen >= 12 && !_stricmp(f->guest + glen - 12, "TdEngine.ini")) ini_first_write(f->host);
         free(f);
     }
     void *fd = rt_handle_data(h, RT_H_FIND);
@@ -366,7 +366,10 @@ static uint32_t create_file(const char *name, uint32_t access, uint32_t disp, ui
     set_error((disp == 2 || disp == 4) && exists ? 183 : 0); /* ERROR_ALREADY_EXISTS is informational */
     RtFile *f = calloc(1, sizeof *f);
     f->fd = fd;
-    f->fresh = write && !exists;
+    /* UE3 rebuilds an existing TdEngine.ini with CREATE_ALWAYS when the base
+       config timestamps change after an import. Treat that like first creation.
+       ini_first_write applies launcher choices once, leaving later saves alone. */
+    f->replace_ini = write && (!exists || disp == 2 || disp == 5);
     snprintf(f->host, sizeof f->host, "%s", hp);
     snprintf(f->guest, sizeof f->guest, "%s", g);
     return rt_handle_new(RT_H_FILE, f);

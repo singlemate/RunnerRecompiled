@@ -1,6 +1,6 @@
 {
-  "versionCode": 25,
-  "versionName": "0.4.5",
-  "notes": "Direct GOG offline installer import on Android (41238).",
-  "notesRu": "Импорт офлайн-установщика GOG (41238) на Android."
+  "versionCode": 26,
+  "versionName": "0.4.6",
+  "notes": "Keep the selected game language after reimport. Tap Build game once.",
+  "notesRu": "Сохранение языка игры после повторного импорта. Один раз нажмите «Собрать игру»."
 }

@@ -1,4 +1,9 @@
-# Android RunnerBuilder 0.4.5 (test, build 25)
+# Android RunnerBuilder 0.4.6 (test, build 26)
+
+After updating from 0.4.5, tap **Build game** once. The existing import
+and compatible compiled modules are reused. The runtime reapplies the
+selected game language and frame cap when UE3 regenerates TdEngine.ini
+after a change in base configuration timestamps.
 
 The Cheats tab offers experimental single-player invincibility, bullet
 protection, fall protection and rapid recovery. They default to off and
