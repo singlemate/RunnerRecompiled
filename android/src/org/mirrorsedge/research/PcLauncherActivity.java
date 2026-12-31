@@ -209,7 +209,7 @@ public class PcLauncherActivity extends Activity {
     private static final String[] ECONOMY = {"DepthOfField", "TdMotionBlur", "LensFlares", "Distortion", "TdSunHaze"};
     private static final int[] ANISOTROPY = {1, 2, 4, 8, 16};
 
-    private static Map<String, String> iniSection(File ini, String section) {
+    static Map<String, String> iniSection(File ini, String section) {
         Map<String, String> values = new HashMap<>();
         try {
             byte[] raw = Files.readAllBytes(ini.toPath());
@@ -690,8 +690,8 @@ public class PcLauncherActivity extends Activity {
                 "Build game after updating. Cached modules will be reused.") :
                 soloText("После обновления нужна полная пересборка.", "This update requires a full rebuild."));
         } else if (build) playMeta.setText(BuilderActivity.tr(this,
-            "Первая сборка · нужен интернет · 15–30 минут\nПодключите питание и оставьте приложение открытым.",
-            "First build · internet required · 15–30 minutes\nConnect power and keep the app open."));
+            "Первая сборка · нужен интернет · на слабых устройствах более 2 часов\nПодключите питание и оставьте приложение открытым.",
+            "First build · internet required · can take over 2 hours on slower devices\nConnect power and keep the app open."));
         filesText.setText(filesReport());
         if (setup.isBusy()) play.setEnabled(false);
         showAchievements();

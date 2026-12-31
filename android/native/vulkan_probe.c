@@ -34,7 +34,7 @@ static int has_extension(const VkExtensionProperties *list, uint32_t count, cons
 
 /* A custom build may still ship the original DXVK. Only relax the
  * requirements when the packaged library advertises the fallback. */
-enum { MAINTENANCE_COMPAT = 1, MOBILE_COMPAT = 2 };
+enum { MAINTENANCE_COMPAT = 1, MOBILE_COMPAT = 2, LIMITED_D3D9 = 4 };
 static int dxvk_compatibility(void)
 {
     void *lib = dlopen("libdxvk_d3d9.so", RTLD_NOW | RTLD_LOCAL);
@@ -43,6 +43,8 @@ static int dxvk_compatibility(void)
     int supported = version && version() == 1 ? MAINTENANCE_COMPAT : 0;
     version = (int (*)(void))dlsym(lib, "dxvk_android_mobile_compat");
     if (version && version() == 1) supported |= MOBILE_COMPAT;
+    version = (int (*)(void))dlsym(lib, "dxvk_android_d3d9_limited_features");
+    if (version && version() == 1) supported |= LIMITED_D3D9;
     dlclose(lib);
     return supported;
 }
@@ -73,6 +75,9 @@ static void missing(char *error, size_t capacity, const char *name)
     size_t used = strlen(error);
     if (used < capacity) snprintf(error + used, capacity - used, " %s", name);
 }
+
+// Read back on the same VulkanCheck worker that ran the probe.
+static _Thread_local uint32_t framebuffer_samples;
 
 static int check_device(VkPhysicalDevice device, PFN_vkGetPhysicalDeviceProperties properties,
                         PFN_vkEnumerateDeviceExtensionProperties extensions, PFN_vkGetPhysicalDeviceFeatures2 features,
@@ -126,7 +131,11 @@ static int check_device(VkPhysicalDevice device, PFN_vkGetPhysicalDeviceProperti
     int needs_mobile = !core.features.textureCompressionBC || !clip.depthClipEnable
         || !robustness.robustBufferAccess2 || !robustness.nullDescriptor || p.limits.maxPushConstantsSize < 256;
     int needs_maintenance = !five.maintenance5 || !six.maintenance6;
-    int caps = needs_mobile || needs_maintenance ? compatibility() : 0;
+    int limited = 0;
+#define DXVK_FEATURE(group, name) limited |= !group.name
+#include "dxvk_limited.inc"
+#undef DXVK_FEATURE
+    int caps = needs_mobile || needs_maintenance || limited ? compatibility() : 0;
     int compat = needs_maintenance && (caps & MAINTENANCE_COMPAT);
     int mobile = needs_mobile && (caps & MOBILE_COMPAT);
     if (mobile) LOG("DXVK mobile path: decodeBC=%d compactPush=%d coreDepth=%d coreRobust=%d dummyBindings=%d",
@@ -178,9 +187,20 @@ static int check_device(VkPhysicalDevice device, PFN_vkGetPhysicalDeviceProperti
     }
 #define DXVK_FEATURE(group, name) REQUIRE(group.name, #name)
 #include "dxvk_required.inc"
+    if (!(caps & LIMITED_D3D9)) {
+#include "dxvk_limited.inc"
+    } else if (limited) {
+        LOG("DXVK D3D9 limited features: nonSolid=%u multiDraw=%u multiViewport=%u clip=%u cull=%u",
+            core.features.fillModeNonSolid, core.features.multiDrawIndirect, core.features.multiViewport,
+            core.features.shaderClipDistance, core.features.shaderCullDistance);
+    }
 #undef DXVK_FEATURE
 #undef REQUIRE
-    if (ok) LOG("DXVK preflight passed: %s", p.deviceName);
+    if (ok) {
+        framebuffer_samples = p.limits.framebufferColorSampleCounts
+            & p.limits.framebufferDepthSampleCounts & p.limits.framebufferStencilSampleCounts;
+        LOG("DXVK preflight passed: %s, framebuffer samples %#x", p.deviceName, framebuffer_samples);
+    }
     return ok;
 }
 
@@ -243,6 +263,7 @@ static int probe(PFN_vkGetInstanceProcAddr get, char *error, size_t capacity)
 JNIEXPORT jstring JNICALL Java_org_mirrorsedge_research_VulkanCheck_checkDriver(JNIEnv *env, jclass cls)
 {
     (void)cls;
+    framebuffer_samples = 0;
     void *lib = load_driver();
     PFN_vkGetInstanceProcAddr get = lib ? (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr") : NULL;
     char error[3072] = "libvulkan.so: vkGetInstanceProcAddr";
@@ -250,4 +271,11 @@ JNIEXPORT jstring JNICALL Java_org_mirrorsedge_research_VulkanCheck_checkDriver(
     /* Driver names are UTF-8, whereas NewStringUTF requires modified UTF-8. */
     for (char *p = error; *p; ++p) if ((unsigned char)*p > 127) *p = '?';
     return (*env)->NewStringUTF(env, error);
+}
+
+JNIEXPORT jint JNICALL Java_org_mirrorsedge_research_VulkanCheck_framebufferSamples(JNIEnv *env, jclass cls)
+{
+    (void)env;
+    (void)cls;
+    return (jint)framebuffer_samples;
 }

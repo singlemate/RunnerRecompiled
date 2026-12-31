@@ -261,6 +261,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
 
     private boolean bound, resumed, pendingStart;
     private final List<String> driverEnv = new ArrayList<>();
+    private int sampleMask;
     private final Runnable timeout = () -> completeCheck("Vulkan timeout");
 
     private final ServiceConnection probe = new ServiceConnection() {
@@ -273,6 +274,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             }
             request.setData(config);
             request.replyTo = new Messenger(new Handler(Looper.getMainLooper(), reply -> {
+                sampleMask = reply.getData().getInt("sampleMask");
                 completeCheck(reply.getData().getString("error"));
                 return true;
             }));
@@ -332,6 +334,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
             + " / Android " + android.os.Build.VERSION.RELEASE + "\n"
             + "Driver: " + label + "\n"
+            + "Framebuffer sample mask: " + sampleMask + "\n"
             + "TU_DEBUG=sysmem: " + driverEnv.contains("TU_DEBUG=sysmem") + "\n"
             + "Vulkan: " + result + "\n"
             + "Elapsed ms: " + (android.os.SystemClock.elapsedRealtime() - probeStart) + "\n";
@@ -411,6 +414,14 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         return new File(user, "other/C/Documents and Settings/Runner/My Documents/EA Games/Mirror's Edge/TdGame/Config/TdEngine.ini");
     }
 
+    private boolean unsupportedMsaa(String value) {
+        if (sampleMask == 0 || value == null) return false;
+        try {
+            int samples = Integer.parseInt(value.trim());
+            return samples > 1 && (Integer.bitCount(samples) != 1 || (sampleMask & samples) == 0);
+        } catch (NumberFormatException ignored) { return false; }
+    }
+
     static void setIni(File ini, String section, String key, String value) {
         try {
             byte[] raw = Files.readAllBytes(ini.toPath());
@@ -455,6 +466,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                     Thread.sleep(1000);  // the game may still be finishing this write
                     for (String item : PcSetup.firstRunPreset(pc, resX, resY)) {
                         String[] kv = item.split("=", 2);
+                        if (kv[0].equalsIgnoreCase("MaxMultisamples") && unsupportedMsaa(kv[1])) kv[1] = "1";
                         setIni(ini, "SystemSettings", kv[0], kv[1]);
                     }
                     startActivity(new android.content.Intent(this, PcGameActivity.class)
@@ -508,6 +520,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         user.mkdirs();
         List<String> env = new ArrayList<>();
         env.add("ME_PC_LOG_PATH=" + new File(pc, "pc-runtime.log"));
+        env.add("DXVK_SHADER_CACHE_PATH=" + new File(getCacheDir(), "dxvk"));
         int solo = getIntent().getIntExtra("soloMask", 0) & 15;
         if (solo != 0) env.add("ME_PC_SOLO=" + solo);
         else env.add("ME_PC_ACH_PATH=" + new File(pc, "achievements.txt"));
@@ -519,6 +532,13 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             // UE3 can regenerate an existing INI when imported base files have new timestamps.
             String overrides = "ME_PC_INI_SET=Engine.Engine|Language=" + language
                 + ";Engine.GameEngine|MaxSmoothedFrameRate=" + frameRate;
+            // UE3 assumes 2x is supported and dereferences the failed depth surface on Mali-G57.
+            String msaa = ini.isFile() ? PcLauncherActivity.iniSection(ini, "SystemSettings").get("MaxMultisamples") : null;
+            if (unsupportedMsaa(msaa == null ? "2" : msaa)) {
+                Log.i(TAG, "Unsupported MSAA " + msaa + ", falling back to 1x");
+                overrides += ";SystemSettings|MaxMultisamples=1";
+                if (ini.isFile()) setIni(ini, "SystemSettings", "MaxMultisamples", "1");
+            }
             if (!ini.isFile()) {
                 android.graphics.Point real = new android.graphics.Point();
                 getWindowManager().getDefaultDisplay().getRealSize(real);

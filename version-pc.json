@@ -1,6 +1,6 @@
 {
-  "versionCode": 26,
-  "versionName": "0.4.6",
-  "notes": "Keep the selected game language after reimport. Tap Build game once.",
-  "notesRu": "Сохранение языка игры после повторного импорта. Один раз нажмите «Собрать игру»."
+  "versionCode": 27,
+  "versionName": "0.4.7",
+  "notes": "Experimental DXVK support for Mali-G57.",
+  "notesRu": "Экспериментальная поддержка Mali-G57 в DXVK."
 }

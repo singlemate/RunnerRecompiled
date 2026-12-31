@@ -441,6 +441,21 @@ void x86_dispatch(X86Ctx *ctx, uint32_t target)
         }
         if (self) self->in_hle = 0;
         rec->eax_after = ctx->eax;
+        /* Keep the first device/resource failures even if later draws overwrite
+           the short HLE history before the engine reports a missing surface. */
+        if ((ctx->eax & 0x80000000u) && !strcmp(t->dll, "d3d9.bridge") &&
+            (strstr(t->name, "::Create") || strstr(t->name, "::GetSurface") ||
+             strstr(t->name, "::GetRenderTarget") || strstr(t->name, "::GetDepthStencilSurface") ||
+             strstr(t->name, "::GetCubeMapSurface") || strstr(t->name, "::StretchRect"))) {
+            static unsigned failed_d3d;
+            if (__atomic_fetch_add(&failed_d3d, 1, __ATOMIC_RELAXED) < 64) {
+                uint32_t args[6] = {0};
+                for (unsigned j = 0; j < 6 && j + 1 < t->nargs; ++j)
+                    args[j] = ld32(ctx->esp + 8 + j * 4);
+                rt_log("D3D9 failure: %s (%#x %#x %#x %#x %#x %#x) -> %#x at %#x",
+                    t->name, args[0], args[1], args[2], args[3], args[4], args[5], ctx->eax, ret);
+            }
+        }
         ctx->esp += 4 + 4u * t->nargs; /* stdcall: the callee pops the return address and its arguments */
         return;
     }

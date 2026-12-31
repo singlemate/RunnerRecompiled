@@ -11,7 +11,8 @@
     <activity android:name=".PcGameActivity" android:process=":pc" android:label="Mirror's Edge (PC)" android:screenOrientation="sensorLandscape" android:exported="true"
       android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
       android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
-    <activity android:name=".PcLauncherActivity" android:label="Mirror's Edge (PC)" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:screenOrientation="sensorLandscape" android:exported="true">
+    <activity android:name=".PcLauncherActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+      android:label="Mirror's Edge (PC)" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:screenOrientation="sensorLandscape" android:exported="true">
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
     </activity>
     <!-- Log zips for the share sheet (read-only, granted per share intent). -->

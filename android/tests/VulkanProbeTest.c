@@ -12,7 +12,10 @@ static int compatibility(void) { return compat; }
 static void properties(VkPhysicalDevice device, VkPhysicalDeviceProperties *p)
 {
     *p = (VkPhysicalDeviceProperties){ .apiVersion = api, .deviceName = "Test GPU",
-        .limits.maxPushConstantsSize = limit };
+        .limits.maxPushConstantsSize = limit,
+        .limits.framebufferColorSampleCounts = 15,
+        .limits.framebufferDepthSampleCounts = 13,
+        .limits.framebufferStencilSampleCounts = 13 };
 }
 
 static void queues(VkPhysicalDevice device, uint32_t *count, VkQueueFamilyProperties *q)
@@ -49,8 +52,16 @@ static void features(VkPhysicalDevice device, VkPhysicalDeviceFeatures2 *f)
     VkPhysicalDeviceVulkan13Features vk13 = {0};
 #define DXVK_FEATURE(group, name) group.name = enabled(#name)
 #include "../native/dxvk_required.inc"
+#include "../native/dxvk_limited.inc"
 #undef DXVK_FEATURE
-    core.features.textureCompressionBC = enabled("textureCompressionBC");
+    if (disabled && !strcmp(disabled, "G57")) {
+#define DXVK_FEATURE(group, name) group.name = 0
+#include "../native/dxvk_limited.inc"
+#undef DXVK_FEATURE
+        core.features.textureCompressionBC = 0;
+    } else {
+        core.features.textureCompressionBC = enabled("textureCompressionBC");
+    }
     f->features = core.features;
     unsigned seen = 0;
     for (VkBaseOutStructure *p = f->pNext; p; p = p->pNext) {
@@ -101,6 +112,7 @@ int main(void)
     const unsigned base = SWAP | CLIP | ROBUST, all = base | FIVE | SIX;
     for (compat = 0; compat <= 1; ++compat) {
         CHECK(accepts(all, NULL));
+        CHECK(framebuffer_samples == 13);
         CHECK(accepts(base, NULL) == compat);
         CHECK(accepts(base | FIVE, NULL) == compat);
         CHECK(accepts(base | SIX, NULL) == compat);
@@ -110,6 +122,7 @@ int main(void)
     compat = 1;
 #define DXVK_FEATURE(group, name) CHECK(!accepts(all, #name) && strstr(error, #name))
 #include "../native/dxvk_required.inc"
+#include "../native/dxvk_limited.inc"
 #undef DXVK_FEATURE
     CHECK(!accepts(base, "depthClipEnable") && strstr(error, "depthClipEnable"));
     CHECK(!accepts(base, "nullDescriptor") && strstr(error, "nullDescriptor"));
@@ -135,6 +148,16 @@ int main(void)
     CHECK(!accepts(SWAP, "robustBufferAccess") && strstr(error, "robustBufferAccess"));
     CHECK(!accepts(SWAP, "depthClamp") && strstr(error, "depthClamp"));
     CHECK(!accepts(SWAP, "geometryShader"));
+    CHECK(!accepts(all, "shaderClipDistance"));
+    CHECK(!accepts(all, "G57") && strstr(error, "multiViewport") && strstr(error, "shaderCullDistance"));
+    compat = LIMITED_D3D9;
+    CHECK(!accepts(all, "G57") && strstr(error, "textureCompressionBC"));
+    compat |= MOBILE_COMPAT | MAINTENANCE_COMPAT;
+    CHECK(accepts(all, "G57"));
+#define DXVK_FEATURE(group, name) CHECK(accepts(all, #name))
+#include "../native/dxvk_limited.inc"
+#undef DXVK_FEATURE
+    CHECK(!accepts(all, "geometryShader"));
     limit = 127;
     CHECK(!accepts(all, NULL) && strstr(error, "maxPushConstantsSize"));
     limit = 256;

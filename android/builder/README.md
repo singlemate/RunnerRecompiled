@@ -1,4 +1,9 @@
-# Android RunnerBuilder 0.4.6 (test, build 26)
+# Android RunnerBuilder 0.4.7 (test, build 27)
+
+This build uses [experimental Mali-G57 D3D9 fallbacks](../../pc/dxvk/README.md).
+Use a shell containing both the rebuilt DXVK library and updated Vulkan probe.
+After updating, keep your import and tap Build game once. The on-device compiler
+selects an ARM target based on CPU features and reuses compatible objects.
 
 After updating from 0.4.5, tap **Build game** once. The existing import
 and compatible compiled modules are reused. The runtime reapplies the
@@ -54,7 +59,7 @@ If a download fails, check the connection and tap **Build game** again.
 Valid downloads and completed modules are reused. If a vendor changes the
 installer, report the checksum error instead of using an unverified DLL.
 
-The app needs a supported ARMv8.4-A device with a compatible Vulkan driver.
+The app needs an ARM64 device with a compatible Vulkan driver.
 The on-device builder does not create a second APK to share.
 Never publish an archive of your game, the generated files or the signing key.
 
@@ -62,12 +67,12 @@ Never publish an archive of your game, the generated files or the signing key.
 
 Development host inputs used for testing were Python 3, Java with ECJ, Android
 SDK platform 35 and build tools with aapt2 and lib/d8.jar, the ARM64 parts of
-NDK 30 (Clang 21), the 0.3.8 empty shell APK and a dedicated
+NDK 30 (Clang 21), an empty shell rebuilt with the 0.4.7 DXVK and probe and a dedicated
 Android signing key. Keep the same key
 for updates. Run from the repository root, substituting your local paths.
 
     python -I android/builder/toolchain.py --cache debs --download --out tools.tar
-    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.4.1.apk
+    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.4.7.apk
 
 The first command verifies the pinned SHA-256 of every Termux ARM64 package.
 Omit --download to use only cached files named PACKAGE.deb. The upstream
@@ -80,9 +85,9 @@ Before publishing, run the following checks on the signed APK with Android
 SDK build tools on PATH. The Python check reads both ZIP layers and checks
 the vendor metadata, known input hashes and toolchain links.
 
-    python -I android/builder/check_apk.py RunnerBuilder-0.4.1.apk
-    apksigner verify --verbose RunnerBuilder-0.4.1.apk
-    zipalign -c -P 16 4 RunnerBuilder-0.4.1.apk
+    python -I android/builder/check_apk.py RunnerBuilder-0.4.7.apk
+    apksigner verify --verbose RunnerBuilder-0.4.7.apk
+    zipalign -c -P 16 4 RunnerBuilder-0.4.7.apk
 
 The installer supplies native executables via nativeLibraryDir. Java expands
 the compiler resources into no_backup, then launches the bundled Python.

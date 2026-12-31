@@ -37,6 +37,9 @@ def check(path):
     forbidden.update(record[-1] for record in selfbuild.GAME_DLLS)
     with zipfile.ZipFile(path) as apk:
         count = check_entries(apk, forbidden)
+        for name in ("libmepcjni.so", "libdxvk_d3d9.so"):
+            if b"dxvk_android_d3d9_limited_features" not in apk.read("lib/arm64-v8a/"+name):
+                raise ValueError("Rebuild Android shell for Mali-G57 support: "+name)
         apk.getinfo("lib/arm64-v8a/librrinnoextract.so")
         apk.getinfo("assets/licenses/usr/share/doc/innoextract/copyright")
         apk.getinfo("assets/licenses/boost.txt")

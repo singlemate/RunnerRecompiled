@@ -9,6 +9,7 @@ import android.util.Log;
 /** Keep driver loading out of the game process until this probe has succeeded. */
 public final class VulkanCheck extends Service {
     private static native String checkDriver();
+    private static native int framebufferSamples();
     private final HandlerThread worker = new HandlerThread("Vulkan check");
 
     @Override public void onCreate() {
@@ -29,6 +30,7 @@ public final class VulkanCheck extends Service {
                 }
                 Os.setenv("ME_NATIVE_LIB_DIR", getApplicationInfo().nativeLibraryDir, true);
                 result.putString("error", checkDriver());
+                result.putInt("sampleMask", framebufferSamples());
             } catch (Exception | LinkageError e) {
                 Log.e("me_pc", "Vulkan check failed", e);
                 result.putString("error", e.toString());

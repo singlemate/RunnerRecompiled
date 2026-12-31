@@ -91,6 +91,25 @@ def shatter_jobs(obj_root):
 
 
 APK_NATIVE = os.environ.get("RUNNER_APK_NATIVE")
+
+
+def android_cpu_target(hwcap):
+    # Linux arm64 HWCAP bits. LRCPC alone does not provide ARMv8.4 STLUR.
+    lrcpc, ilrcpc, flagm = 1 << 15, 1 << 26, 1 << 27
+    if hwcap & ilrcpc and hwcap & flagm and hwcap & lrcpc:
+        return "armv8.4-a"
+    if hwcap & lrcpc and hwcap & (1 << 8):  # atomics
+        return "armv8.2-a+rcpc"
+    return "armv8-a"
+
+
+def local_android_target():
+    import ctypes
+    getauxval = ctypes.CDLL(None).getauxval
+    getauxval.argtypes = [ctypes.c_ulong]
+    getauxval.restype = ctypes.c_ulong
+    return android_cpu_target(getauxval(16))  # AT_HWCAP
+
 _header_digests = {}
 
 
@@ -217,10 +236,12 @@ def main():
             cc = found[0]
         # API 29: native ELF TLS instead of emulated TLS (__emutls_get_address on every
         # rt_thread_self() was ~8% of the game threads on the device; Android 10+ only).
-        # ARMv8.4: acquire loads are LDAPR (FEAT_LRCPC), which x86 TSO allows and which is
-        # cheaper than LDAR on every guest load; needs such a CPU (lrcpc in /proc/cpuinfo).
-        extra = ("--target=aarch64-linux-android29", "-march=armv8.4-a", "-fPIC", "-fno-emulated-tls")
-        obj_root = os.path.join(args.work, "obj-android-v84")
+        # On-device compilation can check the actual CPU. Keep the desktop
+        # cross-build and the existing v8.4 object cache unchanged.
+        target = local_android_target() if APK_NATIVE else "armv8.4-a"
+        print("[cpu]", target, flush=True)
+        extra = ("--target=aarch64-linux-android29", "-march=" + target, "-fPIC", "-fno-emulated-tls")
+        obj_root = os.path.join(args.work, "obj-android-" + ("v84" if target == "armv8.4-a" else target))
         host_file = "rt_host_android.c"
     t0 = time.time()
 
