@@ -105,6 +105,7 @@ We tested Windows-built APKs from [RunnerBuilder 0.5.0](https://github.com/singl
 
 | Device | Chip | Result |
 |---|---|---|
+| AYN Odin 2 Portal Pro | Snapdragon 8 Gen 2, Adreno 740 | [@athinconnu-creator confirmed](https://github.com/singlemate/RunnerRecompiled/issues/4#issuecomment-8263043828) that the game runs and both language selection and invincibility work. |
 | Lenovo Legion Y700 Gen 4 (TB322FC) | Snapdragon 8 Elite, Adreno 830 | **55.31 FPS** on the Prologue rooftops at 2024×1264. 62 FPS cap, 2× MSAA, 4× anisotropic filtering, dynamic shadows and bloom enabled. |
 | Redmi Note 14 Pro 4G | Helio G100 Ultra, Mali-G57 MC2 | **27.03 FPS** in the Training Area at 960×432. Mali-G57 preset with a 30 FPS cap, no MSAA, 2× anisotropic filtering, low world detail, dynamic shadows and bloom disabled. Occasional stutters. |
 | Retroid Pocket G2 | QTI SG6275P | [@nbgwp reported](https://github.com/singlemate/RunnerRecompiled/issues/3#issuecomment-8262166613) a steady 30 FPS on the lowest settings |
