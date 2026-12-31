@@ -193,7 +193,7 @@ static class UpdateSwap {
 
 sealed partial class BuilderForm {
     sealed class Options {
-        public bool startup=true, download=true, preview=true, install=false;
+        public bool startup=true, download=true, preview=false, install=false;
         public int skipped;
         public string gamePath, outputPath;
         public string Channel { get { return preview ? "prerelease" : "stable"; } }

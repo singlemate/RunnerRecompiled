@@ -1,6 +1,6 @@
 {
-  "versionCode": 22,
-  "versionName": "0.4.3",
-  "notes": "Update test. Reuse the compiled game from 0.4.2.",
-  "notesRu": "Проверка обновления с сохранением сборки игры из 0.4.2."
+  "versionCode": 28,
+  "versionName": "0.5.0",
+  "notes": "Windows test build. Direct GOG 41238 import, ARM64 compatibility and Mali graphics settings. Rebuild your personal APK.",
+  "notesRu": "Тестовая сборка Windows. Импорт GOG 41238, совместимость ARM64 и настройки Mali. Пересоберите личный APK."
 }

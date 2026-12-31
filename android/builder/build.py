@@ -18,7 +18,7 @@ def run(*args):
 
 
 def build(a, temp, desktop=False):
-    version = json.loads((ANDROID.parent/"version-pc.json").read_text(encoding="utf-8"))
+    version = json.loads((ANDROID.parent/("version-builder.json" if desktop else "version-pc.json")).read_text(encoding="utf-8"))
     manifest = (ANDROID/"AndroidManifest.xml").read_text(encoding="utf-8")
     manifest = manifest.replace(APP+".logs", MOBILE+".logs")
     manifest = manifest.replace("Mirror's Edge (PC)", "RunnerBuilder "+version["versionName"])
@@ -35,7 +35,8 @@ def build(a, temp, desktop=False):
     manifest = manifest[:game]+manifest[game:end].replace('exported="true"', 'exported="false"')+manifest[end:]
     if desktop:
         manifest = (ANDROID/"AndroidManifest.xml").read_text(encoding="utf-8").replace(
-            'android:debuggable="true"', 'android:debuggable="false"')
+            'android:debuggable="true"', 'android:debuggable="false"').replace(
+            'android:minSdkVersion="26"', 'android:minSdkVersion="29"')
     xml = temp/"AndroidManifest.xml"
     xml.write_text(manifest, encoding="utf-8")
     sources = []
@@ -54,11 +55,11 @@ def build(a, temp, desktop=False):
         for path in classes.rglob("*.class"):
             jar.write(path, path.relative_to(classes).as_posix())
     run(a.java, "-cp", a.build_tools/"lib/d8.jar", "com.android.tools.r8.D8",
-        "--min-api", "26", "--lib", a.android_jar, "--output", temp/"dex.zip", temp/"app.jar")
+        "--min-api", "29", "--lib", a.android_jar, "--output", temp/"dex.zip", temp/"app.jar")
     aapt = a.build_tools/"aapt2"
     run(aapt, "compile", "--dir", ANDROID/"res", "-o", temp/"res.zip")
     run(aapt, "link", temp/"res.zip", "-I", a.android_jar, "--manifest", xml,
-        "--min-sdk-version", "26" if desktop else "29", "--target-sdk-version", "35",
+        "--min-sdk-version", "29", "--target-sdk-version", "35",
         "--version-code", str(version["versionCode"]), "--version-name", version["versionName"],
         "--rename-manifest-package", APP if desktop else MOBILE, "-o", temp/"base.apk", "-A", ANDROID/"assets")
     if desktop:
@@ -76,12 +77,21 @@ def build(a, temp, desktop=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--java", default="java")
-    for option in ("ecj", "android-jar", "build-tools", "tools", "ndk", "shell", "key", "out"):
+    for option in ("ecj", "android-jar", "build-tools", "shell"):
         parser.add_argument("--"+option, type=Path, required=True)
+    for option in ("tools", "ndk", "key", "out"):
+        parser.add_argument("--"+option, type=Path)
+    parser.add_argument("--desktop-only", action="store_true", help="Build just the Windows template without mobile signing keys")
     parser.add_argument("--desktop-shell-out", type=Path)
     args = parser.parse_args()
+    if args.desktop_only and not args.desktop_shell_out:
+        parser.error("--desktop-only needs --desktop-shell-out")
+    if not args.desktop_only and not all((args.tools, args.ndk, args.key, args.out)):
+        parser.error("mobile builds need --tools, --ndk, --key, --out")
     if args.desktop_shell_out:
         with tempfile.TemporaryDirectory() as directory:
             build(args, Path(directory), desktop=True)
+    if args.desktop_only:
+        sys.exit(0)
     with tempfile.TemporaryDirectory() as directory:
         build(args, Path(directory))

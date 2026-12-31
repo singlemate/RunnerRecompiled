@@ -140,7 +140,7 @@ public class PcLauncherActivity extends Activity {
     }
 
     /** Public file with the newest version number; the APK itself is handed over privately. */
-    private static final String UPDATE_URL = "https://raw.githubusercontent.com/singlemate/RunnerRecompiled/main/version-pc.json";
+    private static final String UPDATE_URL = "https://raw.githubusercontent.com/singlemate/RunnerRecompiled/main/version-builder.json";
 
     /** At most once a day, and one notice per version. Any failure is silent: this is only a hint. */
     private void checkForUpdate() {

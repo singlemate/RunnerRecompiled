@@ -116,6 +116,7 @@ def main():
     ap.add_argument("--crt", help="folder with msvcr80.dll and msvcp80.dll, if not in WinSxS")
     ap.add_argument("--keystore", help="signing key; created if missing (default: in the workspace). "
                     "Keep the same one, or a new APK will not install over the old one.")
+    ap.add_argument("--android-cpu", choices=("armv8-a", "armv8.2-a+rcpc", "armv8.4-a"), default="armv8-a")
     ap.add_argument("--jobs", type=int, help="override automatic worker count")
     args = ap.parse_args()
     if args.jobs is not None and args.jobs < 1:
@@ -207,7 +208,7 @@ def main():
     timer.start('runtime build')
     print("[4/6] Translating and compiling (5 to 30 minutes, depending on the CPU)")
     subprocess.run([sys.executable, "-I", "-u", os.path.join(HERE, "build_pc_runtime.py"), "--toolchain", args.toolchain,
-                    "--work", recomp, "--android", args.ndk,
+                    "--work", recomp, "--android", args.ndk, "--android-cpu", args.android_cpu,
                     *(["--jobs", str(args.jobs)] if args.jobs else [])], cwd=work, check=True)
     lib = os.path.join(work, recomp, "bin-android", "libmepc.so")
 

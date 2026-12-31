@@ -51,7 +51,7 @@ Python скачался с другой контрольной суммой.	Pyt
 КАК УСТАНОВИТЬ.txt	HOW TO INSTALL.txt
 Шаг сборки завершился с кодом {code}. Подробности в журнале выше.	A build step ended with code {code}. See the log above.
 Не найдены библиотеки	Libraries not found
-README	Mirror's Edge for Android, prepared from your copy of the game\n\nIn this folder:\n  RunnerRecompiled-pc-personal.apk  the app\n  MirrorsEdge-GOG.zip               your game files\n\nWhat to do:\n1. Copy the APK and MirrorsEdge-GOG.zip to your device, for example to Download.\n2. Install the APK. Android will ask you to allow installing from this source.\n3. Open the app and choose MirrorsEdge-GOG.zip when it asks for the game archive.\n4. If the game does not start or the picture has artifacts, open Graphics driver in the app's settings and choose a ZIP driver package for AdrenoTools (for example, Turnip).\n\nYou need an Android device with Vulkan and an ARMv8.4 or newer CPU.\n\nThe APK and the archive contain data from your licensed copy of the game. Keep them to yourself: do not publish or share them.\n
+README	Mirror's Edge for Android, prepared from your copy of the game\n\nIn this folder:\n  RunnerRecompiled-pc-personal.apk  the app\n  MirrorsEdge-GOG.zip               your game files\n\nWhat to do:\n1. Copy the APK and MirrorsEdge-GOG.zip to your device, for example to Download.\n2. Install the APK. Android will ask you to allow installing from this source.\n3. Open the app and choose MirrorsEdge-GOG.zip when it asks for the game archive.\n4. Start with the system driver. On Mali, try the Mali-G57 graphics preset. Turnip is for compatible Adreno devices only.\n\nAndroid 10+ · ARM64 · Vulkan 1.3\n\nThe APK and the archive contain data from your licensed copy of the game. Keep them to yourself: do not publish or share them.\n
 Установить на устройство…	Install on the device…
 Готово: откройте приложение на устройстве	Done: open the app on the device
 Установка не удалась. Причина в журнале.	The installation failed. The reason is in the log.
@@ -116,3 +116,7 @@ Android не завершил проверку APK. Проверьте увед�
 Проверьте целостность APK и соберите его заново из исходной папки игры.	Check the APK for corruption and rebuild from the original game folder.
 Проверьте подключение и разрешение отладки на устройстве. Повторите установку.	Check the connection and debugging authorization on the device. Retry the install.
 Проверьте в отчёте свободное место, ABI и выравнивание библиотек APK.	Check free space, ABI and APK library alignment in the report.
+Игра GOG:	GOG game:
+Папка игры или установщика GOG 41238 (.exe + 3 .bin)	Game folder or GOG 41238 installer folder (.exe + 3 .bin)
+Выберите папку игры, ZIP или папку установщика GOG 41238 (.exe + 3 .bin).	Select the game folder, a ZIP or the GOG 41238 installer folder (.exe + 3 .bin).
+Папка игры, ZIP или установщик GOG 41238 (.exe + 3 .bin). Нужно 16 ГиБ для папки, 28 для ZIP, 37 для установщика. Не распространяйте личную сборку.	Game folder, ZIP or GOG 41238 installer (.exe + 3 .bin). Allow 16 GiB for a folder, 28 for ZIP or 37 for the installer. Keep your personal build private.

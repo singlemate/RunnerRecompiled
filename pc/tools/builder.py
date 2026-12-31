@@ -23,6 +23,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_metrics import PhaseTimer  # noqa: E402
+import gog_import
 import redist  # noqa: E402
 import remotezip  # noqa: E402
 import selfbuild  # noqa: E402
@@ -70,10 +71,10 @@ Mirror's Edge для Android — подготовлено из вашей коп
 1. Скопируйте APK и MirrorsEdge-GOG.zip на устройство, например в папку Download.
 2. Установите APK. Android попросит разрешить установку из этого источника.
 3. Откройте приложение и выберите MirrorsEdge-GOG.zip, когда оно попросит архив игры.
-4. Если игра не запускается или картинка с артефактами, в настройках приложения откройте
-   «Драйвер графики» и выберите ZIP-пакет драйвера для AdrenoTools (например, Turnip).
+4. Начните с системного драйвера. На Mali попробуйте профиль Mali-G57 в настройках графики.
+   Turnip предназначен для совместимых устройств Adreno.
 
-Нужно устройство Android с Vulkan и процессором ARMv8.4 или новее.
+Android 10+, ARM64, Vulkan 1.3. Совместимость зависит от драйвера.
 
 APK и архив содержат данные вашей лицензионной копии игры. Держите их у себя:
 не публикуйте и не передавайте другим людям.
@@ -198,9 +199,16 @@ def ensure_tools(home, accepted):
         # The NDK subset now includes static libc++ for Shatter.
         return ".listing-" + listing[:16] + ("-cxx" if folder == "android-ndk" else "")
 
-    absent = [t for t in HOSTS[sys.platform]
-              if not (os.path.isfile(os.path.join(tools, t[0], t[1]))
-                      and os.path.isfile(os.path.join(tools, t[0], listing_mark(t[0], t[3]))))]
+    def ready(spec):
+        folder, binary, _, listing, *_ = spec
+        root = os.path.join(tools, folder)
+        required = [binary, listing_mark(folder, listing)]
+        if folder == "android-ndk":
+            libs = "toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib/aarch64-linux-android/"
+            required.extend(libs + name for name in ("29/libc++.a", "libc++_static.a", "libc++abi.a"))
+        return all(os.path.isfile(os.path.join(root, item)) for item in required)
+
+    absent = [t for t in HOSTS[sys.platform] if not ready(t)]
     if absent and not accepted:
         stop(t("Для скачивания Android SDK и NDK нужно принять условия Google (--accept-android-terms)."))
     for number, (folder, _, url, listing, inside, keep) in enumerate(absent, 1):
@@ -259,6 +267,8 @@ class DeviceJob(threading.Thread):
         self.args, self.home, self.game, self.workspace = args, home, game, workspace
         self.shell, self.key, self.final, self.built = shell, key, final, built
         self.ok = self.ok_build = False
+        self.cpu_ready = threading.Event()
+        self.target = "armv8-a"
 
     def run(self):
         import device
@@ -266,7 +276,11 @@ class DeviceJob(threading.Thread):
         device.PREFIX = "[device] "
         try:
             a = self.args
-            adb = device.open_device(self.home, None, a.serial, a.pair, a.code, a.connect)
+            try:
+                adb = device.open_device(self.home, None, a.serial, a.pair, a.code, a.connect)
+                self.target = device.cpu_target(adb)
+            finally:
+                self.cpu_ready.set()
             deps = os.path.join(self.workspace, "work", "pc-deps")
             ready = os.path.join(deps, ".ready")
             while not os.path.exists(ready):  # selfbuild.py makes the libraries in its first seconds
@@ -321,6 +335,11 @@ def main():
     if not (home.isascii() and HERE.isascii()):  # aapt2 cannot open such paths
         stop(t("Рабочая папка должна быть без русских букв в пути: {home}", home=home))
 
+    with gog_import.source(game, home, download, stage, NEED_FREE_GB << 30) as source:
+        build(args, timer, source, home, out)
+
+
+def build(args, timer, game, home, out):
     stage(t("Проверка файлов игры"))
     check_game(game)
     os.makedirs(out, exist_ok=True)
@@ -359,7 +378,10 @@ def main():
         device_job = DeviceJob(args, home, game, workspace, shell, key, final, built)
         device_job.start()
     try:
+        # A failed or slow device connection must not block a portable build.
+        target = device_job.target if device_job and device_job.cpu_ready.wait(8) else "armv8-a"
         subprocess.run([sys.executable, "-I", "-X", "utf8", "-u", os.path.join(HERE, "selfbuild.py"), "--game", game,
+                        "--android-cpu", target,
                         *(["--crt", crt] if crt else []), *(["--physx", physx] if physx else []),
                         "--shell", shell,
                         "--toolchain", os.path.join(tools, "llvm-mingw"), "--ndk", os.path.join(tools, "android-ndk"),
@@ -369,18 +391,24 @@ def main():
             device_job.ok_build = True
     finally:
         built.set()
+        if device_job and not device_job.ok_build:
+            device_job.join()
 
     timer.start("output")
     stage(t("Подготовка папки для устройства"))
-    shutil.copyfile(final, os.path.join(out, "RunnerRecompiled-pc-personal.apk"))
-    if device_job:
-        if device_job.is_alive():
-            stage(t("Ожидание копирования на устройство"))
-        timer.start("device wait")
-        device_job.join()
+    try:
+        shutil.copyfile(final, os.path.join(out, "RunnerRecompiled-pc-personal.apk"))
+    finally:
+        if device_job:
+            if device_job.is_alive():
+                stage(t("Ожидание копирования на устройство"))
+            timer.start("device wait")
+            device_job.join()
     if not args.device or args.zip:
         timer.start("game ZIP")
-        zip_game(game, os.path.join(out, "MirrorsEdge-GOG.zip"))
+        archive = os.path.join(out, "MirrorsEdge-GOG.zip")
+        if not (os.path.isfile(archive) and os.path.samefile(args.game, archive)):
+            zip_game(game, archive)
     for name in os.listdir(prebuilt):
         if name.startswith("turnip-") and name.endswith(".zip"):
             shutil.copyfile(os.path.join(prebuilt, name), os.path.join(out, name))

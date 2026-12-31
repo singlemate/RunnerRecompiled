@@ -31,6 +31,12 @@ def main():
     with zipfile.ZipFile(args.shell) as shell:
         if any(name.endswith("/libmepc.so") or name.startswith("assets/pcdeps/") for name in shell.namelist()):
             ap.error("--shell must not contain personal game code or runtime DLLs")
+        libs = "lib/arm64-v8a/"
+        if libs + "librrpython.so" in shell.namelist():
+            ap.error("use the desktop shell, not the standalone Android builder")
+        for lib in ("libdxvk_d3d9.so", "libmepcjni.so"):
+            if libs + lib not in shell.namelist() or b"dxvk_android_d3d9_limited_features" not in shell.read(libs + lib):
+                ap.error("rebuild the desktop shell with Mali support: " + lib)
     os.makedirs(args.out, exist_ok=True)
     import sys
     sys.path.insert(0, os.path.join(REPO, "pc", "tools"))
@@ -42,6 +48,12 @@ def main():
     metadata = os.path.join(args.out, "update-info")
     with open(os.path.join(REPO, "version-builder.json"), encoding="utf-8") as f:
         version = json.load(f)
+    with open(os.path.join(HERE, "RunnerBuilder.cs"), encoding="utf-8") as source:
+        ui = source.read()
+    if (f'VersionCode = {version["versionCode"]};' not in ui or
+            f'VersionName = "{version["versionName"]}";' not in ui or
+            f'AssemblyVersion("{version["versionName"]}.0")' not in ui):
+        ap.error("RunnerBuilder.cs and version-builder.json disagree")
     version["buildId"] = update_identity.identity()
     with open(metadata, "wb") as f:
         f.write(b"RUNNER-METADATA-1:" + json.dumps(version, separators=(",", ":")).encode() + b"\n")

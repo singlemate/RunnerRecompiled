@@ -76,6 +76,22 @@ def ensure_adb(home, override=None):
     return adb
 
 
+def cpu_target(adb):
+    """Use only the common feature set reported by the selected Android device."""
+    try:
+        info = adb.run("shell", "cat", "/proc/cpuinfo", timeout=5)
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return "armv8-a"
+    rows = [set(line.split(":", 1)[1].split()) for line in info.splitlines()
+            if line.partition(":")[0].strip() == "Features" and ":" in line]
+    common = set.intersection(*rows) if rows else set()
+    if {"atomics", "lrcpc", "ilrcpc", "flagm"} <= common:
+        return "armv8.4-a"
+    if {"atomics", "lrcpc"} <= common:
+        return "armv8.2-a+rcpc"
+    return "armv8-a"
+
+
 class Adb:
     def __init__(self, path):
         self.path, self.serial = path, None
@@ -357,11 +373,16 @@ def main():
     ap.add_argument("--lang", default="ru")
     args = ap.parse_args()
     builder.set_language(args.lang)
-    builder.check_game(os.path.abspath(args.game))
+    with builder.gog_import.source(args.game, args.home, builder.download, stage) as game:
+        install_game(args, game)
+
+
+def install_game(args, game):
+    builder.check_game(game)
     adb = open_device(os.path.abspath(args.home), args.adb, args.serial, args.pair, args.code, args.connect)
     if not args.skip_install:
         install(adb, os.path.abspath(args.apk), os.path.abspath(args.home))
-    send_game(adb, os.path.abspath(args.game), args.home, args.test_transfer)
+    send_game(adb, game, args.home, args.test_transfer)
     stage(t("Готово: откройте приложение на устройстве"))
     print("INSTALLED", flush=True)
 

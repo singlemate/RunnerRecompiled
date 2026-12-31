@@ -11,7 +11,7 @@ def runtime_id(root=ROOT):
     h = hashlib.sha256()
     files = [p for d in ("pc/runtime", "pc/shatter") for p in (root/d).rglob("*") if p.is_file()]
     files += [p for p in (root/"pc/tools").glob("*.py") if p.stem not in
-              {"builder", "device", "apk_pack", "build_metrics", "update_identity"}]
+              {"builder", "device", "gog_import", "apk_pack", "build_metrics", "update_identity"}]
     files.append(root/"android/builder/runner.py")
     for p in sorted(files, key=lambda p: p.relative_to(root).as_posix()):
         h.update(p.relative_to(root).as_posix().encode() + b"\0")

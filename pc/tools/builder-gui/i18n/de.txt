@@ -51,7 +51,7 @@ Python скачался с другой контрольной суммой.	Pyt
 КАК УСТАНОВИТЬ.txt	INSTALLATION.txt
 Шаг сборки завершился с кодом {code}. Подробности в журнале выше.	Ein Erstellungsschritt endete mit Code {code}. Siehe Protokoll oben.
 Не найдены библиотеки	Bibliotheken nicht gefunden
-README	Mirror's Edge für Android, erstellt aus Ihrer Spielkopie\n\nIn diesem Ordner:\n  RunnerRecompiled-pc-personal.apk  die App\n  MirrorsEdge-GOG.zip               Ihre Spieldateien\n\nSo geht es:\n1. Kopieren Sie APK und MirrorsEdge-GOG.zip auf Ihr Gerät, zum Beispiel nach Download.\n2. Installieren Sie das APK. Android fragt, ob die Installation aus dieser Quelle erlaubt ist.\n3. Öffnen Sie die App und wählen Sie MirrorsEdge-GOG.zip, wenn nach dem Spielarchiv gefragt wird.\n4. Startet das Spiel nicht oder hat das Bild Fehler, öffnen Sie in den Einstellungen Grafiktreiber und wählen Sie ein ZIP-Treiberpaket für AdrenoTools (zum Beispiel Turnip).\n\nBenötigt wird ein Android-Gerät mit Vulkan und einer ARMv8.4-CPU oder neuer.\n\nDas APK und das Archiv enthalten Daten Ihrer lizenzierten Spielkopie. Behalten Sie sie für sich: nicht veröffentlichen oder weitergeben.\n
+README	Mirror's Edge für Android, erstellt aus Ihrer Spielkopie\n\nIn diesem Ordner:\n  RunnerRecompiled-pc-personal.apk  die App\n  MirrorsEdge-GOG.zip               Ihre Spieldateien\n\nSo geht es:\n1. Kopieren Sie APK und MirrorsEdge-GOG.zip auf Ihr Gerät, zum Beispiel nach Download.\n2. Installieren Sie das APK. Android fragt, ob die Installation aus dieser Quelle erlaubt ist.\n3. Öffnen Sie die App und wählen Sie MirrorsEdge-GOG.zip, wenn nach dem Spielarchiv gefragt wird.\n4. Zuerst den Systemtreiber verwenden. Auf Mali das Grafikprofil Mali-G57 ausprobieren. Turnip ist nur für kompatible Adreno-Geräte geeignet.\n\nAndroid 10+ · ARM64 · Vulkan 1.3\n\nDas APK und das Archiv enthalten Daten Ihrer lizenzierten Spielkopie. Behalten Sie sie für sich: nicht veröffentlichen oder weitergeben.\n
 Установить на устройство…	Auf dem Gerät installieren…
 Готово: откройте приложение на устройстве	Fertig: Öffnen Sie die App auf dem Gerät
 Установка не удалась. Причина в журнале.	Die Installation ist fehlgeschlagen. Der Grund steht im Protokoll.
@@ -116,3 +116,7 @@ Android не завершил проверку APK. Проверьте увед�
 Проверьте целостность APK и соберите его заново из исходной папки игры.	APK auf Schäden prüfen und aus dem ursprünglichen Spielordner neu erstellen.
 Проверьте подключение и разрешение отладки на устройстве. Повторите установку.	Verbindung und Debugging-Berechtigung prüfen. Installation wiederholen.
 Проверьте в отчёте свободное место, ABI и выравнивание библиотек APK.	Freien Speicher, ABI und Bibliotheksausrichtung im Bericht prüfen.
+Игра GOG:	GOG-Spiel:
+Папка игры или установщика GOG 41238 (.exe + 3 .bin)	Spielordner oder GOG-Setup 41238 (.exe + 3 .bin)
+Выберите папку игры, ZIP или папку установщика GOG 41238 (.exe + 3 .bin).	Spielordner, ZIP oder GOG-Setup-Ordner 41238 (.exe + 3 .bin) auswählen.
+Папка игры, ZIP или установщик GOG 41238 (.exe + 3 .bin). Нужно 16 ГиБ для папки, 28 для ZIP, 37 для установщика. Не распространяйте личную сборку.	Spielordner, ZIP oder GOG-Setup 41238 (.exe + 3 .bin). Freier Speicherplatz für Ordner 16 GiB, ZIP 28 GiB, Setup 37 GiB. Persönliche Version nicht weitergeben.

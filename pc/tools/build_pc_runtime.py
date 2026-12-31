@@ -209,6 +209,7 @@ def main():
     ap.add_argument("--regen", action="store_true", help="regenerate the lifted C even if present")
     ap.add_argument("--regen-only", help="comma-separated module tags to regenerate")
     ap.add_argument("--jobs", type=int, default=worker_count())
+    ap.add_argument("--android-cpu", choices=("armv8-a", "armv8.2-a+rcpc", "armv8.4-a"), default="armv8-a")
     ap.add_argument("--android", metavar="NDK", help="build libmepc.so for Android ARM64 with this NDK "
                     "(the lifted C is generated with --toolchain's LLVM as usual)")
     args = ap.parse_args()
@@ -236,9 +237,9 @@ def main():
             cc = found[0]
         # API 29: native ELF TLS instead of emulated TLS (__emutls_get_address on every
         # rt_thread_self() was ~8% of the game threads on the device; Android 10+ only).
-        # On-device compilation can check the actual CPU. Keep the desktop
-        # cross-build and the existing v8.4 object cache unchanged.
-        target = local_android_target() if APK_NATIVE else "armv8.4-a"
+        # A Windows-built APK may be moved to another device. Without
+        # an explicit target, use the common ARM64 baseline.
+        target = local_android_target() if APK_NATIVE else args.android_cpu
         print("[cpu]", target, flush=True)
         extra = ("--target=aarch64-linux-android29", "-march=" + target, "-fPIC", "-fno-emulated-tls")
         obj_root = os.path.join(args.work, "obj-android-" + ("v84" if target == "armv8.4-a" else target))

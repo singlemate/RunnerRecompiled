@@ -7,7 +7,7 @@ in a writable directory and replace the old EXE while it is closed.
 
 ## Client behaviour
 
-Both clients start on the pre-release channel in this test build. In
+New Windows 0.5.0 installs default to stable. The standalone Android 0.4.7 build defaults to pre-release. Existing preferences are preserved. In
 **Updates** turn off **Pre-release channel** for stable builds. Each
 platform and channel has an independent signed JSON envelope. The clients
 check on launch and download by default. Installation is opt-in. The

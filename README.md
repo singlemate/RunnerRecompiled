@@ -2,9 +2,9 @@
   <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
 </p>
 
-**Android 0.4.0 pre-release** · [Download the standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.4.0/RunnerBuilder-0.4.0.apk) · [Android setup and build instructions](android/builder/README.md)
+**Android 0.4.7 pre-release** · [Download the standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.4.7/RunnerBuilder-0.4.7.apk) · [Android setup and build instructions](android/builder/README.md)
 
-Import the installed GOG files as a folder or ZIP. The first build downloads
+Import the installed GOG files as a folder or ZIP, or select the GOG 41238 offline installer folder. The first build downloads
 the required Microsoft and NVIDIA redistributables and compiles locally.
 No PC or Termux is needed for compilation. The Windows workflow is described below.
 
@@ -25,19 +25,17 @@ runtime in this repository, and the graphics go to Vulkan through DXVK.
 **No game files or game code are included or linked.** You need your own copy of the game
 from GOG; other releases do not work.
 
-> **[RunnerBuilder 0.3.7](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.3.7) is in testing.**
-> It adds an install report for failed APK installations and includes Android 0.3.6.
-> The download links above point to the latest stable release.
-> Please [report issues](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml).
+> **Windows 0.5.0 is a local release candidate.** The stable download links above still point to the published version. The instructions below cover the 0.5.0 candidate.
 
 ## Getting it running
 
-You need a Windows x64 PC, an installed GOG copy of the game, about 16 GB of free disk space
-and about 150 MB of downloads.
+Use a Windows x64 PC. Allow 16 GiB free for an installed game folder,
+28 GiB for a ZIP or 37 GiB for the GOG 41238 offline installer folder.
+The initial build needs Internet access for the tools.
 
 1. Download [RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe).
    It is not signed, so Windows may warn you the first time.
-2. Choose the folder of the installed game, accept the Android SDK terms and press Build.
+2. Choose the game folder, the folder containing the setup EXE and three BIN parts, or use **ZIP**. Accept the Android SDK terms and press **Build**.
 3. Choose where it goes: to your device over USB or Wi-Fi debugging, or to a folder only.
    With a device, the game files are copied to it while the app is being built, and the app
    is installed at the end. A first build takes about 5 minutes on a fast PC (up to half an
@@ -59,7 +57,7 @@ When installation fails, **Install report** selects a local `install-*.txt` file
 
 ## Devices
 
-You need Android 10 or newer, Vulkan and an ARMv8.4 CPU.
+You need Android 10 or newer, a 64-bit ARM system and a compatible Vulkan 1.3 driver. For Mali-G57 try the system driver and the optional graphics preset after first launch.
 
 | Device | Chip | Result |
 |---|---|---|

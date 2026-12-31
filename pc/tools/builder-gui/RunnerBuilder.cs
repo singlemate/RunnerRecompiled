@@ -15,7 +15,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("RunnerBuilder")]
-[assembly: AssemblyVersion("0.4.3.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
 
 /* Interface language: the Russian source text is the key into the embedded tables (i18n_<lang>). */
 static class Lang {
@@ -100,8 +100,8 @@ sealed class Meter : Control {
 }
 
 sealed partial class BuilderForm : Form {
-    internal const int VersionCode = 22;
-    internal const string VersionName = "0.4.3";
+    internal const int VersionCode = 28;
+    internal const string VersionName = "0.5.0";
     const string TermsUrl = "https://developer.android.com/studio/terms";
     const string PythonUrl = "https://www.python.org/ftp/python/3.13.1/python-3.13.1-embed-amd64.zip";
     const string PythonSha256 = "7b7923ff0183a8b8fca90f6047184b419b108cb437f75fc1c002f9d2f8bcec16";
@@ -185,7 +185,7 @@ sealed partial class BuilderForm : Form {
 
         var folders = Kicker(Lang.T("ПАПКИ"));
         table.Controls.Add(folders, 0, 1); table.SetColumnSpan(folders, 3);
-        AddPathRow(table, 2, Lang.T("Папка игры:"), game, Lang.T("Выберите папку, куда установлена игра из GOG"));
+        AddPathRow(table, 2, Lang.T("Игра GOG:"), game, Lang.T("Папка игры или установщика GOG 41238 (.exe + 3 .bin)"));
         AddPathRow(table, 3, Lang.T("Сохранить в:"), output, Lang.T("Выберите, куда положить готовые файлы"));
         // Not Documents: it is often synced to OneDrive, and the result is about 12 GB of game files.
         output.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "RunnerRecompiled");
@@ -201,7 +201,7 @@ sealed partial class BuilderForm : Form {
 
         var note = new Label {
             AutoSize = true, Margin = new Padding(0, Ui.D(8), 0, 0), MaximumSize = new Size(Ui.D(700), 0), ForeColor = Muted, Font = new Font("Segoe UI", 9f),
-            Text = Lang.T("Понадобится около 16 ГБ на диске и около 150 МБ интернета. Результат содержит данные вашей копии игры: не публикуйте и не передавайте его.")
+            Text = Lang.T("Папка игры, ZIP или установщик GOG 41238 (.exe + 3 .bin). Нужно 16 ГиБ для папки, 28 для ZIP, 37 для установщика. Не распространяйте личную сборку.")
         };
         table.Controls.Add(note, 0, 5); table.SetColumnSpan(note, 3);
 
@@ -314,13 +314,30 @@ sealed partial class BuilderForm : Form {
             using (var d = new FolderBrowserDialog { Description = prompt, SelectedPath = box.Text })
                 if (d.ShowDialog(this) == DialogResult.OK) box.Text = d.SelectedPath;
         };
-        table.Controls.Add(browse, 2, row);
+        if (box == game) {
+            var zip = new Button { Text = "ZIP…", Margin = new Padding(0, Ui.D(2), 0, Ui.D(2)) };
+            Flat(zip, false);
+            zip.Click += delegate {
+                using (var d = new OpenFileDialog { Filter = "ZIP (*.zip)|*.zip" })
+                    if (d.ShowDialog(this) == DialogResult.OK) game.Text = d.FileName;
+            };
+            var picks = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+            picks.Controls.Add(browse);
+            picks.Controls.Add(zip);
+            table.Controls.Add(picks, 2, row);
+        } else table.Controls.Add(browse, 2, row);
+    }
+
+    static bool ValidSource(string path) {
+        return File.Exists(Path.Combine(path, "Binaries", "MirrorsEdge.exe")) ||
+               File.Exists(Path.Combine(path, "setup_mirrors_edge_1.01_jpfix_(41238).exe")) ||
+               (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && File.Exists(path));
     }
 
     void StartBuild() {
-        string g = game.Text.Trim(), o = output.Text.Trim();
-        if (!File.Exists(Path.Combine(g, "Binaries", "MirrorsEdge.exe"))) {
-            MessageBox.Show(this, Lang.T("В этой папке нет Binaries\\MirrorsEdge.exe. Укажите папку, куда установлена игра из GOG."), Text);
+        string g = game.Text.Trim().Trim('"'), o = output.Text.Trim();
+        if (!ValidSource(g)) {
+            MessageBox.Show(this, Lang.T("Выберите папку игры, ZIP или папку установщика GOG 41238 (.exe + 3 .bin)."), Text);
             return;
         }
         if (o.Length == 0) { MessageBox.Show(this, Lang.T("Укажите, куда сохранить результат."), Text); return; }
@@ -357,9 +374,9 @@ sealed partial class BuilderForm : Form {
     }
 
     void StartInstall() {
-        string g = game.Text.Trim();
-        if (!File.Exists(Path.Combine(g, "Binaries", "MirrorsEdge.exe"))) {
-            MessageBox.Show(this, Lang.T("В этой папке нет Binaries\\MirrorsEdge.exe. Укажите папку, куда установлена игра из GOG."), Text);
+        string g = game.Text.Trim().Trim('"');
+        if (!ValidSource(g)) {
+            MessageBox.Show(this, Lang.T("Выберите папку игры, ZIP или папку установщика GOG 41238 (.exe + 3 .bin)."), Text);
             return;
         }
         string extra;
