@@ -1,0 +1,109 @@
+# Android RunnerBuilder 0.5.0 (build 28)
+
+This build uses [experimental Mali-G57 D3D9 fallbacks](../../pc/dxvk/README.md).
+Use a shell containing both the rebuilt DXVK library and updated Vulkan probe.
+After updating, keep your import and tap Build game once. The on-device compiler
+selects an ARM target based on CPU features and reuses compatible objects.
+
+On the Training Area, try Settings → Graphics → Mali-G57 after first launch.
+Apply sets a 30 FPS cap, 2/5 resolution (960x432 on 2400x1080), 2x anisotropic
+filtering and the Economy effects settings. It also disables dynamic shadows,
+bloom, static and dynamic decals and enhanced PhysX, and sets world detail
+to 0. These are one-time changes to regular controls. Selecting 2/5 limits
+the redraw frequency of moving on-screen sticks to about 15 Hz. Touch
+input and button presses still use their original update path.
+Note your old settings before applying. To keep higher detail, try 1/2
+resolution first. The CPU scheduling and BC upload improvements are automatic.
+
+After updating from 0.4.5, tap **Build game** once. The existing import
+and compatible compiled modules are reused. The runtime reapplies the
+selected game language and frame cap when UE3 regenerates TdEngine.ini
+after a change in base configuration timestamps.
+
+The Cheats tab offers experimental single-player invincibility, bullet
+protection, fall protection and rapid recovery. They default to off and
+apply at next game start. Disable all and restart to restore normal play.
+Any active option disables Runner achievement recording for that session.
+Scripted deaths and out-of-bounds resets can still occur.
+
+After upgrading from 0.4.0 or 0.4.1, tap **Build game** once. The existing
+import is reused. Further updates compare runtime and cache identifiers.
+Changes to the launcher alone no longer require a new runtime. Changing
+a cheat does not require recompilation.
+
+[Automatic updates and signing](../../updates/README.md)
+
+[REDLINE feasibility review](REDLINE.md)
+
+This variant installs as org.mirrorsedge.research.mobile. It has separate saves
+and storage. The existing Windows builder and the desktop shell keep their own
+package, provider and transfer socket. Use build.py for the mobile variant.
+
+## Tablet test
+
+1. Install the ARM64 APK on Android 10 or later. Keep the app in the foreground
+   and connect power. After saving the source, allow 21 GiB free for offline installers
+   or 16 GiB for installed files.
+2. On the welcome screen optionally run **Test compiler**. This checks x86
+   decoding, compiles and links a threaded C++ test and loads it locally.
+3. Choose the [GOG installer folder](GOG-INSTALLERS.md) for build 41238,
+   or import an installed game as a folder or ZIP containing Binaries, Engine and TdGame.
+4. After import, choose **Build game**. The first run checks supported binary
+   hashes, catalogs and translates x86, then compiles and links for ARM64.
+   Completed modules are cached. If Android kills the process, reopen the
+   launcher and start the build again.
+5. After **Build complete**, select **Back** and **Play**. Subsequent launches
+   reuse the verified library. No secondary APK installation, Termux, USB
+   connection or online compiler is required.
+
+### First-build downloads
+
+The APK contains no game executable, compiled game library or Windows DLLs.
+The first build needs internet access to Microsoft and NVIDIA. The app
+downloads the Visual C++ 2005 x86 and PhysX 9.23.1019 installers over HTTPS
+and verifies their SHA-256 values before extraction. It never runs them.
+It selects msvcp80.dll, msvcr80.dll, PhysXCore.dll and PhysXCooking.dll by
+hash, rebases the two PhysX files, verifies the final bytes and removes the
+installers. The URLs and hashes come from pc/tools/builder.py and selfbuild.py.
+If a download fails, check the connection and tap **Build game** again.
+Valid downloads and completed modules are reused. If a vendor changes the
+installer, report the checksum error instead of using an unverified DLL.
+
+The app needs an ARM64 device with a compatible Vulkan driver.
+The on-device builder does not create a second APK to share.
+Never publish an archive of your game, the generated files or the signing key.
+
+## Building the development APK
+
+Development host inputs used for testing were Python 3, Java with ECJ, Android
+SDK platform 35 and build tools with aapt2 and lib/d8.jar, the ARM64 parts of
+NDK 30 (Clang 21), an empty shell rebuilt with the 0.4.7 DXVK and probe and a dedicated
+Android signing key. Keep the same key
+for updates. Run from the repository root, substituting your local paths.
+
+    python -I android/builder/toolchain.py --cache debs --download --out tools.tar
+    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.5.0.apk
+
+The first command verifies the pinned SHA-256 of every Termux ARM64 package.
+Omit --download to use only cached files named PACKAGE.deb. The upstream
+repository may rotate versions, so retain a verified cache. The test NDK
+subset contained sysroot/usr/include, the aarch64-linux-android static C++
+libraries and API 29 link inputs, plus AArch64 compiler builtins and unwind
+under lib/clang/21/lib/linux. A complete NDK will increase APK size.
+
+Before publishing, run the following checks on the signed APK with Android
+SDK build tools on PATH. The Python check reads both ZIP layers and checks
+the vendor metadata, known input hashes and toolchain links.
+
+    python -I android/builder/check_apk.py RunnerBuilder-0.5.0.apk
+    apksigner verify --verbose RunnerBuilder-0.5.0.apk
+    zipalign -c -P 16 4 RunnerBuilder-0.5.0.apk
+
+The installer supplies native executables via nativeLibraryDir. Java expands
+the compiler resources into no_backup, then launches the bundled Python.
+The build log is no_backup/arm64-040-2/build.log under the app's private
+directory. Each tool check or build replaces it. The game library is marked
+read-only and loaded to verify required exports before atomic replacement.
+Bump BuilderActivity.REV for incompatible compiler or runtime changes to
+invalidate the cached library. Test on a modern ARM64 device with Vulkan.
+The manifest minimum alone does not ensure toolchain or GPU compatibility.

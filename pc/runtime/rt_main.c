@@ -113,6 +113,10 @@ int main(int argc, char **argv)
     rt_user32_register();
     rt_d3d9_register();
     rt_physx_support_register();
+#ifdef RT_SHATTER
+    extern void rt_shatter_register(void);
+    rt_shatter_register();
+#endif
     rt_dinput_register();
     rt_openal_register();
     snprintf(path, sizeof path, "%s/..", argv[1]);

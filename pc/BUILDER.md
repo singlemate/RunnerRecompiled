@@ -1,8 +1,17 @@
 # RunnerBuilder
 
-A program that turns **your own GOG copy** of Mirror's Edge into a folder ready to copy to a tablet: your personal APK, a ZIP of your game files and short instructions. You point it at the game folder and press Build.
+A program that turns **your own GOG copy** of Mirror's Edge into a folder ready to copy to a tablet: your personal APK, a ZIP of your game files and short instructions. Choose the installed folder, a ZIP, or a GOG offline installer folder and press Build.
 
 The program itself holds no game code and no game files. **What it produces does: keep the result to yourself, do not publish or share it.**
+
+## Windows 0.5.0 (build 28)
+
+- **Browse** accepts an installed GOG game or the [GOG 41238 four-part installer](../android/builder/GOG-INSTALLERS.md). **ZIP** accepts an installed game archive with Binaries, Engine and TdGame under a common root. Use the same input again for an installation retry.
+- Allow about 16 GiB free for the installed folder, 28 GiB for a typical ZIP and 37 GiB for the installer, plus the source itself. The ZIP and installer inputs use a temporary directory in the builder home. Keep 12 GiB free on the output drive for a manual transfer.
+- Installer import checks four sizes and SHA-256 digests, downloads the pinned [innoextract 1.14.0 Windows AMD64 binary](https://github.com/crazy-max/innoextract/releases/tag/v1.14.0) on first use and verifies it before extraction. It never launches the GOG setup program. The expected output is 4,237 files and 11,480,445,440 bytes.
+- Folder-only builds use portable ARM64. For a direct install the builder reads the common CPU features from the selected device over ADB and selects ARMv8.2+RCpc or ARMv8.4 when available. A missing or slow probe falls back to baseline ARM64. Rebuild for a different CPU. Objects for different targets have separate caches.
+- The personal APK uses the shared Android launcher, language handling, controls, cheats, optional Shatter, diagnostics and the [Mali DXVK changes](dxvk/README.md). Select Settings → Graphics → Mali-G57 after first launch to try the 30 FPS preset. Performance varies.
+- The Windows EXE checks the signed Windows feed. New users default to stable. Existing channel preferences are retained. Update the personal APK by rebuilding with the same local key. The standalone Android builder has a different package ID, storage and update channel.
 
 ## Why it builds instead of shipping an APK
 
@@ -62,14 +71,14 @@ After a build the window offers **Install on the device…** (`device.py`): it i
 | `pc/tools/builder-gui/RunnerBuilder.cs` | The Windows window: paths, progress, log, check for a new version. |
 | `pc/tools/builder-gui/make_exe.py` | Compiles the window with the `csc.exe` of Windows and embeds the scripts, the runtime sources and the shell APK. |
 
-To make a release: build the full APK (`android/build.ps1 ... -PcRuntime ...`), cut the shell, build the exe:
+Build a clean template with the current DXVK and JNI libraries. Use the same Android tools as the [mobile build](../android/builder/README.md). Desktop-only mode needs no mobile signing key. Keep the template and personal output separate.
 
 ```
-python -I pc/tools/apk_pack.py --make-shell RunnerRecompiled-pc.apk --out RunnerRecompiled-shell.apk
-python -I pc/tools/builder-gui/make_exe.py --shell RunnerRecompiled-shell.apk --licenses "DXVK=..." --out <folder>
+python -I android/builder/build.py --desktop-only --java java --ecj ecj.jar --android-jar android.jar --build-tools build-tools/35.0.0 --shell native-libs.apk --desktop-shell-out RunnerRecompiled-shell.apk
+python -I pc/tools/builder-gui/make_exe.py --shell RunnerRecompiled-shell.apk --licenses "DXVK=..." "libadrenotools=..." "liblinkernsbypass=..." "FSR and SGSR=..." --out <folder>
 ```
 
-At start the program reads `version-builder.json` from the root of the repository and offers to open the project page when `versionCode` is greater than `VersionCode` in `RunnerBuilder.cs`.
+The desktop template reads version-builder.json. The standalone mobile APK reads version-pc.json. Validate the EXE, personal APK and installation before [publishing the Windows feed](../updates/README.md).
 
 ## Linux and macOS (planned)
 
@@ -77,5 +86,5 @@ The window runs under Wine and Proton; that is not tested on a real system yet. 
 
 1. **Tools.** A `HOSTS` entry in `builder.py` with the Linux or macOS NDK and an LLVM that has `libLLVM.so`/`.dylib`; `remotezip.py` has to keep the executable bit.
 2. **Disassembler.** `x86cfg.LLVMDisasm` loads `libLLVM-*.dll`; it has to find `.so` or `.dylib` too.
-3. **The game.** Many such machines have no installed Windows game: accept the GOG offline installer and unpack it without running it (innoextract format).
+3. **The game.** Provide a verified native innoextract binary for each host.
 4. **Window.** A small Python and tkinter window over the same core.

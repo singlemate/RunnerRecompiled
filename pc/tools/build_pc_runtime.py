@@ -73,6 +73,43 @@ def write_module_table(path):
         open(path, "w").write(new)
 
 
+SHATTER = os.path.join(os.path.dirname(RUNTIME), "shatter")
+
+
+def shatter_files(suffix):
+    return sorted(os.path.join(root, f) for root, _, files in os.walk(SHATTER)
+                  for f in files if f.endswith(suffix))
+
+
+def shatter_jobs(obj_root):
+    dest = os.path.join(obj_root, "shatter")
+    os.makedirs(dest, exist_ok=True)
+    sources = shatter_files(".cpp")
+    if not sources:
+        sys.exit("Missing pc/shatter sources")
+    return [(src, os.path.join(dest, os.path.basename(src)[:-4] + ".o")) for src in sources]
+
+
+APK_NATIVE = os.environ.get("RUNNER_APK_NATIVE")
+
+
+def android_cpu_target(hwcap):
+    # Linux arm64 HWCAP bits. LRCPC alone does not provide ARMv8.4 STLUR.
+    lrcpc, ilrcpc, flagm = 1 << 15, 1 << 26, 1 << 27
+    if hwcap & ilrcpc and hwcap & flagm and hwcap & lrcpc:
+        return "armv8.4-a"
+    if hwcap & lrcpc and hwcap & (1 << 8):  # atomics
+        return "armv8.2-a+rcpc"
+    return "armv8-a"
+
+
+def local_android_target():
+    import ctypes
+    getauxval = ctypes.CDLL(None).getauxval
+    getauxval.argtypes = [ctypes.c_ulong]
+    getauxval.restype = ctypes.c_ulong
+    return android_cpu_target(getauxval(16))  # AT_HWCAP
+
 _header_digests = {}
 
 
@@ -94,8 +131,20 @@ def compile_one(cc, src, obj, extra=()):
     headers = ["x86rt.h", "x86rt_module.h"] + (["rt.h", "rt_d3d9.h", "rt_d3d9_idx.h"]
                                                if os.path.dirname(os.path.abspath(src)) == RUNTIME else [])
     flags = list(extra)
+    if APK_NATIVE:
+        inc = os.path.abspath("ndk/sysroot/usr/include")
+        flags += ["-nostdinc"]
+        if src.endswith(".cpp"):
+            flags += ["-isystem", inc+"/c++/v1"]
+        for include in ("ndk/headers", inc+"/aarch64-linux-android", inc):
+            flags += ["-isystem", include]
+    if src.endswith(".cpp"):
+        headers += ["rt.h"] + shatter_files((".h", ".hpp", ".inl"))
+        flags += ["-std=c++17", "-D__SSE2__=1"]
+        for directory in ("port", "port/neon", "shim"):
+            flags += ["-I", os.path.join(SHATTER, directory)]
     if os.path.basename(src) == "rt_main.c" and "-fPIC" in flags:
-        flags.append("-Dmain=me_pc_main")  # Android: a library entry the app calls on its thread
+        flags.extend(["-Dmain=me_pc_main", "-DRT_SHATTER"])  # Android: a library entry the app calls on its thread
     key = hashlib.sha256()
     key.update(repr((os.path.basename(cc), CFLAGS, flags)).encode())
     for h in headers:
@@ -139,6 +188,20 @@ def cost(job):
     return size * (4 if len(job) > 2 and job[2] else 1)
 
 
+def link_mobile(rsp, lib):
+    # The LLD multicall binary selects ELF mode from argv[0].
+    root = "ndk/sysroot/usr/lib/aarch64-linux-android"
+    api = root + "/29"
+    subprocess.run(["ld.lld", "-EL", "-m", "aarch64linux", "-shared", "--no-undefined",
+                    "--fix-cortex-a53-843419", "-z", "now", "-z", "relro", "-z", "max-page-size=16384",
+                    "--hash-style=gnu", "--eh-frame-hdr", "-Bsymbolic", "-soname", "libmepc.so",
+                    "-o", lib, api+"/crtbegin_so.o", "@"+str(rsp), "-L"+api, "--start-group",
+                    root+"/libc++_static.a", root+"/libc++abi.a", "ndk/rt/aarch64/libunwind.a",
+                    "ndk/rt/libclang_rt.builtins-aarch64-android.a", "--end-group",
+                    "-llog", "-landroid", "-ldl", "-lm", "-lc", api+"/crtend_so.o"],
+                   executable=os.path.join(APK_NATIVE, "librrlld.so"), check=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--toolchain", required=True)
@@ -146,6 +209,7 @@ def main():
     ap.add_argument("--regen", action="store_true", help="regenerate the lifted C even if present")
     ap.add_argument("--regen-only", help="comma-separated module tags to regenerate")
     ap.add_argument("--jobs", type=int, default=worker_count())
+    ap.add_argument("--android-cpu", choices=("armv8-a", "armv8.2-a+rcpc", "armv8.4-a"), default="armv8-a")
     ap.add_argument("--android", metavar="NDK", help="build libmepc.so for Android ARM64 with this NDK "
                     "(the lifted C is generated with --toolchain's LLVM as usual)")
     args = ap.parse_args()
@@ -161,18 +225,24 @@ def main():
     obj_root = os.path.join(args.work, "obj")
     host_file = "rt_host_win.c"
     if args.android:
-        # one prebuilt folder per NDK: windows-x86_64, linux-x86_64 or darwin-x86_64
-        found = glob.glob(os.path.join(glob.escape(args.android), "toolchains", "llvm", "prebuilt", "*", "bin", "clang*"))
-        found = [p for p in found if os.path.basename(p) in ("clang", "clang.exe")]
-        if not found:
-            sys.exit(f"no clang in the NDK at {args.android}")
-        cc = found[0]
+        if APK_NATIVE:
+            bindir = APK_NATIVE
+            cc = os.path.join(APK_NATIVE, "librrclang.so")
+        else:
+            # one prebuilt folder per NDK: windows-x86_64, linux-x86_64 or darwin-x86_64
+            found = glob.glob(os.path.join(glob.escape(args.android), "toolchains", "llvm", "prebuilt", "*", "bin", "clang*"))
+            found = [p for p in found if os.path.basename(p) in ("clang", "clang.exe")]
+            if not found:
+                sys.exit(f"no clang in the NDK at {args.android}")
+            cc = found[0]
         # API 29: native ELF TLS instead of emulated TLS (__emutls_get_address on every
         # rt_thread_self() was ~8% of the game threads on the device; Android 10+ only).
-        # ARMv8.4: acquire loads are LDAPR (FEAT_LRCPC), which x86 TSO allows and which is
-        # cheaper than LDAR on every guest load; needs such a CPU (lrcpc in /proc/cpuinfo).
-        extra = ("--target=aarch64-linux-android29", "-march=armv8.4-a", "-fPIC", "-fno-emulated-tls")
-        obj_root = os.path.join(args.work, "obj-android-v84")
+        # A Windows-built APK may be moved to another device. Without
+        # an explicit target, use the common ARM64 baseline.
+        target = local_android_target() if APK_NATIVE else args.android_cpu
+        print("[cpu]", target, flush=True)
+        extra = ("--target=aarch64-linux-android29", "-march=" + target, "-fPIC", "-fno-emulated-tls")
+        obj_root = os.path.join(args.work, "obj-android-" + ("v84" if target == "armv8.4-a" else target))
         host_file = "rt_host_android.c"
     t0 = time.time()
 
@@ -184,9 +254,9 @@ def main():
         current = os.path.exists(os.path.join(out, f"dispatch_{name}.c")) and os.path.exists(stamp_file) and \
             open(stamp_file).read() == stamp
         if args.regen or (regen and name in regen) or not current:
-            subprocess.run([sys.executable, "-I", os.path.join(HERE, "gen_module.py"), binary, "--llvm", bindir,
+            subprocess.run([sys.executable, *(["-P", "-s"] if APK_NATIVE else ["-I"]), os.path.join(HERE, "gen_module.py"), binary, "--llvm", bindir,
                             "--catalog", os.path.join(args.work, cat), "--name", name, "--out", out,
-                            "--jobs", str(args.jobs)], check=True)
+                            "--jobs", str(1 if APK_NATIVE else args.jobs)], check=True)
             with open(stamp_file, "w") as f:
                 f.write(stamp)
 
@@ -205,6 +275,9 @@ def main():
     os.makedirs(od, exist_ok=True)
     for f in ("rt_core.c", "rt_kernel32.c", "rt_sync.c", "rt_files.c", "rt_user32.c", "rt_d3d9.c", "rt_d3d9_gen.c", "rt_physx_support.c", "rt_dinput.c", "rt_ue3.c", "rt_openal.c", "rt_stubs.c", host_file, "rt_main.c"):
         jobs.append((os.path.join(RUNTIME, f), os.path.join(od, f[:-2] + ".o")))
+
+    if args.android:
+        jobs.extend(shatter_jobs(obj_root))
 
     timer.start("compilation")
     print(f"compiled 0/{len(jobs)}", flush=True)
@@ -230,8 +303,12 @@ def main():
         with open(rsp, "w") as fp:
             for j in jobs:
                 fp.write(j[1].replace("\\", "/") + "\n")
-        subprocess.run([cc, "--target=aarch64-linux-android29", "-shared", f"@{rsp}", "-o", lib,
-                        "-Wl,-z,max-page-size=16384", "-Wl,-Bsymbolic", "-llog", "-landroid", "-ldl", "-lm"], check=True)
+        if APK_NATIVE:
+            link_mobile(rsp, lib)
+        else:
+            subprocess.run([cc, "--driver-mode=g++", "-static-libstdc++", "-Wl,--no-undefined",
+                            "--target=aarch64-linux-android29", "-shared", f"@{rsp}", "-o", lib,
+                            "-Wl,-z,max-page-size=16384", "-Wl,-Bsymbolic", "-llog", "-landroid", "-ldl", "-lm"], check=True)
         timer.start(None)
         print(f"built {lib} in {time.time() - t0:.0f} s")
         return

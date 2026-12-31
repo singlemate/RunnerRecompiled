@@ -882,13 +882,27 @@ static void k_GetTempPathW(X86Ctx *ctx)
     RET(len);
 }
 
-static void k_GetComputerNameW(X86Ctx *ctx)
+static void computer_name(X86Ctx *ctx, int wide)
 {
-    const char *n = "RUNNER";
-    for (uint32_t i = 0; i <= 6; i++) st16(ARG(0) + 2 * i, (uint8_t)n[i]);
-    st32(ARG(1), 6);
+    static const char name[] = "RUNNER";
+    uint32_t dest = ARG(0), size = ARG(1);
+    if (!size) { set_last_error(87); RET(0); return; }
+    if (!dest || ld32(size) < sizeof name) {
+        st32(size, sizeof name);
+        set_last_error(111); /* ERROR_BUFFER_OVERFLOW */
+        RET(0);
+        return;
+    }
+    for (uint32_t i = 0; i < sizeof name; ++i) {
+        if (wide) st16(dest + 2 * i, name[i]);
+        else st8(dest + i, name[i]);
+    }
+    st32(size, sizeof name - 1);
     RET(1);
 }
+
+static void k_GetComputerNameA(X86Ctx *ctx) { computer_name(ctx, 0); }
+static void k_GetComputerNameW(X86Ctx *ctx) { computer_name(ctx, 1); }
 
 /* SHELL32 CommandLineToArgvW: split on spaces outside double quotes; one LocalAlloc block
    holding the pointer array followed by the strings, as on Windows. */
@@ -1088,6 +1102,7 @@ static const HleDef kernel32[] = {
     {"kernel32.dll", "GetCurrentDirectoryA", k_GetCurrentDirectoryA, 2},
     {"kernel32.dll", "GetCurrentDirectoryW", k_GetCurrentDirectoryW, 2},
     {"kernel32.dll", "GetTempPathW", k_GetTempPathW, 2},
+    {"kernel32.dll", "GetComputerNameA", k_GetComputerNameA, 2},
     {"kernel32.dll", "GetComputerNameW", k_GetComputerNameW, 2},
     {"kernel32.dll", "SetCurrentDirectoryW", k_RetTrue, 1},
     {"kernel32.dll", "SetCurrentDirectoryA", k_RetTrue, 1},

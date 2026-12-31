@@ -1,5 +1,6 @@
 {
-  "versionCode": 14,
-  "versionName": "0.3.4",
-  "notes": "Safer ZIP, folder and USB or Wi-Fi imports with checksum verification and atomic file replacement. Rebuild with RunnerBuilder 0.3.4."
+  "versionCode": 28,
+  "versionName": "0.5.0",
+  "notes": "Keep your imported game and tap Build game once. Graphics settings now survive a new import.",
+  "notesRu": "Сохраните импортированные файлы и один раз нажмите «Собрать игру». Настройки графики сохраняются после повторного импорта."
 }

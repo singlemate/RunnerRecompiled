@@ -28,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import builder  # noqa: E402
 import remotezip  # noqa: E402
+import install_diagnostics as diagnostics  # noqa: E402
 from builder import stage, stop, t  # noqa: E402
 
 PACKAGE = "org.mirrorsedge.research"
@@ -75,18 +76,37 @@ def ensure_adb(home, override=None):
     return adb
 
 
+def cpu_target(adb):
+    """Use only the common feature set reported by the selected Android device."""
+    try:
+        info = adb.run("shell", "cat", "/proc/cpuinfo", timeout=5)
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return "armv8-a"
+    rows = [set(line.split(":", 1)[1].split()) for line in info.splitlines()
+            if line.partition(":")[0].strip() == "Features" and ":" in line]
+    common = set.intersection(*rows) if rows else set()
+    if {"atomics", "lrcpc", "ilrcpc", "flagm"} <= common:
+        return "armv8.4-a"
+    if {"atomics", "lrcpc"} <= common:
+        return "armv8.2-a+rcpc"
+    return "armv8-a"
+
+
 class Adb:
     def __init__(self, path):
         self.path, self.serial = path, None
 
-    def run(self, *args, check=True, timeout=120):
+    def execute(self, *args, timeout=120):
         cmd = [self.path, *(["-s", self.serial] if self.serial else []), *args]
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                            timeout=timeout, creationflags=flags)
-        out = (r.stdout + r.stderr).strip()
-        if check and r.returncode != 0:
-            raise RuntimeError(out or f"adb {' '.join(args)}: {r.returncode}")
+        return r.returncode, (r.stdout + "\n" + r.stderr).strip()
+
+    def run(self, *args, check=True, timeout=120):
+        status, out = self.execute(*args, timeout=timeout)
+        if check and status != 0:
+            raise RuntimeError(out or f"adb {' '.join(args)}: {status}")
         return out
 
     def devices(self):
@@ -120,21 +140,34 @@ def choose_device(adb, wanted):
            "или включите отладку по Wi-Fi и укажите адрес."))
 
 
-def install(adb, apk):
+def install(adb, apk, home, phase="standalone"):
     say(t("Установка приложения на устройство"))
-    out = adb.run("install", "-r", apk, check=False, timeout=900)
-    print(PREFIX + out.replace("\n", "\n" + PREFIX), flush=True)
-    if "Success" in out:
+    status, out = "unknown", ""
+    if not os.path.isfile(apk):
+        code = "APK_NOT_FOUND"
+    else:
+        try:
+            status, out = adb.execute("install", "-r", apk, timeout=900)
+            code = diagnostics.failure_code(status, out)
+        except subprocess.TimeoutExpired:
+            code = "ADB_TIMEOUT"
+        except OSError:
+            code = "ADB_UNAVAILABLE"
+    if out:
+        for line in out.splitlines():
+            print(PREFIX + "  " + line, flush=True)
+    if not code:
         return
-    if "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in out:
-        stop(t("На устройстве стоит приложение, подписанное другим ключом. Удалите его на устройстве "
-               "(файлы игры и сохранения внутри приложения тоже удалятся) и запустите установку ещё раз."))
-    if "INSTALL_FAILED_INSUFFICIENT_STORAGE" in out:
-        stop(t("На устройстве не хватает места для приложения."))
-    if "INSTALL_FAILED_USER_RESTRICTED" in out or "INSTALL_FAILED_ABORTED" in out:
-        stop(t("Устройство не разрешило установку. На некоторых устройствах нужно включить «Установка через USB» "
-               "в настройках для разработчиков или подтвердить установку на экране."))
-    stop(t("Не удалось установить приложение: {reason}", reason=out.splitlines()[-1] if out else "?"))
+
+    hint = diagnostics.advice(code, t, out)
+    print(f"{PREFIX}[install] {phase} {code}", flush=True)
+    try:
+        name = diagnostics.report(home, adb, PACKAGE, apk, phase, code, status, out, hint)
+        print(f"INSTALL_REPORT {name}", flush=True)
+        print(PREFIX + "  " + os.path.join(home, name), flush=True)
+    except Exception as e:  # diagnostics must not hide the original install failure
+        print(f"{PREFIX}  [install-report] {type(e).__name__}", flush=True)
+    stop(f"[{code}] {hint}")
 
 
 def modified_utf8(s):
@@ -153,6 +186,8 @@ def modified_utf8(s):
 
 
 def game_files(game):
+    # Both the builder and standalone transfer must use the same persistent CRC keys.
+    game = os.path.realpath(game)
     files = []
     for name in GAME_DIRS:
         for base, _, names in os.walk(os.path.join(game, name)):
@@ -340,11 +375,16 @@ def main():
     ap.add_argument("--lang", default="ru")
     args = ap.parse_args()
     builder.set_language(args.lang)
-    builder.check_game(os.path.abspath(args.game))
+    with builder.gog_import.source(args.game, args.home, builder.download, stage) as game:
+        install_game(args, game)
+
+
+def install_game(args, game):
+    builder.check_game(game)
     adb = open_device(os.path.abspath(args.home), args.adb, args.serial, args.pair, args.code, args.connect)
     if not args.skip_install:
-        install(adb, os.path.abspath(args.apk))
-    send_game(adb, os.path.abspath(args.game), args.home, args.test_transfer)
+        install(adb, os.path.abspath(args.apk), os.path.abspath(args.home))
+    send_game(adb, game, args.home, args.test_transfer)
     stage(t("Готово: откройте приложение на устройстве"))
     print("INSTALLED", flush=True)
 

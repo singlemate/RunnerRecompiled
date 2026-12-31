@@ -1,3 +1,13 @@
+Расширенные эффекты PhysX	Zaawansowane efekty PhysX
+Обработка эффектов	Obliczanie efektów
+Shatter — экспериментальный режим	Shatter jest eksperymentalny
+Shatter · Частицы и жидкости	Shatter · Cząstki i płyny
+Shatter · Ткань	Shatter · Tkaniny
+Потоки Shatter	Wątki Shatter
+Замеры PhysX в журнале	Zapisuj czasy PhysX
+Проверка Vulkan…	Sprawdzanie Vulkan…
+Не удалось запустить DXVK	Nie udało się uruchomić DXVK
+Проверьте драйвер Vulkan в настройках. Для Adreno можно попробовать совместимый драйвер Turnip.	Sprawdź sterownik Vulkan w ustawieniach. Na Adreno wypróbuj zgodny sterownik Turnip.
 Играть	Graj
 Настройки	Ustawienia
 Достижения	Osiągnięcia
@@ -258,3 +268,5 @@ meta.json не читается	nie można odczytać meta.json
 Связка 2	Kombinacja 2
 Связка 3	Kombinacja 3
 Связка 4	Kombinacja 4
+Детализация мира	Szczegóły świata
+Декали	Kalkomanie

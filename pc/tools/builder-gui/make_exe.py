@@ -16,7 +16,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 CSC = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe")
-TREES = ("pc/runtime",)
+TREES = ("pc/runtime", "pc/shatter")
 FILES = ("pc/dxvk/THIRD-PARTY.md", "LICENSE")
 
 
@@ -31,9 +31,37 @@ def main():
     with zipfile.ZipFile(args.shell) as shell:
         if any(name.endswith("/libmepc.so") or name.startswith("assets/pcdeps/") for name in shell.namelist()):
             ap.error("--shell must not contain personal game code or runtime DLLs")
+        libs = "lib/arm64-v8a/"
+        if libs + "librrpython.so" in shell.namelist():
+            ap.error("use the desktop shell, not the standalone Android builder")
+        for lib in ("libdxvk_d3d9.so", "libmepcjni.so"):
+            if libs + lib not in shell.namelist() or b"dxvk_android_d3d9_limited_features" not in shell.read(libs + lib):
+                ap.error("rebuild the desktop shell with Mali support: " + lib)
     os.makedirs(args.out, exist_ok=True)
+    import sys
+    sys.path.insert(0, os.path.join(REPO, "pc", "tools"))
+    import update_identity
+    identity = os.path.join(args.out, "build-id")
+    with open(identity, "w", encoding="ascii") as f:
+        f.write(update_identity.identity())
+    import json
+    metadata = os.path.join(args.out, "update-info")
+    with open(os.path.join(REPO, "version-builder.json"), encoding="utf-8") as f:
+        version = json.load(f)
+    with open(os.path.join(HERE, "RunnerBuilder.cs"), encoding="utf-8") as source:
+        ui = source.read()
+    if (f'VersionCode = {version["versionCode"]};' not in ui or
+            f'VersionName = "{version["versionName"]}";' not in ui or
+            f'AssemblyVersion("{version["versionName"]}.0")' not in ui):
+        ap.error("RunnerBuilder.cs and version-builder.json disagree")
+    version["buildId"] = update_identity.identity()
+    with open(metadata, "wb") as f:
+        f.write(b"RUNNER-METADATA-1:" + json.dumps(version, separators=(",", ":")).encode() + b"\n")
     payload = os.path.join(args.out, "payload.zip")
     notices = ""
+    for label, name in (("Shatter", "LICENSE"), ("RunnerRecompiled port by prasys", "PORT-LICENSE"),
+                        ("sse2neon", "NEON-LICENSE")):
+        args.licenses.append(label + "=" + os.path.join(REPO, "pc", "shatter", name))
     for item in args.licenses:
         label, path = item.split("=", 1)
         with open(path, encoding="utf-8") as f:
@@ -68,11 +96,14 @@ def main():
     exe = os.path.join(args.out, "RunnerBuilder.exe")
     subprocess.run([CSC, "/nologo", "/target:winexe", "/optimize+", "/codepage:65001", f"/out:{exe}",
                     f"/win32icon:{os.path.join(HERE, 'runner.ico')}",
-                    f"/resource:{payload},payload.zip",
+                    f"/resource:{payload},payload.zip", f"/resource:{identity},build-id",
+                    f"/resource:{metadata},version-builder.json",
                     *[f"/resource:{os.path.join(HERE, 'i18n', n)},i18n_{n[:-4]}" for n in sorted(os.listdir(os.path.join(HERE, "i18n")))],
                     "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll",
                     "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll",
-                    os.path.join(HERE, "RunnerBuilder.cs")], check=True)
+                    "/r:System.Web.Extensions.dll",
+                    "/resource:" + os.path.join(REPO,"android","assets","update-key.txt") + ",update-key",
+                    os.path.join(HERE, "Updates.cs"), os.path.join(HERE, "RunnerBuilder.cs")], check=True)
     if not args.keep_payload:
         os.remove(payload)
     print(f"{exe}: {os.path.getsize(exe) / 2 ** 20:.1f} MB")

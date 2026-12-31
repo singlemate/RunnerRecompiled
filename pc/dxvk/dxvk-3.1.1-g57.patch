@@ -1,0 +1,404 @@
+--- a/src/d3d9/d3d9.sym
++++ b/src/d3d9/d3d9.sym
+@@ -23,6 +23,7 @@
+     dxvk_android_set_window;
+     dxvk_android_maintenance_compat;
+     dxvk_android_mobile_compat;
++    dxvk_android_d3d9_limited_features;
+ 
+   local:
+     *;
+--- a/src/d3d9/d3d9_adapter.cpp
++++ b/src/d3d9/d3d9_adapter.cpp
+@@ -670,7 +670,7 @@
+     // Max Active Lights
+     pCaps->MaxActiveLights           = caps::MaxEnabledLights;
+     // Max User Clip Planes
+-    pCaps->MaxUserClipPlanes         = MaxClipPlanes;
++    pCaps->MaxUserClipPlanes         = m_caps.getFeatures().core.features.shaderClipDistance ? MaxClipPlanes : 0;
+     // Max Vertex Blend Matrices
+     pCaps->MaxVertexBlendMatrices    = 4;
+     // Max Vertex Blend Matrix Index
+--- a/src/d3d9/d3d9_bc.h
++++ b/src/d3d9/d3d9_bc.h
+@@ -1,5 +1,7 @@
+ #pragma once
+ #include <stdint.h>
++#include <string.h>
++#include <type_traits>
+ 
+ namespace dxvk::bc {
+   // D3D9 UNORM BC1-5, little-endian bit streams. No unaligned word loads.
+@@ -48,8 +50,7 @@
+     }
+     uint32_t indices = bits(rgb + 4, 4);
+     for (unsigned i = 0; i < 16; i++, indices >>= 2)
+-      for (unsigned j = 0; j < 4; j++)
+-        rgba[4*i+j] = palette[indices & 3][j];
++      memcpy(rgba + 4*i, palette[indices & 3], 4);
+     if (mode == 2) {
+       for (unsigned i = 0; i < 16; i++)
+         rgba[4*i+3] = 17 * ((src[i/2] >> (4*(i%2))) & 15);
+@@ -60,6 +61,28 @@
+ 
+   inline void decode(unsigned mode, const uint8_t* src, uint64_t pitch, uint64_t slicePitch,
+                      uint8_t* dst, unsigned width, unsigned height, unsigned depth) {
++    // Whole blocks dominate uploads. Specialize BC1/3 once per mip,
++    // keeping clipped edges and non-contiguous source slices valid.
++    auto full = [&](auto format) {
++      constexpr unsigned m = decltype(format)::value;
++      constexpr unsigned bytes = m == 1 ? 8 : 16;
++      for (unsigned z = 0; z < depth; ++z) {
++        for (unsigned y = 0; y < height; y += 4) {
++          auto* row = dst + (uint64_t(z)*height + y)*width*4;
++          auto* input = src + z*slicePitch + (y/4)*pitch;
++          for (unsigned x = 0; x < width; x += 4) {
++            uint8_t pixels[64];
++            block(m, input + (x/4)*bytes, pixels);
++            for (unsigned j = 0; j < 4; j++)
++              memcpy(row + (uint64_t(j)*width + x)*4, pixels + 16*j, 16);
++          }
++        }
++      }
++    };
++    if (((width | height) & 3) == 0 && width && height) {
++      if (mode == 1) return full(std::integral_constant<unsigned, 1>{});
++      if (mode == 3) return full(std::integral_constant<unsigned, 3>{});
++    }
+     unsigned bytes = mode == 1 || mode == 4 ? 8 : 16;
+     for (unsigned z = 0; z < depth; z++) {
+       for (unsigned y = 0; y < height; y += 4) {
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -7120,7 +7120,8 @@
+     state.setCullMode(DecodeCullMode(D3DCULL(rs[D3DRS_CULLMODE])));
+     state.setDepthClip(true);
+     state.setFrontFace(VK_FRONT_FACE_CLOCKWISE);
+-    state.setPolygonMode(DecodeFillMode(D3DFILLMODE(rs[D3DRS_FILLMODE])));
++    state.setPolygonMode(m_dxvkDevice->features().core.features.fillModeNonSolid
++      ? DecodeFillMode(D3DFILLMODE(rs[D3DRS_FILLMODE])) : VK_POLYGON_MODE_FILL);
+     state.setFlatShading(m_state.renderStates[D3DRS_SHADEMODE] == D3DSHADE_FLAT);
+     state.setSampleCount(m_state.renderStates[D3DRS_MULTISAMPLEANTIALIAS]
+       ? VkSampleCountFlags(0u)
+@@ -7907,6 +7908,7 @@
+ 
+     m_shaderOptions.d3d9FloatEmulation = m_d3d9Options.d3d9FloatEmulation;
+     m_shaderOptions.isSWVP = CanSWVP();
++    m_shaderOptions.disableUserClipPlanes = !m_dxvkDevice->features().core.features.shaderClipDistance;
+     m_shaderOptions.forceSamplerTypeSpecConstants = m_d3d9Options.forceSamplerTypeSpecConstants;
+   }
+ 
+--- a/src/d3d9/d3d9_fixed_function.cpp
++++ b/src/d3d9/d3d9_fixed_function.cpp
+@@ -13,17 +13,18 @@
+ #include <cfloat>
+ 
+ #include <d3d9_fixed_function_vert.h>
++#include <d3d9_no_clip_vert.h>
+ #include <d3d9_fixed_function_frag.h>
+ #include <d3d9_fixed_function_frag_sample.h>
+ 
+ namespace dxvk {
+ 
+   D3D9FFShaderModuleSet::D3D9FFShaderModuleSet(D3D9DeviceEx* pDevice)
+-    : m_vs(buildVs())
++    : m_vs(buildVs(pDevice))
+     , m_fs(buildFs(pDevice)) {}
+ 
+ 
+-  Rc<DxvkShader> D3D9FFShaderModuleSet::buildVs() {
++  Rc<DxvkShader> D3D9FFShaderModuleSet::buildVs(D3D9DeviceEx* pDevice) {
+     small_vector<DxvkBindingInfo, 3> bindings = {};
+ 
+     auto& fixedFunctionDataBinding = bindings.emplace_back();
+@@ -61,6 +62,8 @@
+     info.specDataBuffer = DxvkShaderBinding(VK_SHADER_STAGE_VERTEX_BIT, SpecDataSet, 0u);
+     info.debugName = "FF VS";
+ 
++    if (!pDevice->GetDXVKDevice()->features().core.features.shaderClipDistance)
++      return new DxvkSpirvShader(info, d3d9_no_clip_vert);
+     return new DxvkSpirvShader(info, d3d9_fixed_function_vert);
+   }
+ 
+--- a/src/d3d9/d3d9_fixed_function.h
++++ b/src/d3d9/d3d9_fixed_function.h
+@@ -59,7 +59,7 @@
+     Rc<DxvkShader> m_vs;
+     Rc<DxvkShader> m_fs;
+ 
+-    static Rc<DxvkShader> buildVs();
++    static Rc<DxvkShader> buildVs(D3D9DeviceEx* pDevice);
+     static Rc<DxvkShader> buildFs(D3D9DeviceEx* pDevice);
+ 
+     constexpr static uint32_t GetPushSamplerOffset(uint32_t samplerIndex) {
+--- a/src/d3d9/d3d9_shader.cpp
++++ b/src/d3d9/d3d9_shader.cpp
+@@ -1114,6 +1114,7 @@
+ 
+       dxbc_spv::sm3::Converter::Options options = { };
+       options.name = debugName.c_str();
++      options.disableUserClipPlanes = m_options.disableUserClipPlanes;
+       options.includeDebugNames = true;
+       options.fastFloatEmulation = m_options.d3d9FloatEmulation == D3D9FloatEmulation::Enabled;
+       options.isSWVP = m_options.isSWVP && isVs;
+--- a/src/d3d9/d3d9_shader.h
++++ b/src/d3d9/d3d9_shader.h
+@@ -18,6 +18,7 @@
+ namespace dxvk {
+ 
+   struct D3D9ShaderOptions {
++    bool disableUserClipPlanes = false;
+     /** Whether the device is configured to do SWVP.
+      * This must only be true for vertex shaders.
+      * It results in significantly larger amounts of shader constants.
+@@ -36,7 +37,7 @@
+     bool forceSamplerTypeSpecConstants;
+   };
+ 
+-  static_assert(sizeof(D3D9ShaderOptions) == 3u);
++  static_assert(sizeof(D3D9ShaderOptions) == 4u);
+ 
+   struct D3D9ShaderCreateInfo {
+     DxvkIrShaderCreateInfo irCreateInfo;
+--- a/src/d3d9/meson.build
++++ b/src/d3d9/meson.build
+@@ -60,7 +60,14 @@
+   d3d9_link_depends += files('d3d9.sym')
+ endif
+ 
+-d3d9_dll = shared_library(dxvk_name_prefix+'d3d9', d3d9_src, glsl_generator.process(d3d9_shaders), d3d9_res,
++no_clip_vs = custom_target('d3d9_no_clip_vert',
++  input: 'shaders/d3d9_fixed_function_vert.vert',
++  output: 'd3d9_no_clip_vert.h',
++  depfile: 'd3d9_no_clip_vert.h.d',
++  command: [glsl_compiler, '--quiet', '--target-env', 'vulkan1.3', '-DDXVK_NO_USER_CLIP',
++            '--vn', 'd3d9_no_clip_vert', '--depfile', '@DEPFILE@', '@INPUT@', '-o', '@OUTPUT@'])
++
++d3d9_dll = shared_library(dxvk_name_prefix+'d3d9', d3d9_src, no_clip_vs, glsl_generator.process(d3d9_shaders), d3d9_res,
+   dependencies        : [ dxbc_spirv_dep, dxvk_dep ],
+   include_directories : dxvk_include_path,
+   install             : true,
+--- a/src/d3d9/shaders/d3d9_fixed_function_vert.vert
++++ b/src/d3d9/shaders/d3d9_fixed_function_vert.vert
+@@ -26,7 +26,9 @@
+ 
+ // The locations need to match with RegisterLinkerSlot in dxso_util.cpp
+ const uint MaxClipPlaneCount = 6;
++#ifndef DXVK_NO_USER_CLIP
+ out float gl_ClipDistance[MaxClipPlaneCount];
++#endif
+ 
+ layout(location = 0) out vec4 out_Normal;
+ layout(location = 1) out vec4 out_Texcoord0;
+@@ -371,12 +373,14 @@
+     vec4 worldPos = data.InverseView * vtx;
+ 
+     // Always consider clip planes enabled when doing GPL by forcing 6 for the quick value.
++#ifndef DXVK_NO_USER_CLIP
+     // Ignore clip planes for pre-transformed vertices.
+     uint clipPlaneCount = !vertexHasPositionT() ? getClipPlaneCount() : 0u;
+ 
+     // Compute clip distances
+     for (uint i = 0u; i < MaxClipPlaneCount; i++)
+         gl_ClipDistance[i] = i < clipPlaneCount ? dp4(worldPos, clipPlanes[i]) : 0.0;
++#endif
+ }
+ 
+ 
+--- a/src/dxvk/dxvk_cmdlist.cpp
++++ b/src/dxvk/dxvk_cmdlist.cpp
+@@ -232,7 +232,8 @@
+   : m_device        (device),
+     m_vkd           (device->vkd()),
+     m_vki           (device->vki()),
+-    m_checkpoints   (device->getCheckpointBuffer()) {
++    m_checkpoints   (device->getCheckpointBuffer()),
++    m_multiDrawIndirect(device->features().core.features.multiDrawIndirect) {
+     m_maintenance5 = device->features().khrMaintenance5.maintenance5;
+     m_maintenance6 = device->features().khrMaintenance6.maintenance6;
+     m_loadOpNone = device->features().khrLoadStoreOpNone;
+--- a/src/dxvk/dxvk_cmdlist.h
++++ b/src/dxvk/dxvk_cmdlist.h
+@@ -918,6 +918,12 @@
+       if (unlikely(m_checkpoints))
+         debugDrawIndirect(DxvkCmdBuffer::ExecBuffer, "DrawIndirect", drawCount, stride);
+ 
++      // D3D9 does not consume DrawIndex. Preserve argument order and stride.
++      if (unlikely(!m_multiDrawIndirect && drawCount > 1)) {
++        for (uint32_t i = 0; i < drawCount; ++i)
++          m_vkd->vkCmdDrawIndirect(getCmdBuffer(), buffer, offset + VkDeviceSize(i) * stride, 1, stride);
++        return;
++      }
+       m_vkd->vkCmdDrawIndirect(getCmdBuffer(),
+         buffer, offset, drawCount, stride);
+     }
+@@ -975,6 +981,12 @@
+       if (unlikely(m_checkpoints))
+         debugDrawIndirect(DxvkCmdBuffer::ExecBuffer, "DrawIndexedIndirect", drawCount, stride);
+ 
++      // D3D9 does not consume DrawIndex. Preserve argument order and stride.
++      if (unlikely(!m_multiDrawIndirect && drawCount > 1)) {
++        for (uint32_t i = 0; i < drawCount; ++i)
++          m_vkd->vkCmdDrawIndexedIndirect(getCmdBuffer(), buffer, offset + VkDeviceSize(i) * stride, 1, stride);
++        return;
++      }
+       m_vkd->vkCmdDrawIndexedIndirect(getCmdBuffer(),
+         buffer, offset, drawCount, stride);
+     }
+@@ -1420,6 +1432,7 @@
+     Rc<vk::InstanceFn>        m_vki;
+ 
+     DxvkCheckpointBuffer*     m_checkpoints = nullptr;
++    bool                      m_multiDrawIndirect = false;
+     
+     Rc<DxvkCommandPool>       m_graphicsPool;
+     Rc<DxvkCommandPool>       m_transferPool;
+--- a/src/dxvk/dxvk_context.cpp
++++ b/src/dxvk/dxvk_context.cpp
+@@ -2789,6 +2789,9 @@
+   void DxvkContext::setViewports(
+           uint32_t            viewportCount,
+     const DxvkViewport*       viewports) {
++    // D3D9 exposes a single viewport and matching scissor.
++    if (viewportCount > 1 && !m_device->features().core.features.multiViewport)
++      viewportCount = 1;
+     for (uint32_t i = 0; i < viewportCount; i++) {
+       m_state.vp.viewports[i] = viewports[i].viewport;
+       m_state.vp.scissorRects[i] = viewports[i].scissor;
+--- a/src/dxvk/dxvk_device_info.cpp
++++ b/src/dxvk/dxvk_device_info.cpp
+@@ -842,13 +842,20 @@
+         &m_featuresEnabled.ext.name,                      \
+         require, #name }
+ 
++    // Only the Android D3D9 build implements these fallbacks. SM3 has no
++    // SV_CullDistance semantic. Other frontends keep all five requirements.
++#ifdef DXVK_WSI_ANDROID
++    constexpr bool requireFullGraphics = false;
++#else
++    constexpr bool requireFullGraphics = true;
++#endif
+     return {{
+       ENABLE_FEATURE(core.features, depthBiasClamp, true),
+       ENABLE_FEATURE(core.features, depthBounds, false),
+       ENABLE_FEATURE(core.features, depthClamp, true),
+       ENABLE_FEATURE(core.features, drawIndirectFirstInstance, false),
+       ENABLE_FEATURE(core.features, dualSrcBlend, true),
+-      ENABLE_FEATURE(core.features, fillModeNonSolid, true),
++      ENABLE_FEATURE(core.features, fillModeNonSolid, requireFullGraphics),
+       ENABLE_FEATURE(core.features, fragmentStoresAndAtomics, true),
+       ENABLE_FEATURE(core.features, fullDrawIndexUint32, true),
+       ENABLE_FEATURE(core.features, geometryShader, true),
+@@ -856,15 +863,15 @@
+       ENABLE_FEATURE(core.features, independentBlend, true),
+       ENABLE_FEATURE(core.features, largePoints, false),
+       ENABLE_FEATURE(core.features, logicOp, false),
+-      ENABLE_FEATURE(core.features, multiDrawIndirect, true),
+-      ENABLE_FEATURE(core.features, multiViewport, true),
++      ENABLE_FEATURE(core.features, multiDrawIndirect, requireFullGraphics),
++      ENABLE_FEATURE(core.features, multiViewport, requireFullGraphics),
+       ENABLE_FEATURE(core.features, occlusionQueryPrecise, true),
+       ENABLE_FEATURE(core.features, pipelineStatisticsQuery, false),
+       ENABLE_FEATURE(core.features, robustBufferAccess, true),
+       ENABLE_FEATURE(core.features, sampleRateShading, true),
+       ENABLE_FEATURE(core.features, samplerAnisotropy, true),
+-      ENABLE_FEATURE(core.features, shaderClipDistance, true),
+-      ENABLE_FEATURE(core.features, shaderCullDistance, true),
++      ENABLE_FEATURE(core.features, shaderClipDistance, requireFullGraphics),
++      ENABLE_FEATURE(core.features, shaderCullDistance, requireFullGraphics),
+       ENABLE_FEATURE(core.features, shaderFloat64, false),
+       ENABLE_FEATURE(core.features, shaderImageGatherExtended, true),
+       ENABLE_FEATURE(core.features, shaderInt16, true),
+--- a/src/dxvk/dxvk_pipemanager.cpp
++++ b/src/dxvk/dxvk_pipemanager.cpp
+@@ -1,4 +1,9 @@
+ #include <optional>
++#ifdef __ANDROID__
++#include <cstdlib>
++#include <sched.h>
++#include <unistd.h>
++#endif
+ 
+ #include "dxvk_device.h"
+ #include "dxvk_pipemanager.h"
+@@ -131,6 +136,16 @@
+ 
+     const uint32_t maxPriorityIndex = uint32_t(maxPriority);
+     env::setThreadName(str::format("dxvk-shader-", suffixes.at(maxPriorityIndex)));
++
++#ifdef __ANDROID__
++    // Workers are created lazily by the UE3 renderer. Reuse the app main
++    // thread's allowed set instead of competing for the two big cores.
++    if (std::getenv("ME_PC_RENDER_MASK")) {
++      cpu_set_t allowed;
++      if (sched_getaffinity(getpid(), sizeof(allowed), &allowed) == 0)
++        sched_setaffinity(0, sizeof(allowed), &allowed);
++    }
++#endif
+ 
+     while (true) {
+       PipelineEntry entry;
+--- a/src/wsi/android/wsi_platform_android.cpp
++++ b/src/wsi/android/wsi_platform_android.cpp
+@@ -16,6 +16,11 @@
+ #include <atomic>
+ 
+ static std::atomic<ANativeWindow*> g_androidWindow { nullptr };
++
++// Native D3D9 only. SM3 has no SV_CullDistance output.
++extern "C" __attribute__((visibility("default"))) int dxvk_android_d3d9_limited_features() {
++  return 1;
++}
+ 
+ extern "C" __attribute__((visibility("default"))) int dxvk_android_mobile_compat() {
+   return 1;
+@@ -70,7 +75,7 @@
+     // The surface size and smaller sizes of the same shape: the game renders in the mode it
+     // chooses (ResX/ResY in its ini) and the swap chain scales the picture to the surface.
+     bool getDisplayMode(HMONITOR hMonitor, uint32_t modeNumber, WsiMode* pMode) {
+-      static const uint32_t scale[][2] = { { 3, 8 }, { 1, 2 }, { 2, 3 }, { 3, 4 }, { 1, 1 } };
++      static const uint32_t scale[][2] = { { 3, 8 }, { 2, 5 }, { 1, 2 }, { 2, 3 }, { 3, 4 }, { 1, 1 } };
+       if (modeNumber >= sizeof(scale) / sizeof(scale[0]))
+         return false;
+       if (!getCurrentDisplayMode(hMonitor, pMode))
+--- a/subprojects/dxbc-spirv/sm3/sm3_converter.cpp
++++ b/subprojects/dxbc-spirv/sm3/sm3_converter.cpp
+@@ -284,7 +284,7 @@
+       m_fogInput = emitFogInput(builder);
+       emitFog(builder);
+     }
+-  } else {
++  } else if (!m_options.disableUserClipPlanes) {
+     emitClipping(builder);
+   }
+ 
+@@ -372,7 +372,7 @@
+       builder.rewriteOp(fogEnabledIf, ir::Op(builder.getOp(fogEnabledIf))
+         .setOperand(0u, fogEnabledIfEnd));
+     }
+-  } else {
++  } else if (!m_options.disableUserClipPlanes) {
+     auto position = m_ioMap.getPositionValue(builder);
+     builder.add(
+       ir::Op::FunctionCall(ir::ScalarType::eVoid, m_clippingFunction)
+--- a/subprojects/dxbc-spirv/sm3/sm3_converter.h
++++ b/subprojects/dxbc-spirv/sm3/sm3_converter.h
+@@ -28,6 +28,7 @@
+ public:
+ 
+   struct Options {
++    bool disableUserClipPlanes = false;
+     /** Shader name. If non-null, this will be set as the entry point
+      *  name, which is interpreted as the overall name of the shader. */
+     const char* name = nullptr;
+--- a/subprojects/dxbc-spirv/sm3/sm3_io_map.cpp
++++ b/subprojects/dxbc-spirv/sm3/sm3_io_map.cpp
+@@ -117,7 +117,7 @@
+   if (m_converter.getShaderInfo().getType() == ShaderType::ePixel) {
+     /* Declare the point coord built-in because we might need that for the texcoord register. */
+     dclPointCoord(builder);
+-  } else {
++  } else if (!m_converter.getOptions().disableUserClipPlanes) {
+     dclClipPlanes(builder);
+   }
+ }

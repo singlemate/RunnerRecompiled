@@ -8,6 +8,10 @@ The PC port's Direct3D 9 bridge (`pc/runtime/rt_d3d9*.c`) calls the host's D3D9 
   - a new WSI backend, `src/wsi/android/wsi_platform_android.cpp`. It has one monitor (the app's view) and creates its surface with `vkCreateAndroidSurfaceKHR` from the `ANativeWindow` handed over with `dxvk_android_set_window()`.
   - `meson.build`: on Android, no SDL or GLFW is needed (`-DDXVK_WSI_ANDROID`). `src/wsi/meson.build` adds the backend and links `libandroid`.
   - `src/d3d9/d3d9.sym`: `dxvk_android_set_window` is exported.
+- `dxvk-3.1.1-maintenance-compat.patch` adds experimental Vulkan 1.3 paths for drivers missing maintenance5 or maintenance6. The Android probe accepts these drivers only if the packaged library exports `dxvk_android_maintenance_compat` version 1. Vulkan 1.3, swapchain support and other DXVK device requirements still apply.
+  - Without maintenance5, DXVK creates temporary shader modules and images for layout queries, uses 32-bit pipeline flags and binds index buffers without a separate range limit.
+  - Without maintenance6, DXVK uses core descriptor and push constant commands and skips indexed draws with no index buffer. Either fallback disables descriptor heaps and descriptor buffers.
+  - Check logcat for `DXVK compatibility path` and both feature values. Test the menu, a level, suspend/resume and a second launch with the same driver.
 - `android-arm64.cross.txt` is the meson cross file. Replace `@NDK_BIN@` with `<NDK>/toolchains/llvm/prebuilt/<host>/bin`.
 
 ## Build (Windows host, NDK r30, meson 1.9.1, ninja 1.12.1, glslang 16.5.0 on PATH)
@@ -16,6 +20,9 @@ The PC port's Direct3D 9 bridge (`pc/runtime/rt_d3d9*.c`) calls the host's D3D9 
 cd dxvk-3.1.1                       # release tarball with submodules
 patch -p1 < dxvk-3.1.1-android.patch  # sources with LF line ends, as in the release tarball
 patch -p1 < dxvk-3.1.1-adreno750-loadop.patch  # optional load_store_op_none, custom driver through libadrenotools
+patch -p1 < dxvk-3.1.1-maintenance-compat.patch
+patch -p1 < dxvk-3.1.1-mobile.patch
+patch -p1 < dxvk-3.1.1-g57.patch  # Android D3D9 only, includes dxbc-spirv SM3 sources
 meson setup build-android --cross-file android-arm64.cross.txt --buildtype=release \
   -Denable_dxgi=false -Denable_d3d8=false -Denable_d3d10=false -Denable_d3d11=false \
   -Dnative_sdl2=disabled -Dnative_sdl3=disabled -Dnative_glfw=disabled
@@ -23,3 +30,151 @@ ninja -C build-android
 ```
 
 The result is `build-android/src/d3d9/libdxvk_d3d9.so` (~11.6 MB). It depends only on libandroid, libm, libdl and libc, plus the system Vulkan loader, which is loaded at run time. The runtime's Android host (`pc/runtime/rt_host_android.c`) loads it with `dlopen`, passes the view to it, and calls `Direct3DCreate9`.
+
+## Vulkan preflight and Mali investigation
+
+[Issue #5](https://github.com/singlemate/RunnerRecompiled/issues/5) reports a black screen followed by a crash on an OPPO Find X9 Pro with the system driver on 0.3.3. There is no driver feature dump or crash log in the report. The symptom alone cannot identify the failing component.
+
+The patched DXVK 3.1.1 source already selects tiled rendering hints for ARM proprietary and Mesa PanVK drivers in `DxvkDevice::getPerfHints`. The Android probe evaluates each GPU separately using the selected loader. It does not reject a GPU by name. When updating DXVK, compare these checks against the source **after applying all Android patches**.
+
+| DXVK source | Android check |
+| --- | --- |
+| `dxvk_instance.h`, `DxvkVulkanApiVersion` | Vulkan 1.3 loader and physical device, instance with surface and Android surface support |
+| `dxvk_device_info.cpp`, `enableQueues` | A nonempty family supporting graphics and compute together |
+| `getFeatureList` | All 40 required core flags in [dxvk_required.inc](../../android/native/dxvk_required.inc), including core robustBufferAccess, depthClamp, geometry shaders, dual-source blending and descriptor indexing |
+| Required extensions | Swapchain. Without the mobile patch, also require BC compression, EXT depth clip enable with depthClipEnable and EXT robustness2 with robustBufferAccess2 and nullDescriptor. |
+| Maintenance compatibility patch | Query extension features by name as DXVK does at API 1.3. Missing maintenance5/6 requires the compatibility export. |
+| `checkDeviceCompatibility`, `dxvk_limits.h` | 128 bytes with the mobile patch. For older builds require 256 bytes or defer to DXVK when descriptor heaps may be available. |
+
+### Experimental D3D9 mobile paths in 0.3.6
+
+The final patch exports `dxvk_android_mobile_compat` version 1. The probe checks the actual packaged library before relaxing a requirement. Look for `DXVK mobile path` in logcat to see which paths were requested.
+
+- If BC support is missing, texture uploads decode DXT1–5 and ATI1/2 (BC1–5 UNORM) to RGBA8 on the CPU. Source pitches and sRGB views are preserved. Decoded GPU textures take about 4–8 times the original compressed space. GPU readback into a compressed allocation is rejected. Compile [test_bc.cpp](test_bc.cpp) with the patched `src/d3d9` on the include path to test the decoder.
+- Below 256 bytes, DXVK disables independent graphics pipeline libraries and descriptor heaps/buffers and packs active push ranges. A layout larger than the driver limit fails explicitly. There is no spill buffer. First-use pipeline compilation can take longer.
+- With core depth clamping, clipping and clamping cannot be selected independently. Check near-plane and far-plane geometry.
+- Without robustBufferAccess2, DXVK uses core robustBufferAccess. Missing nullDescriptor selects ordinary descriptor sets and substitute resources for unbound D3D9 slots, presentation and internal passes. Core robustness and dummy resources cannot guarantee identical out-of-range reads or discarded writes. Check textures, depth, HUD and a second launch.
+
+### Experimental Android D3D9 paths in 0.4.7
+
+Build the probe and library together. Only a library exporting
+`dxvk_android_d3d9_limited_features` version 1 may omit the five flags in
+[dxvk_limited.inc](../../android/native/dxvk_limited.inc). Older mobile builds
+still need all five. The capability is independent of the BC and maintenance
+fallbacks. The patch targets the D3D9-only Android build above.
+
+- Without fillModeNonSolid, D3D9 requests for wireframe or points use solid fill.
+- Without multiDrawIndirect, split indexed and non-indexed indirect batches
+  into ordered single draws at the original stride. SM3 has no DrawIndex.
+- Without multiViewport, use one viewport and scissor. D3D9 already exposes one.
+- Without shaderClipDistance, report zero user clip planes, omit their SM3
+  declarations and stores, and use a fixed-function vertex shader compiled
+  without ClipDistance. Normal view frustum clipping remains. Applications
+  forcing additional planes may show artifacts, especially in reflections.
+- D3D9 SM3 and the fixed-function shaders have no CullDistance output. Keep
+  normal rasterizer face culling. Do not apply this assumption to D3D11.
+
+On a device with support, use the normal path for each feature independently.
+Verify the actual logs for both preflight and logical device creation. A passing
+probe does not guarantee a rendered frame.
+
+### Framebuffer samples and Mali-G57 regression
+
+The launcher intersects the Vulkan color, depth and stencil sample count
+masks. If the requested MSAA count is missing, use 1x for the game preset
+and existing settings. A zero mask means unknown. Supported settings are
+left alone. These limits cannot guarantee support for every image format.
+
+On Redmi Note 14 Pro 4G (24116RACCG, Android 16, Mali-G57 MC2 54.1.0)
+the intersection is 0xd (1x, 4x, 8x). With MaxMultisamples=2 the engine
+requested a D24S8 surface and two color targets and got D3DERR_NOTAVAILABLE
+before dereferencing a null surface at the title screen. To retest, start
+with 2x in TdEngine.ini, check for the 1x fallback in logcat and confirm
+that the animated title appears. Check pc-runtime.log for failing Create
+calls. The presentation parameters alone describe the swapchain and can
+show no MSAA even when the offscreen targets request 2x.
+
+On this phone the 0.4.7 APK reached Training Area with the system driver,
+1200x536, a 30 FPS cap, economy settings and enhanced PhysX off. Two short
+SurfaceFlinger samples at the first prompt averaged 16.5 FPS. Three windows
+including movement (6.5 to 8.6 seconds each) averaged 14.7, 19.2 and 17.3
+FPS. These include pauses in movement, and are not a full chapter benchmark.
+The engine still reported StretchRect D3DERR_INVALIDCALL at the title screen.
+The first 64 failures consumed the diagnostic limit, so later failures
+may not have been recorded. Check reflections and post-processing separately.
+
+### Mali-G57 performance retest
+
+The updated patch adds the 2/5 mode to Android WSI. Rebuild DXVK before
+packaging. In the launcher, this mode is appended to preserve saved scale
+indices. Android keeps both clusters available when the second cluster
+has less than 75% of peak CPU capacity or capacity is unreadable. On the
+Helio G100 the frequency ratio alone (2.0 vs 2.2 GHz) hid a capacity
+difference of 348 vs 1024. The old affinity excluded both Cortex-A76 cores.
+
+At 2/5 scale, if the second cluster has less than half the capacity of
+the fastest one and at least two fast cores are available, the runtime
+uses the fast cores for replacement UE3 rendering threads. The runtime waits until
+CreateDevice succeeds to avoid pinning initialization work. DXVK starts
+shader workers lazily, so they explicitly restore the allowed CPU set
+of the app main thread.
+Check the Renderer tid lines in pc-runtime.log and Cpus_allowed_list
+for the individual threads. A different scale restores normal scheduling.
+
+For BC1/3 uploads with whole blocks the decoder dispatches once per mip
+and copies four 16-byte rows per block. Other formats and partial edges
+use the clipped loop. On this Redmi, median CPU time per 1024x1024 image
+in three batches of 24 decodes on CPU 7 dropped from 4.76 to 2.54 ms
+for BC1 and 6.32 to 4.26 ms for BC3. This measures uploads, not frame rate.
+
+For the frame test, use the system driver, 30 FPS cap, enhanced PhysX off,
+no upscaler and the first jump prompt in Training Area. Sample the actual
+presentation timestamps (second column of SurfaceFlinger --latency on
+the game SurfaceView), deduplicating overlapping windows. Exclude loading
+and the opening cinematic. At 1200x536 the original two short samples
+averaged 16.5 FPS and the CPU scheduling change alone yielded 23.6 and
+25.1 FPS. At 960x432 with the new decoder and the same effects enabled,
+560 intervals over 19.65 seconds averaged 28.5 FPS.
+
+With the final [Mali-G57 preset](../../android/builder/README.md), the
+following short runs on this phone included the leading SurfaceFlinger
+history and brief pauses between gestures. FPS ranges use full one-second
+bins. These numbers include input overhead and do not predict other levels.
+
+| Training Area sequence | Seconds | Mean FPS | FPS range | p95 frame time | Longest frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First jump prompt | 22.74 | 28.54 | 28–29 | 42 ms | 84 ms |
+| Three cycles of forward, camera right and left, backward | 32.18 | 23.50 | 15–29 | 67 ms | 218 ms |
+| Three cycles of holding back and forward for 3 seconds each | 22.62 | 25.25 | 21–30 | 67 ms | 193 ms |
+
+The 30 FPS cap is a target. Moving through the scene still dips below 25 FPS.
+The Android thermal service reported status 0 at the end of the run.
+
+### D3D9 frame test
+
+Build [test_android_d3d9.cpp](test_android_d3d9.cpp) from the DXVK source
+directory with the Android NDK and the native DirectX headers.
+
+```sh
+aarch64-linux-android29-clang++ -std=c++17 -static-libstdc++ -fno-emulated-tls \
+  -Iinclude/native -Iinclude/native/windows -Iinclude/native/directx \
+  -Iinclude/vulkan/include -DDXVK_WSI_ANDROID /path/to/test_android_d3d9.cpp \
+  -o d3dtest -ldl -landroid -Wl,-z,max-page-size=16384
+```
+
+On Android, use a writable HOME for the test process and set DXVK_WSI_DRIVER
+to Android. Pass the absolute path to the packaged libdxvk_d3d9.so as the
+only argument. The test creates a 320x180 ImageReader surface and checks the
+pixels of a red fixed-function triangle and a green Shader Model 3 triangle
+on a blue background. Exit status 0 requires two successful readbacks and
+presentations. It does not measure frame rate or exercise the whole game.
+
+### Reproducing #5
+
+Build with the updated probe, select the system driver and keep the original settings for the first run. After an error or crash, use the launcher's log export. In `logcat.txt`, find the `me_pc` entries for the matching launch.
+
+- A preflight failure lists the GPU and missing requirements. Keep the entire list, driver version and API version.
+- If `DXVK preflight passed` appears, check the first subsequent DXVK error and native crash backtrace. The probe does not create a logical device, a real swapchain or shader pipelines.
+- If the service exits during probing, include the crash record for the `:vulkan` process. Remove private information before sharing logs.
+
+[The native regression test](../../android/tests/VulkanProbeTest.c) injects synthetic device queries. It exercises each flag separately, missing extensions, split queues, push constant limits, combined failures and both maintenance paths. Run it again after changing the requirements.

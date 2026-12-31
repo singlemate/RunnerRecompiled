@@ -277,6 +277,10 @@ void d3d_special_CreateDevice(X86Ctx *ctx)
         self, ARG(1), ARG(2), d3d_host_hwnd(ARG(3)), flags | 0x4 /* MULTITHREADED */, &p, &dev);
     rt_log("D3D9 CreateDevice(adapter %u, type %u, focus %#x -> %p, device window %p, flags %#x) = %#x, device %p",
            ARG(1), ARG(2), ARG(3), d3d_host_hwnd(ARG(3)), p.hwnd, flags, hr, dev);
+#ifdef __ANDROID__
+    extern void rt_renderer_ready(void);
+    if (dev && !(hr & 0x80000000u)) rt_renderer_ready();
+#endif
     if (!(hr & 0x80000000u)) pp_out(ARG(5), &p);
     if (ARG(6)) st32(ARG(6), dev ? d3d_wrap(dev, D3D_IDirect3DDevice9) : 0);
     /* Without D3DCREATE_FPU_PRESERVE, D3D9 sets the calling thread's x87 to 24-bit precision,

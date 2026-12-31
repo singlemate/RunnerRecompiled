@@ -41,6 +41,13 @@ final class TouchPad extends View {
         void rest() { pointer = -1; baseX = knobX = restX; baseY = knobY = restY; }
     }
 
+    // Limit only the visual feedback. Every pointer sample still reaches the game.
+    private int dragIntervalMs;
+    private long lastDraw;
+    private boolean pendingDrag;
+    private final Runnable redrawDrag = () -> { pendingDrag = false; invalidate(); };
+    void setDragInterval(int ms) { dragIntervalMs = ms; }
+
     private final GuestInput input;
     private Key[] keys = {
         new Key(22, 44, 118, 52, false, false, false, true, false, 0x100, "LB", Tr.t("вверх · прыжок")),
@@ -135,11 +142,13 @@ final class TouchPad extends View {
         drag(s, x, y);
     }
 
-    private void drag(Stick s, float x, float y) {
+    private boolean drag(Stick s, float x, float y) {
+        float oldX = s.knobX, oldY = s.knobY;
         float dx = x - s.baseX, dy = y - s.baseY, d = (float) Math.hypot(dx, dy);
         if (d > s.radius) { dx *= s.radius / d; dy *= s.radius / d; }
         s.knobX = s.baseX + dx; s.knobY = s.baseY + dy;
         send(s);
+        return Math.round(oldX) != Math.round(s.knobX) || Math.round(oldY) != Math.round(s.knobY);
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
@@ -157,12 +166,17 @@ final class TouchPad extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE:
+                boolean moved = false;
                 for (int i = 0; i < e.getPointerCount(); ++i) {
                     int id = e.getPointerId(i);
-                    if (run.pointer == id) drag(run, e.getX(i), e.getY(i));
-                    else if (look.pointer == id) drag(look, e.getX(i), e.getY(i));
+                    if (run.pointer == id) moved |= drag(run, e.getX(i), e.getY(i));
+                    else if (look.pointer == id) moved |= drag(look, e.getX(i), e.getY(i));
                 }
-                invalidate();
+                if (moved && !pendingDrag) {
+                    long delay = lastDraw + dragIntervalMs - android.os.SystemClock.uptimeMillis();
+                    if (delay <= 0) invalidate();
+                    else { pendingDrag = true; postDelayed(redrawDrag, delay); }
+                }
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP: {
@@ -199,6 +213,8 @@ final class TouchPad extends View {
     }
 
     @Override protected void onDraw(Canvas c) {
+        lastDraw = android.os.SystemClock.uptimeMillis();
+        if (pendingDrag) { removeCallbacks(redrawDrag); pendingDrag = false; }
         drawStick(c, run);
         drawStick(c, look);
         stroke.setColor(0xE6FFFFFF);

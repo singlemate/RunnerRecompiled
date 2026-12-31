@@ -15,7 +15,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("RunnerBuilder")]
-[assembly: AssemblyVersion("0.3.4.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
 
 /* Interface language: the Russian source text is the key into the embedded tables (i18n_<lang>). */
 static class Lang {
@@ -67,6 +67,7 @@ static class Ui {
 static class Program {
     [STAThread]
     static void Main(string[] args) {
+        if (UpdateSwap.Run(args)) return;
         Ui.Init();
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
         Application.EnableVisualStyles();
@@ -98,11 +99,9 @@ sealed class Meter : Control {
     }
 }
 
-sealed class BuilderForm : Form {
-    const int VersionCode = 9;
-    const string VersionName = "0.3.4";
-    const string UpdateUrl = "https://raw.githubusercontent.com/singlemate/RunnerRecompiled/main/version-builder.json";
-    const string ProjectUrl = "https://github.com/singlemate/RunnerRecompiled";
+sealed partial class BuilderForm : Form {
+    internal const int VersionCode = 28;
+    internal const string VersionName = "0.5.0";
     const string TermsUrl = "https://developer.android.com/studio/terms";
     const string PythonUrl = "https://www.python.org/ftp/python/3.13.1/python-3.13.1-embed-amd64.zip";
     const string PythonSha256 = "7b7923ff0183a8b8fca90f6047184b419b108cb437f75fc1c002f9d2f8bcec16";
@@ -116,7 +115,8 @@ sealed class BuilderForm : Form {
     readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer();
     readonly Stopwatch clock = new Stopwatch();
     Process running;
-    string doneFolder;
+    string doneFolder, reportFile, installCode;
+    readonly Button report = new Button();
     // The current run: a build (builder.py) or an install on the tablet (device.py).
     bool installing, installed;
     // The build installs on a device as it goes (builder.py --device).
@@ -185,7 +185,7 @@ sealed class BuilderForm : Form {
 
         var folders = Kicker(Lang.T("ПАПКИ"));
         table.Controls.Add(folders, 0, 1); table.SetColumnSpan(folders, 3);
-        AddPathRow(table, 2, Lang.T("Папка игры:"), game, Lang.T("Выберите папку, куда установлена игра из GOG"));
+        AddPathRow(table, 2, Lang.T("Игра GOG:"), game, Lang.T("Папка игры или установщика GOG 41238 (.exe + 3 .bin)"));
         AddPathRow(table, 3, Lang.T("Сохранить в:"), output, Lang.T("Выберите, куда положить готовые файлы"));
         // Not Documents: it is often synced to OneDrive, and the result is about 12 GB of game files.
         output.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "RunnerRecompiled");
@@ -201,7 +201,7 @@ sealed class BuilderForm : Form {
 
         var note = new Label {
             AutoSize = true, Margin = new Padding(0, Ui.D(8), 0, 0), MaximumSize = new Size(Ui.D(700), 0), ForeColor = Muted, Font = new Font("Segoe UI", 9f),
-            Text = Lang.T("Понадобится около 16 ГБ на диске и около 150 МБ интернета. Результат содержит данные вашей копии игры: не публикуйте и не передавайте его.")
+            Text = Lang.T("Папка игры, ZIP или установщик GOG 41238 (.exe + 3 .bin). Нужно 16 ГиБ для папки, 28 для ZIP, 37 для установщика. Не распространяйте личную сборку.")
         };
         table.Controls.Add(note, 0, 5); table.SetColumnSpan(note, 3);
 
@@ -244,9 +244,20 @@ sealed class BuilderForm : Form {
         install.Padding = new Padding(Ui.D(10), Ui.D(3), Ui.D(10), Ui.D(3));
         install.Margin = new Padding(0, Ui.D(12), 0, 0);
         install.Click += delegate { StartInstall(); };
-        var after = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0), WrapContents = false };
+        var after = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0), WrapContents = true };
         after.Controls.Add(install);
         after.Controls.Add(openOut);
+        report.Text = Lang.T("Отчёт об установке");
+        Flat(report, false);
+        report.Margin = new Padding(Ui.D(8), Ui.D(12), 0, 0);
+        report.Padding = install.Padding;
+        report.Visible = false;
+        report.Click += delegate {
+            if (File.Exists(reportFile))
+                Process.Start("explorer.exe", "/select," + Quote(reportFile));
+            else report.Visible = false;
+        };
+        after.Controls.Add(report);
         table.Controls.Add(after, 0, 10); table.SetColumnSpan(after, 3);
         output.TextChanged += delegate { UpdateInstall(); };
         UpdateInstall();
@@ -265,7 +276,7 @@ sealed class BuilderForm : Form {
         };
         tick.Start();
 
-        Shown += delegate { new Thread(CheckForUpdate) { IsBackground = true }.Start(); };
+        InitUpdates(header, args);
         if (args.Length == 4 && args[0] == "--auto") {
             game.Text = args[1]; output.Text = args[2]; autoLog = args[3]; terms.Checked = true;
             Shown += delegate { StartBuild(); };
@@ -303,31 +314,30 @@ sealed class BuilderForm : Form {
             using (var d = new FolderBrowserDialog { Description = prompt, SelectedPath = box.Text })
                 if (d.ShowDialog(this) == DialogResult.OK) box.Text = d.SelectedPath;
         };
-        table.Controls.Add(browse, 2, row);
+        if (box == game) {
+            var zip = new Button { Text = "ZIP…", Margin = new Padding(0, Ui.D(2), 0, Ui.D(2)) };
+            Flat(zip, false);
+            zip.Click += delegate {
+                using (var d = new OpenFileDialog { Filter = "ZIP (*.zip)|*.zip" })
+                    if (d.ShowDialog(this) == DialogResult.OK) game.Text = d.FileName;
+            };
+            var picks = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+            picks.Controls.Add(browse);
+            picks.Controls.Add(zip);
+            table.Controls.Add(picks, 2, row);
+        } else table.Controls.Add(browse, 2, row);
     }
 
-    // One notice at start; any failure is silent, this is only a hint.
-    void CheckForUpdate() {
-        try {
-            string json;
-            using (var web = new WebClient()) { web.Encoding = Encoding.UTF8; json = web.DownloadString(UpdateUrl); }
-            int code = int.Parse(Regex.Match(json, "\"versionCode\"\\s*:\\s*(\\d+)").Groups[1].Value);
-            if (code <= VersionCode) return;
-            string name = Regex.Match(json, "\"versionName\"\\s*:\\s*\"([^\"]*)\"").Groups[1].Value;
-            string notes = Regex.Match(json, "\"notes\"\\s*:\\s*\"([^\"]*)\"").Groups[1].Value;
-            BeginInvoke((Action)delegate {
-                string text = Lang.T("Вышла версия ") + name + Lang.T(" (у вас ") + VersionName + ")." +
-                              (notes.Length > 0 ? "\n\n" + notes : "") + Lang.T("\n\nОткрыть страницу проекта?");
-                if (MessageBox.Show(this, text, Lang.T("Доступно обновление"), MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                    Process.Start(ProjectUrl);
-            });
-        } catch (Exception) { }
+    static bool ValidSource(string path) {
+        return File.Exists(Path.Combine(path, "Binaries", "MirrorsEdge.exe")) ||
+               File.Exists(Path.Combine(path, "setup_mirrors_edge_1.01_jpfix_(41238).exe")) ||
+               (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && File.Exists(path));
     }
 
     void StartBuild() {
-        string g = game.Text.Trim(), o = output.Text.Trim();
-        if (!File.Exists(Path.Combine(g, "Binaries", "MirrorsEdge.exe"))) {
-            MessageBox.Show(this, Lang.T("В этой папке нет Binaries\\MirrorsEdge.exe. Укажите папку, куда установлена игра из GOG."), Text);
+        string g = game.Text.Trim().Trim('"'), o = output.Text.Trim();
+        if (!ValidSource(g)) {
+            MessageBox.Show(this, Lang.T("Выберите папку игры, ZIP или папку установщика GOG 41238 (.exe + 3 .bin)."), Text);
             return;
         }
         if (o.Length == 0) { MessageBox.Show(this, Lang.T("Укажите, куда сохранить результат."), Text); return; }
@@ -344,6 +354,7 @@ sealed class BuilderForm : Form {
         deviceStatus.Text = ""; deviceStatus.Visible = buildToDevice;
         start.Enabled = false; start.BackColor = Rule; start.FlatAppearance.BorderColor = Rule; install.Enabled = false;
         openOut.Visible = false; log.Clear(); doneFolder = null;
+        report.Visible = false; reportFile = installCode = null;
         meter.Percent = -1;
         meter.Running = true;
         ResetEstimate();
@@ -363,9 +374,9 @@ sealed class BuilderForm : Form {
     }
 
     void StartInstall() {
-        string g = game.Text.Trim();
-        if (!File.Exists(Path.Combine(g, "Binaries", "MirrorsEdge.exe"))) {
-            MessageBox.Show(this, Lang.T("В этой папке нет Binaries\\MirrorsEdge.exe. Укажите папку, куда установлена игра из GOG."), Text);
+        string g = game.Text.Trim().Trim('"');
+        if (!ValidSource(g)) {
+            MessageBox.Show(this, Lang.T("Выберите папку игры, ZIP или папку установщика GOG 41238 (.exe + 3 .bin)."), Text);
             return;
         }
         string extra;
@@ -374,8 +385,10 @@ sealed class BuilderForm : Form {
             extra = d.Arguments(Quote);
         }
         installing = true; installed = false;
+        deviceStatus.Visible = false;
         start.Enabled = false; start.BackColor = Rule; start.FlatAppearance.BorderColor = Rule; install.Enabled = false;
         openOut.Visible = false; log.Clear(); doneFolder = null;
+        report.Visible = false; reportFile = installCode = null;
         meter.Percent = -1;
         meter.Running = true;
         ResetEstimate();
@@ -505,9 +518,17 @@ sealed class BuilderForm : Form {
     void Line(string text) {
         if (IsDisposed) return;
         BeginInvoke((Action)delegate {
+            if (text.StartsWith("APK_READY ")) { doneFolder = text.Substring(10); return; }
             if (text.StartsWith("DONE ")) { doneFolder = text.Substring(5); return; }
             if (text == "INSTALLED") { installed = true; return; }
-            Match m;
+            Match m = Regex.Match(text, @"^INSTALL_REPORT (install-[a-z0-9_]+\.txt)$");
+            if (m.Success) {
+                reportFile = Path.Combine(Home, m.Groups[1].Value);
+                report.Visible = File.Exists(reportFile);
+                return;
+            }
+            m = Regex.Match(text, @"^(?:\[device\] )?\[install\] \w+ ([A-Z0-9_]+)$");
+            if (m.Success) installCode = m.Groups[1].Value;
             if (text.StartsWith("[device] ")) {
                 // The install that runs beside the build: its own line, the build keeps the meter.
                 string d = text.Substring(9);
@@ -558,6 +579,9 @@ sealed class BuilderForm : Form {
                 status.Text = ok && installed ? Lang.T("Готово: откройте приложение на устройстве")
                                               : Lang.T("Установка не удалась. Причина в журнале.");
                 if (!(ok && installed)) log.AppendText(reason + Environment.NewLine);
+            } else if (!ok && buildToDevice && doneFolder != null) {
+                status.Text = Lang.T("APK готов. Установка не завершена.");
+                openOut.Visible = true;
             } else if (ok && doneFolder != null) {
                 status.Text = buildToDevice && installed ? Lang.T("Готово: откройте приложение на устройстве") : Lang.T("Готово");
                 openOut.Visible = true;
@@ -565,6 +589,8 @@ sealed class BuilderForm : Form {
                 status.Text = Lang.T("Сборка не удалась. Причина в журнале.");
                 log.AppendText(reason + Environment.NewLine);
             }
+            if (!ok && installCode != null && (installing || doneFolder != null))
+                status.Text += "  " + installCode;
             UpdateInstall();
             if (autoLog != null) {
                 File.WriteAllText(autoLog, status.Text + Environment.NewLine + log.Text, Encoding.UTF8);

@@ -21,16 +21,16 @@ import java.util.*;
  * The settings live in the preferences file "pc"; PcGameActivity reads them at the start.
  */
 public class PcLauncherActivity extends Activity {
-    private static final String[] PAGES = {Tr.t("Играть"), Tr.t("Настройки"), Tr.t("Достижения"), Tr.t("Файлы")};
+    private final String[] PAGES = {Tr.t("Играть"), Tr.t("Настройки"), Tr.t("Достижения"), Tr.t("Файлы")};
     static final String[][] LANGUAGES = {{"int", "English"}, {"rus", "Русский"}, {"deu", "Deutsch"},
         {"fra", "Français"}, {"ita", "Italiano"}, {"esn", "Español"}, {"pol", "Polski"}, {"cze", "Čeština"},
         {"hun", "Magyar"}, {"por", "Português"}, {"jpn", "日本語"}, {"kor", "한국어"}, {"chs", "简体中文"}, {"cht", "繁體中文"}};
     static final int[] FPS = {30, 62, 90, 120};
     static final int[] CPUS = {1, 2, 4};
-    static final String[] SCALES = {"2/3", "3/4", Tr.t("Полное"), "1/2"};
-    private static final String[] TOUCH = {Tr.t("Авто"), Tr.t("Всегда"), Tr.t("Нет")};
+    final String[] SCALES = {"2/3", "3/4", Tr.t("Полное"), "1/2", "2/5"};
+    private final String[] TOUCH = {Tr.t("Авто"), Tr.t("Всегда"), Tr.t("Нет")};
     /** ETdAchievements in the order of the game; the wording is ours, the PC game has no such texts. */
-    private static final String[][] ACHIEVEMENTS = {
+    private final String[][] ACHIEVEMENTS = {
         {"1", Tr.t("Глава 1"), Tr.t("Пройти главу 1")}, {"2", Tr.t("Глава 2"), Tr.t("Пройти главу 2")}, {"3", Tr.t("Глава 3"), Tr.t("Пройти главу 3")},
         {"4", Tr.t("Глава 4"), Tr.t("Пройти главу 4")}, {"5", Tr.t("Глава 5"), Tr.t("Пройти главу 5")}, {"6", Tr.t("Глава 6"), Tr.t("Пройти главу 6")},
         {"7", Tr.t("Глава 7"), Tr.t("Пройти главу 7")}, {"8", Tr.t("Глава 8"), Tr.t("Пройти главу 8")}, {"9", Tr.t("Глава 9"), Tr.t("Пройти главу 9")},
@@ -82,9 +82,9 @@ public class PcLauncherActivity extends Activity {
         brand.setSingleLine(true);
         brand.setPadding(0, 0, dp(this, 18), dp(this, wide ? 22 : 0));
         nav.addView(brand);
-        for (int i = 0; i < PAGES.length; ++i) {
+        for (int i = 0; i <= PAGES.length + (BuilderActivity.enabled(this) ? 1 : 0); ++i) {
             final int index = i;
-            TextView item = text(this, PAGES[i], 15, NAV, false);
+            TextView item = text(this, i > PAGES.length ? soloText("Обновления","Updates") : i == PAGES.length ? soloText("Читы", "Cheats") : PAGES[i], 15, NAV, false);
             item.setPadding(dp(this, 14), dp(this, 10), dp(this, 14), dp(this, 10));
             item.setClickable(true);
             item.setFocusable(true);
@@ -93,7 +93,7 @@ public class PcLauncherActivity extends Activity {
             nav.addView(item);
         }
         navWidth = wide ? dp(this, 230) : 0;
-        if (wide) root.addView(nav, new LinearLayout.LayoutParams(navWidth, -1));
+        if (wide) { ScrollView menu = new ScrollView(this); menu.addView(nav); root.addView(menu, new LinearLayout.LayoutParams(navWidth, -1)); }
         else {
             HorizontalScrollView strip = new HorizontalScrollView(this);
             strip.setHorizontalScrollBarEnabled(false);
@@ -106,6 +106,8 @@ public class PcLauncherActivity extends Activity {
         pages.add(settingsPage());
         pages.add(achievementsPage());
         pages.add(filesPage());
+        pages.add(cheatsPage());
+        if (BuilderActivity.enabled(this)) { updates = new MobileUpdates(this); pages.add(updates.page()); }
         for (View page : pages) content.addView(page, new FrameLayout.LayoutParams(-1, -1));
         FrameLayout host = new FrameLayout(this);
         host.addView(root, new FrameLayout.LayoutParams(-1, -1));
@@ -116,11 +118,14 @@ public class PcLauncherActivity extends Activity {
             // Started by RunnerBuilder (adb shell am start): take the game files from the computer.
             setup.showData();
             setup.receive(getIntent().getBooleanExtra("receiveTest", false));
-        } else if (!prefs().getBoolean("setupDone", false) && !PcSetup.filesReady(pcDir())) setup.show(0);
-        checkForUpdate();
+        } else if (!prefs().getBoolean("setupDone", false) && !(BuilderActivity.enabled(this) ? PcSetup.gameReady(pcDir()) : PcSetup.filesReady(pcDir()))) setup.show(0);
+        if (!BuilderActivity.enabled(this)) checkForUpdate();
         showPage(state == null ? 0 : state.getInt("page", 0));
     }
 
+    private MobileUpdates updates;
+    boolean installAllowed() { return hasWindowFocus() && !setup.isBusy() && !BuilderActivity.running && !isFinishing(); }
+    @Override protected void onPause() { if (updates != null) updates.pause(); super.onPause(); }
     private int currentPage;
     private PcSetup setup;
 
@@ -130,12 +135,12 @@ public class PcLauncherActivity extends Activity {
             if (result == RESULT_OK && data != null && data.getData() != null) installDriver(data.getData());
             return;
         }
-        if ((request == PcSetup.PICK_GAME || request == PcSetup.PICK_ZIP) && result == RESULT_OK && data != null && data.getData() != null)
-            setup.picked(data.getData(), request == PcSetup.PICK_ZIP);
+        if ((request == PcSetup.PICK_GAME || request == PcSetup.PICK_ZIP || request == PcSetup.PICK_GOG) && result == RESULT_OK && data != null && data.getData() != null)
+            setup.picked(data.getData(), request == PcSetup.PICK_ZIP, request == PcSetup.PICK_GOG);
     }
 
     /** Public file with the newest version number; the APK itself is handed over privately. */
-    private static final String UPDATE_URL = "https://raw.githubusercontent.com/singlemate/RunnerRecompiled/main/version-pc.json";
+    private static final String UPDATE_URL = "https://raw.githubusercontent.com/singlemate/RunnerRecompiled/main/version-builder.json";
 
     /** At most once a day, and one notice per version. Any failure is silent: this is only a hint. */
     private void checkForUpdate() {
@@ -196,7 +201,7 @@ public class PcLauncherActivity extends Activity {
 
     /** Shows the chosen driver in the settings; message = import result or error, if any. */
     /** key in [SystemSettings], label. The values live in the game's own file, so the game's menu and these rows agree. */
-    private static final String[][] GRAPHICS = {
+    private final String[][] GRAPHICS = {
         {"DynamicShadows", "Динамические тени"}, {"Bloom", "Свечение"}, {"DepthOfField", "Глубина резкости"},
         {"TdMotionBlur", "Размытие в движении"}, {"LensFlares", "Блики"}, {"Distortion", "Искажения"},
         {"TdSunHaze", "Дымка от солнца"}, {"StaticDecals", "Статические декали"}, {"DynamicDecals", "Динамические декали"},
@@ -204,7 +209,7 @@ public class PcLauncherActivity extends Activity {
     private static final String[] ECONOMY = {"DepthOfField", "TdMotionBlur", "LensFlares", "Distortion", "TdSunHaze"};
     private static final int[] ANISOTROPY = {1, 2, 4, 8, 16};
 
-    private static Map<String, String> iniSection(File ini, String section) {
+    static Map<String, String> iniSection(File ini, String section) {
         Map<String, String> values = new HashMap<>();
         try {
             byte[] raw = Files.readAllBytes(ini.toPath());
@@ -223,6 +228,31 @@ public class PcLauncherActivity extends Activity {
         return values;
     }
 
+    private void physicsSwitch(LinearLayout c, String title, String key, boolean initial) {
+        c.addView(row(this, label(title, ""), new LauncherUi.Toggle(this,
+            prefs().getBoolean(key, initial), on -> prefs().edit().putBoolean(key, on).apply())));
+    }
+
+    private void addPhysics(LinearLayout c) {
+        c.addView(kicker(this, "PHYSX"), gap(22));
+        File ini = PcGameActivity.systemIni(new File(pcDir(), "user"));
+        boolean enhanced = ini.isFile() && "true".equalsIgnoreCase(iniSection(ini, "SystemSettings").get("PhysXEnhanced"));
+        c.addView(row(this, label(Tr.t("Расширенные эффекты PhysX"), ""),
+            new LauncherUi.Toggle(this, prefs().getBoolean("pendingPhysX", enhanced), on -> {
+                if (ini.isFile()) PcGameActivity.setIni(ini, "SystemSettings", "PhysXEnhanced", on ? "True" : "False");
+                else prefs().edit().putBoolean("pendingPhysX", on).apply();
+            })));
+        c.addView(row(this, label(Tr.t("Обработка эффектов"), Tr.t("Shatter — экспериментальный режим")),
+            segments(this, new String[] {"PhysX", "Shatter"}, prefs().getBoolean("shatter", false) ? 1 : 0,
+                i -> prefs().edit().putBoolean("shatter", i == 1).apply())));
+        physicsSwitch(c, Tr.t("Shatter · Частицы и жидкости"), "shatterFluid", true);
+        physicsSwitch(c, Tr.t("Shatter · Ткань"), "shatterCloth", true);
+        c.addView(row(this, label(Tr.t("Потоки Shatter"), ""),
+            segments(this, new String[] {Tr.t("Авто"), "1", "2", "3", "4"}, prefs().getInt("shatterThreads", 0),
+                i -> prefs().edit().putInt("shatterThreads", i).apply())));
+        physicsSwitch(c, Tr.t("Замеры PhysX в журнале"), "physicsStats", false);
+    }
+
     private void addGraphics(LinearLayout c) {
         c.addView(kicker(this, Tr.t("ГРАФИКА")), gap(22));
         File ini = PcGameActivity.systemIni(new File(pcDir(), "user"));
@@ -236,11 +266,28 @@ public class PcLauncherActivity extends Activity {
                 for (String key : ECONOMY) PcGameActivity.setIni(ini, "SystemSettings", key, "False");
                 recreate();
             })));
+        c.addView(row(this, label("Mali-G57 · 30 FPS", "2/5 · " + Tr.t("Динамические тени") + ", "
+            + Tr.t("Свечение") + ", PhysX Enhanced — " + Tr.t("Выкл") + " · AF 2× · " + Tr.t("Детализация мира") + " 0 · " + Tr.t("Декали") + " — " + Tr.t("Выкл")),
+            ghost(this, Tr.t("Применить"), v -> {
+                for (String key : ECONOMY) PcGameActivity.setIni(ini, "SystemSettings", key, "False");
+                for (String key : new String[] {"DynamicShadows", "Bloom", "PhysXEnhanced", "StaticDecals", "DynamicDecals"})
+                    PcGameActivity.setIni(ini, "SystemSettings", key, "False");
+                PcGameActivity.setIni(ini, "SystemSettings", "MaxAnisotropy", "2");
+                PcGameActivity.setIni(ini, "SystemSettings", "DetailMode", "0");
+                prefs().edit().putInt("scale", 4).remove("scaleApplied").putInt("fps", 30)
+                    .remove("pendingPhysX").apply();
+                recreate();
+            })));
         for (String[] g : GRAPHICS) {
             String key = g[0];
             if (!now.containsKey(key)) continue;
             c.addView(row(this, label(Tr.t(g[1]), ""), segments(this, new String[] {Tr.t("Выкл"), Tr.t("Вкл")},
                 "true".equalsIgnoreCase(now.get(key)) ? 1 : 0, i -> PcGameActivity.setIni(ini, "SystemSettings", key, i == 1 ? "True" : "False"))));
+        }
+        if (now.containsKey("DetailMode")) {
+            int detail = "0".equals(now.get("DetailMode")) ? 0 : "1".equals(now.get("DetailMode")) ? 1 : 2;
+            c.addView(row(this, label(Tr.t("Детализация мира"), ""), segments(this, new String[] {"0", "1", "2"},
+                detail, i -> PcGameActivity.setIni(ini, "SystemSettings", "DetailMode", String.valueOf(i)))));
         }
         if (now.containsKey("MaxAnisotropy")) {
             int current = 0;
@@ -305,7 +352,7 @@ public class PcLauncherActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putInt("page", currentPage); }
 
-    @Override protected void onResume() { super.onResume(); refresh(); }
+    @Override protected void onResume() { super.onResume(); refresh(); if (updates != null) updates.resume(); }
 
     private void showPage(int index) {
         currentPage = index;
@@ -373,7 +420,11 @@ public class PcLauncherActivity extends Activity {
 
     private void launch() {
         PcSetup.refreshBundled(this, pcDir());
-        startActivity(new Intent(this, PcGameActivity.class).putExtra("fov", prefs().getInt("fov", 0)));
+        if (BuilderActivity.enabled(this) && (!BuilderActivity.library(this).isFile() || !PcSetup.filesReady(pcDir()))) {
+            startActivity(new Intent(this, BuilderActivity.class));
+            return;
+        }
+        startActivity(new Intent(this, PcGameActivity.class).putExtra("soloMask",soloMask()).putExtra("fov", prefs().getInt("fov", 0)));
     }
 
     /** The language list, saved as it changes; also on the first-run screen. */
@@ -396,19 +447,52 @@ public class PcLauncherActivity extends Activity {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 if (view instanceof TextView) ((TextView) view).setTextColor(INK);
                 String chosen = LANGUAGES[position][0];
-                if (!chosen.equals(prefs().getString("lang", defaultLanguage()))) {
-                    // The menus follow this language, and their tables are read once per process.
-                    prefs().edit().putString("lang", chosen).commit();
-                    startActivity(new Intent(PcLauncherActivity.this, PcLauncherActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-                    Runtime.getRuntime().exit(0);
+                if (!chosen.equals(current) && !chosen.equals(prefs().getString("lang", defaultLanguage()))) {
+                    prefs().edit().putString("lang", chosen).apply();
+                    Tr.init(PcLauncherActivity.this);
+                    recreate();
+                    return;
                 }
-                prefs().edit().putString("lang", chosen).apply();
                 refresh();
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
         return language;
+    }
+
+    private String soloText(String ru, String en) { return BuilderActivity.tr(this,ru,en); }
+
+    private int soloMask() { return prefs().getInt("soloMask",0) & 15; }
+
+    private View cheatsPage() {
+        LinearLayout c = column(56);
+        c.addView(kicker(this, soloText("ЧИТЫ   /   ОДИНОЧНАЯ ИГРА", "CHEATS   /   SINGLE PLAYER")));
+        c.addView(text(this, soloText("Защита персонажа", "Player protection"), 25, INK, true), gap(8));
+        String[][] options = {
+            {soloText("Неуязвимость", "Invincibility"), soloText("Включает все виды защиты и восстановление", "Includes all protection and health recovery")},
+            {soloText("Защита от пуль", "Bullet protection"), soloText("Урон от огнестрельного оружия", "Suppress firearm damage")},
+            {soloText("Защита при падении", "Fall protection"), soloText("Не спасает от падения за пределы карты", "Does not prevent falling out of the map")},
+            {soloText("Быстрое восстановление", "Rapid recovery"), soloText("Восстановление здоровья без ожидания", "Restore health without waiting")}
+        };
+        LauncherUi.Toggle[] toggles = new LauncherUi.Toggle[options.length];
+        for (int i=0; i<options.length; i++) {
+            int bit = 1 << i;
+            LauncherUi.Toggle toggle = new LauncherUi.Toggle(this,(soloMask() & bit)!=0, on -> {
+                prefs().edit().putInt("soloMask", on ? soloMask() | bit : soloMask() & ~bit).apply();
+                refresh();
+            });
+            toggle.setContentDescription(options[i][0]);
+            toggles[i] = toggle;
+            c.addView(row(this,label(options[i][0],options[i][1]),toggle));
+        }
+        c.addView(text(this,soloText("Экспериментально. Изменения действуют со следующего запуска игры. С активными читами достижения отключены. Сюжетная гибель возможна.",
+            "Experimental. Changes apply on the next launch. Cheats disable achievements. Scripted deaths can still occur."),14,MUTED,false), gap(14));
+        c.addView(ghost(this,soloText("Отключить все", "Disable all"),v -> {
+            for (LauncherUi.Toggle t : toggles) t.resetOff();
+            prefs().edit().remove("soloMask").apply();
+            refresh();
+        }),gap(16));
+        return page(LauncherUi.Backdrop.STRIPE,c,true);
     }
 
     private View settingsPage() {
@@ -465,6 +549,7 @@ public class PcLauncherActivity extends Activity {
         c.addView(row(this, label(Tr.t("Ядра для игры"), Tr.t("4 — отдельный поток отрисовки, быстрее")),
             segments(this, cpuNames, Math.max(0, indexOf(CPUS, prefs().getInt("cpus", 4))), i -> prefs().edit().putInt("cpus", CPUS[i]).apply())));
         addGraphics(c);
+        addPhysics(c);
 
         c.addView(kicker(this, Tr.t("ДРАЙВЕР ГРАФИКИ")), gap(22));
         LinearLayout driverLabel = new LinearLayout(this);
@@ -517,13 +602,7 @@ public class PcLauncherActivity extends Activity {
 
     /** The system language when the game has it, English otherwise. */
     static String defaultLanguage() {
-        String system = Locale.getDefault().getISO3Language();
-        if ("rus".equals(system)) return "rus";
-        if ("deu".equals(system)) return "deu";
-        if ("fra".equals(system)) return "fra";
-        if ("ita".equals(system)) return "ita";
-        if ("spa".equals(system)) return "esn";
-        return "int";
+        return Tr.defaultGameLanguage();
     }
 
     private View achievementsPage() {
@@ -588,7 +667,7 @@ public class PcLauncherActivity extends Activity {
 
     private boolean ready() {
         File lib = new File(getApplicationInfo().nativeLibraryDir);
-        return new File(lib, "libmepc.so").isFile() && new File(lib, "libdxvk_d3d9.so").isFile() && PcSetup.filesReady(pcDir());
+        return BuilderActivity.library(this).isFile() && new File(lib, "libdxvk_d3d9.so").isFile() && PcSetup.filesReady(pcDir());
     }
 
     private static String mark(boolean ok) { return ok ? "✓  " : "✗  "; }
@@ -596,7 +675,7 @@ public class PcLauncherActivity extends Activity {
     private String filesReport() {
         File pc = pcDir(), lib = new File(getApplicationInfo().nativeLibraryDir);
         return Tr.t("Папка: ") + pc
-            + "\n" + mark(new File(lib, "libmepc.so").isFile()) + Tr.t("libmepc.so (только личная сборка)")
+            + "\n" + mark(BuilderActivity.library(this).isFile()) + Tr.t("libmepc.so (только личная сборка)")
             + "\n" + mark(new File(lib, "libdxvk_d3d9.so").isFile()) + "libdxvk_d3d9.so"
             + "\n" + mark(new File(pc, "MirrorsEdge/Binaries/MirrorsEdge.exe").isFile()) + "MirrorsEdge/Binaries/MirrorsEdge.exe"
             + "\n" + mark(new File(pc, "MirrorsEdge/TdGame/CookedPC").isDirectory()) + "MirrorsEdge/TdGame/CookedPC"
@@ -605,18 +684,31 @@ public class PcLauncherActivity extends Activity {
 
     void refresh() {
         boolean ok = ready();
-        play.setEnabled(ok);
-        play.setAlpha(ok ? 1f : 0.4f);
+        boolean build = !ok && BuilderActivity.enabled(this) && PcSetup.gameReady(pcDir());
+        play.setText(build ? BuilderActivity.tr(this,"Собрать игру","Build game") : Tr.t("▶  Играть"));
+        play.setEnabled(ok || build);
+        play.setAlpha(ok || build ? 1f : 0.4f);
         int fov = prefs().getInt("fov", 0);
         String lang = prefs().getString("lang", defaultLanguage());
         String name = lang;
         for (String[] l : LANGUAGES) if (l[0].equals(lang)) name = l[1];
         playMeta.setText(ok ? name + Tr.t(" · до ") + prefs().getInt("fps", 62) + Tr.t(" кадров/с · ") + (fov > 0 ? Tr.t("поле зрения ") + fov + "°" : Tr.t("поле зрения как в игре"))
-            : !new File(getApplicationInfo().nativeLibraryDir, "libmepc.so").isFile() && PcSetup.filesReady(pcDir())
+            : !BuilderActivity.library(this).isFile() && PcSetup.filesReady(pcDir())
             // RunnerBuilder copies the game files while it still builds the game's code, then installs
             // the finished app over this one.
             ? Tr.t("Файлы игры на месте. Код игры ещё собирается на компьютере: RunnerBuilder сам установит его, когда закончит.")
             : Tr.t("Не хватает файлов игры — смотрите раздел «Файлы»"));
+        if (ok && BuilderActivity.enabled(this) && !BuilderActivity.buildId(this).equals(prefs().getString("compiledId","")))
+            prefs().edit().putString("compiledId",BuilderActivity.buildId(this)).apply();
+        if (ok && soloMask()!=0) playMeta.append(soloText("\nЧиты включены · достижения отключены","\nCheats enabled · achievements disabled"));
+        if (build && prefs().contains("compiledId")) {
+            boolean same = prefs().getString("compiledId","").split("/")[0].equals(BuilderActivity.buildId(this).split("/")[0]);
+            playMeta.setText(same ? soloText("После обновления пересоберите игру. Готовые модули будут использованы повторно.",
+                "Build game after updating. Cached modules will be reused.") :
+                soloText("После обновления нужна полная пересборка.", "This update requires a full rebuild."));
+        } else if (build) playMeta.setText(BuilderActivity.tr(this,
+            "Первая сборка · нужен интернет · на слабых устройствах более 2 часов\nПодключите питание и оставьте приложение открытым.",
+            "First build · internet required · can take over 2 hours on slower devices\nConnect power and keep the app open."));
         filesText.setText(filesReport());
         if (setup.isBusy()) play.setEnabled(false);
         showAchievements();

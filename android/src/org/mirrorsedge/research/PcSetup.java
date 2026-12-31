@@ -19,14 +19,13 @@ import java.util.*;
 
 /**
  * First-run setup of the PC version: language, the user's own GOG copy, frame limit and resolution.
- * The game copy comes from one ZIP of the installed game or from its folder (the GOG installer only
- * runs on Windows); nothing of it is in the APK. Files with matching size and CRC are
- * skipped, so an interrupted install resumes. Private builds carry
+ * Standalone builds also import verified GOG 41238 installers. ZIP and folder imports
+ * skip completed files on retry. Private builds carry
  * the four runtime DLLs the game copy does not have (assets/pcdeps); the game's own DLLs are
  * rebased here, each result checked against the build the code was lifted from.
  */
 final class PcSetup {
-    static final int PICK_GAME = 30, PICK_ZIP = 31;
+    static final int PICK_GAME = 30, PICK_ZIP = 31, PICK_GOG = 32;
     private static final int WELCOME = 0, DATA = 1, OPTIONS = 2, STEPS = 3;
     /** MirrorsEdge.exe of the supported copy (GOG); the recompiled code matches only it. */
     private static final String EXE_SHA256 = "58de3df21f40e9953e00be92f7749097832bad02e5b657d8485cdb61f360a3dd";
@@ -52,15 +51,20 @@ final class PcSetup {
 
     /** True when everything the runtime opens at the start is in place. */
     static boolean filesReady(File pc) {
+        for (String[] b : BUNDLED) if (!new File(pc, b[1]).isFile()) return false;
+        return gameReady(pc);
+    }
+
+    static boolean gameReady(File pc) {
         if (!new File(pc, "MirrorsEdge/Binaries/MirrorsEdge.exe").isFile() || !new File(pc, "MirrorsEdge/Engine").isDirectory()
             || !new File(pc, "MirrorsEdge/TdGame/CookedPC").isDirectory()) return false;
-        for (String[] b : BUNDLED) if (!new File(pc, b[1]).isFile()) return false;
         for (String[] r : REBASE) if (!new File(pc, "deps/rebased/" + r[0]).isFile()) return false;
         return true;
     }
 
     /** A new APK may be built from other runtime DLLs than the installed ones: the code has to match them. */
     static void refreshBundled(android.content.Context c, File pc) {
+        if (BuilderActivity.enabled(c)) return;
         for (String[] b : BUNDLED) {
             File target = new File(pc, b[1]);
             if (!target.isFile()) continue;
@@ -120,16 +124,20 @@ final class PcSetup {
     private final PcLauncherActivity a;
     private final FrameLayout overlay;
     private int step;
-    private volatile boolean busy;
+    private volatile boolean busy, gogActive, cancelGog;
     private TextView status, progress;
     private LauncherUi.Bar bar;
-    private Btn pick, pickFolder, next;
+    private Btn pick, pickFolder, pickGog, next;
     private String lastStatus = "", lastProgress = "";
     private float lastFraction;
     private long bytesDone, bytesTotal, lastReport;
 
     PcSetup(PcLauncherActivity a) {
         this.a = a;
+        if (BuilderActivity.enabled(a)) {
+            try { if (!importingGog.get()) GogInstaller.recover(a.pcDir()); }
+            catch (IOException e) { lastStatus = e.toString(); }
+        }
         overlay = new FrameLayout(a);
         overlay.setBackgroundColor(BG);
         overlay.setClickable(true);
@@ -206,16 +214,47 @@ final class PcSetup {
         switch (step) {
             case WELCOME:
                 card.addView(kicker(a, Tr.t("MIRROR'S EDGE · ПК-ВЕРСИЯ")), gap(22));
-                card.addView(text(a, Tr.t("Настроим за пару минут"), 26, INK, true), gap(6));
+                card.addView(text(a, BuilderActivity.enabled(a) ? BuilderActivity.tr(a,"Сборка на этом устройстве","Build on this device") : Tr.t("Настроим за пару минут"), 26, INK, true), gap(6));
                 card.addView(body(Tr.t("Приложение запускает ПК-версию игры на Android. Файлы игры берутся из вашей копии GOG, в приложении их нет.")), gap(8));
                 card.addView(row(a, text(a, Tr.t("Язык игры"), 15, INK, false), a.languageBox()), wide(16));
+                if (BuilderActivity.enabled(a)) {
+                    card.addView(body(BuilderActivity.tr(a,
+                        "При первой сборке нужен интернет для загрузки Visual C++ и PhysX с сайтов Microsoft и NVIDIA. После сохранения ZIP или папки игры оставьте ещё 16 ГиБ (21 ГиБ для установщика GOG) для копии игры, компилятора и кеша. Подключите питание.",
+                        "The first build downloads Visual C++ and PhysX from Microsoft and NVIDIA. After saving the ZIP or game folder, allow 16 GiB free (21 GiB for GOG installers) for the game copy, compiler and cache. Connect power.")), gap(10));
+                    card.addView(ghost(a, BuilderActivity.tr(a,"Проверить сборщик","Test compiler"),
+                        v -> a.startActivity(new Intent(a, BuilderActivity.class).putExtra("test",true))), gap(10));
+                }
                 next = cta(a, Tr.t("Далее"), v -> go(DATA));
                 break;
             case DATA:
                 card.addView(kicker(a, Tr.t("ФАЙЛЫ ИГРЫ")), gap(22));
                 card.addView(text(a, Tr.t("Подключите свою копию"), 26, INK, true), gap(6));
-                card.addView(body(Tr.t("Нужен один файл: ZIP-архив папки с вашей игрой из GOG (внутри Binaries, Engine и TdGame). ")
-                    + Tr.t("Приложение само его распакует. Нужно около 12 ГБ свободного места.")), gap(8));
+                if (BuilderActivity.enabled(a)) {
+                    card.addView(body(BuilderActivity.tr(a,
+                        "Выберите папку с установщиком GOG 1.01 JPfix (41238) и всеми тремя .bin. Нужно ещё 21 ГиБ. Для ZIP или распакованной игры нужно 16 ГиБ.",
+                        "Select the folder containing GOG 1.01 JPfix (41238) and all three .bin files. Allow 21 GiB free, or 16 GiB for a ZIP or installed game.")), gap(8));
+                    pickGog = ghost(a, gogLabel(), v -> {
+                        if (gogActive) {
+                            cancelGog = true;
+                            updateData();
+                        } else if (!busy) {
+                            Intent choose = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                            if (new File(a.pcDir(), "MirrorsEdge").exists()) {
+                                new android.app.AlertDialog.Builder(a)
+                                    .setMessage(BuilderActivity.tr(a,
+                                        "После проверки папка игры будет заменена, включая моды. Сохранения в папке user останутся.",
+                                        "After verification the game folder, including mods, will be replaced. Saves in the user folder will stay."))
+                                    .setNegativeButton(android.R.string.cancel, null)
+                                    .setPositiveButton(android.R.string.ok, (dialog, which) -> a.startActivityForResult(choose, PICK_GOG))
+                                    .show();
+                            } else a.startActivityForResult(choose, PICK_GOG);
+                        }
+                    });
+                    card.addView(pickGog, gap(10));
+                } else {
+                    card.addView(body(Tr.t("Нужен один файл: ZIP-архив папки с вашей игрой из GOG (внутри Binaries, Engine и TdGame). ")
+                        + Tr.t("Приложение само его распакует. Нужно около 12 ГБ свободного места.")), gap(8));
+                }
                 pick = cta(a, Tr.t("Выбрать архив игры (.zip)…"), v -> {
                     Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     open.addCategory(Intent.CATEGORY_OPENABLE);
@@ -245,21 +284,33 @@ final class PcSetup {
                 card.addView(row(a, text(a, Tr.t("Лимит кадров"), 15, INK, false),
                     segments(a, fps, current, i -> a.prefs().edit().putInt("fps", PcLauncherActivity.FPS[i]).apply())), wide(12));
                 card.addView(row(a, text(a, Tr.t("Начальное разрешение"), 15, INK, false),
-                    segments(a, PcLauncherActivity.SCALES, a.prefs().getInt("scale", 0), i -> a.prefs().edit().putInt("scale", i).apply())));
+                    segments(a, a.SCALES, a.prefs().getInt("scale", 0), i -> a.prefs().edit().putInt("scale", i).apply())));
                 next = cta(a, Tr.t("Готово"), v -> go(STEPS));
                 break;
         }
         card.addView(next, gap(20));
-        if (step == DATA) next.setVisibility(PcSetup.filesReady(a.pcDir()) ? View.VISIBLE : View.GONE);
+        if (step == DATA) next.setVisibility(imported() ? View.VISIBLE : View.GONE);
+    }
+
+    private boolean imported() {
+        return BuilderActivity.enabled(a) ? gameReady(a.pcDir()) : filesReady(a.pcDir());
+    }
+
+    private String gogLabel() {
+        return BuilderActivity.tr(a,"Папка установщика GOG (.exe + .bin)…","GOG installer folder (.exe + .bin)…");
     }
 
     private void updateData() {
         if (status == null) return;
-        boolean ready = filesReady(a.pcDir());
-        status.setText(busy ? lastStatus : ready ? Tr.t("Файлы игры на месте.") : lastStatus);
+        boolean ready = imported();
+        status.setText(busy || !lastStatus.isEmpty() ? lastStatus : ready ? Tr.t("Файлы игры на месте.") : lastStatus);
         progress.setText(lastProgress);
         bar.set(lastFraction);
         bar.setVisibility(busy || lastFraction > 0 ? View.VISIBLE : View.GONE);
+        if (pickGog != null) {
+            pickGog.setEnabled(!busy || (gogActive && !cancelGog));
+            pickGog.setText(gogActive ? BuilderActivity.tr(a,"Отменить импорт GOG","Cancel GOG import") : gogLabel());
+        }
         pick.setEnabled(!busy);
         pick.setAlpha(busy ? 0.4f : 1f);
         pickFolder.setEnabled(!busy);
@@ -274,11 +325,14 @@ final class PcSetup {
         a.runOnUiThread(this::updateData);
     }
 
-    void picked(Uri uri, boolean zip) {
+    void picked(Uri uri, boolean zip, boolean gog) {
+        if (busy || importingGog.get() || (gog && !BuilderActivity.enabled(a))) return;
+        cancelGog = false;
+        gogActive = gog;
         busy = true;
         a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         say(Tr.t("Проверяю копию игры…"), "", 0);
-        new Thread(() -> install(uri, zip), "pc-install").start();
+        new Thread(() -> install(uri, zip, gog), "pc-install").start();
     }
 
     /** Relative path under the game folder: from the first Binaries/Engine/TdGame component; null if none. */
@@ -651,8 +705,11 @@ final class PcSetup {
             a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             lastStatus = failed == null ? Tr.t("Файлы игры на месте.") : Tr.t("Не получилось: ") + failed + ".";
             lastProgress = failed == null ? "" : Tr.t("Запустите установку на компьютере ещё раз, готовые файлы пропускаются.");
-            updateData();
-            a.refresh();
+            if (failed == null && !testing && imported()) go(STEPS);
+            else {
+                updateData();
+                a.refresh();
+            }
         });
     }
 
@@ -671,7 +728,7 @@ final class PcSetup {
         if (!version.equals(new String(magic, "US-ASCII"))) return false;
         try (ImportFiles transfer = new ImportFiles(testing ? test : pc)) {
             mkdirs(pc);
-            for (String[] b : BUNDLED) {
+            if (!BuilderActivity.enabled(a)) for (String[] b : BUNDLED) {
                 try (InputStream ignored = a.getAssets().open("pcdeps/" + b[0])) { /* present */ }
                 catch (IOException e) { throw new IOException(Tr.t("в этой сборке приложения нет библиотек ПК-версии")); }
             }
@@ -768,17 +825,96 @@ final class PcSetup {
         return n;
     }
 
-    private void install(Uri tree, boolean zip) {
+    private static final java.util.concurrent.atomic.AtomicBoolean importingGog = new java.util.concurrent.atomic.AtomicBoolean();
+
+    private void importGog(Uri tree, File pc, byte[] buf) throws Exception {
+        if (!importingGog.compareAndSet(false, true))
+            throw new IOException(BuilderActivity.tr(a,"Импорт уже идёт","Import already in progress"));
+        try { stageGog(tree, pc, buf); }
+        finally { importingGog.set(false); }
+    }
+
+    private void stageGog(Uri tree, File pc, byte[] buf) throws Exception {
+        Entry[] parts = new Entry[GogInstaller.PARTS.length];
+        List<Entry> top = children(tree, DocumentsContract.getTreeDocumentId(tree));
+        for (int i = 0; i < parts.length; i++) {
+            String name = GogInstaller.PARTS[i];
+            for (Entry e : top) if (!e.dir && name.equalsIgnoreCase(e.name)) {
+                if (parts[i] != null) throw new IOException(BuilderActivity.tr(a,"Дубликат ","Duplicate ") + name);
+                parts[i] = e;
+            }
+            if (parts[i] == null) throw new IOException(BuilderActivity.tr(a,"Не найден ","Missing ") + name);
+            if (parts[i].size >= 0 && parts[i].size != GogInstaller.SIZES[i])
+                throw new IOException(BuilderActivity.tr(a,"Неверный размер ","Unexpected size of ") + name);
+        }
+        GogInstaller.Progress report = new GogInstaller.Progress() {
+            public boolean cancelled() { return cancelGog; }
+            public void update(int part, long bytes, long total) {
+                say(part == 4 ? BuilderActivity.tr(a,"Распаковываю GOG…","Extracting GOG…")
+                    : BuilderActivity.tr(a,"Копирую и проверяю ","Copying and verifying ") + GogInstaller.PARTS[part],
+                    bytes/1048576 + " / " + total/1048576 + " MiB", (float)bytes/total);
+            }
+        };
+        File inputs = new File(a.getNoBackupFilesDir(), "gog-input");
+        File stage = new File(pc, ".gog-stage");
+        File game = new File(stage, "MirrorsEdge");
+        File bin = new File(a.getApplicationInfo().nativeLibraryDir);
+        File links = new File(inputs, "lib");
+        GogInstaller.recover(pc);
+        try {
+            GogInstaller.remove(inputs);
+            GogInstaller.remove(stage);
+            mkdirs(links);
+            mkdirs(game);
+            if (Math.min(inputs.getUsableSpace(), pc.getUsableSpace()) < GogInstaller.required())
+                throw new IOException(BuilderActivity.tr(a,"Освободите 21 ГиБ для GOG","Allow 21 GiB free for GOG"));
+            for (int i = 0; i < parts.length; i++) {
+                report.update(i, 0, GogInstaller.SIZES[i]);
+                GogInstaller.copy(open(tree, parts[i]), inputs, i, report);
+            }
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(a.getAssets().open("inno-links.txt")))) {
+                for (String line; (line = r.readLine()) != null;) {
+                    String[] pair = line.split(" ");
+                    android.system.Os.symlink(new File(bin, pair[1]).getAbsolutePath(), new File(links, pair[0]).getAbsolutePath());
+                }
+            }
+            report.update(4, 0, GogInstaller.OUTPUT);
+            GogInstaller.extract(new File(bin,"librrinnoextract.so"), inputs, game, bin + ":" + links, report);
+            checkExe(new File(game,"Binaries/MirrorsEdge.exe"));
+            finish(stage, buf);
+            if (!gameReady(stage)) throw new IOException("GOG 41238");
+            if (cancelGog) throw new InterruptedIOException();
+            gogActive = false;
+            a.runOnUiThread(this::updateData);
+            mkdirs(new File(pc,"user"));
+            mkdirs(new File(pc,"deps/rebased"));
+            // These DLLs have the same fixed hashes for every supported import.
+            for (String[] row : REBASE) {
+                String path = "deps/rebased/" + row[0];
+                Files.move(new File(stage,path).toPath(), new File(pc,path).toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            GogInstaller.publish(pc, game);
+        } finally {
+            for (File temp : new File[]{inputs, stage}) {
+                try { GogInstaller.remove(temp); }
+                catch (IOException e) { android.util.Log.w("PcSetup","GOG cleanup",e); }
+            }
+        }
+    }
+
+    private void install(Uri tree, boolean zip, boolean gog) {
         String error = null;
         try {
             File pc = a.pcDir();
             mkdirs(pc);
-            for (String[] b : BUNDLED) {
+            if (!BuilderActivity.enabled(a)) for (String[] b : BUNDLED) {
                 try (InputStream in = a.getAssets().open("pcdeps/" + b[0])) { /* present */ }
                 catch (IOException e) { throw new IOException(Tr.t("в этой сборке приложения нет библиотек ПК-версии")); }
             }
             byte[] buf = new byte[1 << 20];
-            try (ImportFiles files = new ImportFiles(pc)) {
+            if (gog) importGog(tree, pc, buf);
+            else try (ImportFiles files = new ImportFiles(pc)) {
                 imports = files;
                 if (zip) unzip(tree, pc);
                 else copyFolder(tree, pc, buf);
@@ -791,10 +927,13 @@ final class PcSetup {
         }
         final String failed = error;
         a.runOnUiThread(() -> {
+            gogActive = false;
             busy = false;
             a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             lastStatus = failed == null ? Tr.t("Файлы игры на месте.") : Tr.t("Не получилось: ") + failed + ".";
-            lastProgress = failed == null ? "" : Tr.t("Можно выбрать файл ещё раз, готовые файлы пропускаются.");
+            if (gog && cancelGog && failed != null)
+                lastStatus = BuilderActivity.tr(a,"Импорт отменён.","Import cancelled.");
+            lastProgress = failed == null || gog ? "" : Tr.t("Можно выбрать файл ещё раз, готовые файлы пропускаются.");
             updateData();
             a.refresh();
         });
@@ -857,7 +996,7 @@ final class PcSetup {
             say(Tr.t("Подготавливаю библиотеки…"), "", 1);
             mkdirs(new File(pc, "deps/rebased"));
             mkdirs(new File(pc, "user"));
-            for (String[] b : BUNDLED) {
+            if (!BuilderActivity.enabled(a)) for (String[] b : BUNDLED) {
                 try (InputStream in = a.getAssets().open("pcdeps/" + b[0]); OutputStream out = new FileOutputStream(new File(pc, b[1]))) {
                     for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
                 }

@@ -23,6 +23,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_metrics import PhaseTimer  # noqa: E402
+import gog_import
 import redist  # noqa: E402
 import remotezip  # noqa: E402
 import selfbuild  # noqa: E402
@@ -46,6 +47,7 @@ HOSTS = {
          "6ab691b7002ff16f153ed020be267d418f436566f58f1d320d41a530505e205c", "android-ndk-r30/",
          r"toolchains/llvm/prebuilt/windows-x86_64/(bin/(clang\.exe|ld\.lld\.exe|libwinpthread-1\.dll|libxml2\.dll)"
          r"|lib/clang/21/include/.*|lib/clang/21/lib/linux/(libclang_rt\.builtins-aarch64-android\.a|aarch64/lib(unwind|atomic)\.a)"
+         r"|sysroot/usr/lib/aarch64-linux-android/(libc\+\+(_static|abi)\.a|29/libc\+\+\.a)"
          r"|sysroot/usr/include/.*|sysroot/usr/lib/aarch64-linux-android/29/(crtbegin_so\.o|crtend_so\.o|lib(c|m|dl|log|android)\.so))"),
     ],
 }
@@ -69,10 +71,10 @@ Mirror's Edge для Android — подготовлено из вашей коп
 1. Скопируйте APK и MirrorsEdge-GOG.zip на устройство, например в папку Download.
 2. Установите APK. Android попросит разрешить установку из этого источника.
 3. Откройте приложение и выберите MirrorsEdge-GOG.zip, когда оно попросит архив игры.
-4. Если игра не запускается или картинка с артефактами, в настройках приложения откройте
-   «Драйвер графики» и выберите ZIP-пакет драйвера для AdrenoTools (например, Turnip).
+4. Начните с системного драйвера. На Mali попробуйте профиль Mali-G57 в настройках графики.
+   Turnip предназначен для совместимых устройств Adreno.
 
-Нужно устройство Android с Vulkan и процессором ARMv8.4 или новее.
+Android 10+, ARM64, Vulkan 1.3. Совместимость зависит от драйвера.
 
 APK и архив содержат данные вашей лицензионной копии игры. Держите их у себя:
 не публикуйте и не передавайте другим людям.
@@ -193,9 +195,20 @@ def ensure_tools(home, accepted):
             shutil.rmtree(os.path.join(tools, name), ignore_errors=True)
     # A folder counts as ready only with the mark of this listing: the full trees of 0.2.x have the
     # same names and proof files, so without the mark they would stay.
-    absent = [t for t in HOSTS[sys.platform]
-              if not (os.path.isfile(os.path.join(tools, t[0], t[1]))
-                      and os.path.isfile(os.path.join(tools, t[0], ".listing-" + t[3][:16])))]
+    def listing_mark(folder, listing):
+        # The NDK subset now includes static libc++ for Shatter.
+        return ".listing-" + listing[:16] + ("-cxx" if folder == "android-ndk" else "")
+
+    def ready(spec):
+        folder, binary, _, listing, *_ = spec
+        root = os.path.join(tools, folder)
+        required = [binary, listing_mark(folder, listing)]
+        if folder == "android-ndk":
+            libs = "toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib/aarch64-linux-android/"
+            required.extend(libs + name for name in ("29/libc++.a", "libc++_static.a", "libc++abi.a"))
+        return all(os.path.isfile(os.path.join(root, item)) for item in required)
+
+    absent = [t for t in HOSTS[sys.platform] if not ready(t)]
     if absent and not accepted:
         stop(t("Для скачивания Android SDK и NDK нужно принять условия Google (--accept-android-terms)."))
     for number, (folder, _, url, listing, inside, keep) in enumerate(absent, 1):
@@ -218,7 +231,7 @@ def ensure_tools(home, accepted):
         partial = target + ".part"
         shutil.rmtree(partial, ignore_errors=True)
         remotezip.fetch(url, choose, partial, listing, progress)
-        open(os.path.join(partial, ".listing-" + listing[:16]), "w").close()
+        open(os.path.join(partial, listing_mark(folder, listing)), "w").close()
         shutil.rmtree(target, ignore_errors=True)
         os.replace(partial, target)
     return tools
@@ -254,13 +267,20 @@ class DeviceJob(threading.Thread):
         self.args, self.home, self.game, self.workspace = args, home, game, workspace
         self.shell, self.key, self.final, self.built = shell, key, final, built
         self.ok = self.ok_build = False
+        self.cpu_ready = threading.Event()
+        self.target = "armv8-a"
 
     def run(self):
         import device
+        device.builder.set_language(self.args.lang)
         device.PREFIX = "[device] "
         try:
             a = self.args
-            adb = device.open_device(self.home, None, a.serial, a.pair, a.code, a.connect)
+            try:
+                adb = device.open_device(self.home, None, a.serial, a.pair, a.code, a.connect)
+                self.target = device.cpu_target(adb)
+            finally:
+                self.cpu_ready.set()
             deps = os.path.join(self.workspace, "work", "pc-deps")
             ready = os.path.join(deps, ".ready")
             while not os.path.exists(ready):  # selfbuild.py makes the libraries in its first seconds
@@ -270,13 +290,13 @@ class DeviceJob(threading.Thread):
             import apk_pack
             first = os.path.join(self.workspace, "RunnerRecompiled-first.apk")
             apk_pack.pack(self.shell, None, deps, self.key, first)
-            device.install(adb, first)
+            device.install(adb, first, self.home, "bootstrap")
             device.send_game(adb, self.game, self.home)
             device.say(t("Копирование закончено, ждёт сборки приложения"))
             self.built.wait()
             if not self.ok_build or not os.path.isfile(self.final):
                 return
-            device.install(adb, self.final)
+            device.install(adb, self.final, self.home, "final")
             device.say(t("Готово: откройте приложение на устройстве"))
             self.ok = True
         except SystemExit:
@@ -315,6 +335,11 @@ def main():
     if not (home.isascii() and HERE.isascii()):  # aapt2 cannot open such paths
         stop(t("Рабочая папка должна быть без русских букв в пути: {home}", home=home))
 
+    with gog_import.source(game, home, download, stage, NEED_FREE_GB << 30) as source:
+        build(args, timer, source, home, out)
+
+
+def build(args, timer, game, home, out):
     stage(t("Проверка файлов игры"))
     check_game(game)
     os.makedirs(out, exist_ok=True)
@@ -333,7 +358,8 @@ def main():
     shell = os.path.join(prebuilt, "RunnerRecompiled-shell.apk")
     # Kept between runs and versions of the program: the lifted code and the compiled objects are
     # reused by content (build_pc_runtime.py), so an update builds in a minute or two.
-    workspace = os.path.join(home, "build")
+    from update_identity import CACHE
+    workspace = os.path.join(home, "build" if CACHE == "arm64-040-2" else "build-" + CACHE)
     # Keep the key of earlier builds (keytool), so that a new APK installs over the old one.
     key = os.path.join(home, "personal-key.p12")
     if not os.path.isfile(key):
@@ -352,7 +378,10 @@ def main():
         device_job = DeviceJob(args, home, game, workspace, shell, key, final, built)
         device_job.start()
     try:
+        # A failed or slow device connection must not block a portable build.
+        target = device_job.target if device_job and device_job.cpu_ready.wait(8) else "armv8-a"
         subprocess.run([sys.executable, "-I", "-X", "utf8", "-u", os.path.join(HERE, "selfbuild.py"), "--game", game,
+                        "--android-cpu", target,
                         *(["--crt", crt] if crt else []), *(["--physx", physx] if physx else []),
                         "--shell", shell,
                         "--toolchain", os.path.join(tools, "llvm-mingw"), "--ndk", os.path.join(tools, "android-ndk"),
@@ -362,18 +391,24 @@ def main():
             device_job.ok_build = True
     finally:
         built.set()
+        if device_job and not device_job.ok_build:
+            device_job.join()
 
     timer.start("output")
     stage(t("Подготовка папки для устройства"))
-    shutil.copyfile(final, os.path.join(out, "RunnerRecompiled-pc-personal.apk"))
-    if device_job:
-        if device_job.is_alive():
-            stage(t("Ожидание копирования на устройство"))
-        timer.start("device wait")
-        device_job.join()
+    try:
+        shutil.copyfile(final, os.path.join(out, "RunnerRecompiled-pc-personal.apk"))
+    finally:
+        if device_job:
+            if device_job.is_alive():
+                stage(t("Ожидание копирования на устройство"))
+            timer.start("device wait")
+            device_job.join()
     if not args.device or args.zip:
         timer.start("game ZIP")
-        zip_game(game, os.path.join(out, "MirrorsEdge-GOG.zip"))
+        archive = os.path.join(out, "MirrorsEdge-GOG.zip")
+        if not (os.path.isfile(archive) and os.path.samefile(args.game, archive)):
+            zip_game(game, archive)
     for name in os.listdir(prebuilt):
         if name.startswith("turnip-") and name.endswith(".zip"):
             shutil.copyfile(os.path.join(prebuilt, name), os.path.join(out, name))
@@ -382,6 +417,7 @@ def main():
     if args.clean_build:
         shutil.rmtree(workspace, ignore_errors=True)
     if device_job and not device_job.ok:
+        print(f"APK_READY {out}", flush=True)
         stop(t("Приложение собрано, но установить его на устройство не удалось (причина выше). "
                "Нажмите «Установить на устройство…», чтобы повторить без новой сборки."))
     timer.start(None)

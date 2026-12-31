@@ -55,7 +55,7 @@ Check
 & "$bt\d8.bat" --lib $android --min-api 26 --output "$build\dex" "$build\classes.jar"
 Check
 # JNI glue (loads libmepc.so when the APK has it; no game code itself).
-& $clang --target=aarch64-linux-android26 -shared -fPIC -O2 '-Wl,-z,max-page-size=16384' (Join-Path $root 'native\pc_jni.c') -o "$build\native\lib\arm64-v8a\libmepcjni.so" -llog -landroid
+& $clang --target=aarch64-linux-android26 -shared -fPIC -O2 '-Wl,-z,max-page-size=16384' (Join-Path $root 'native\pc_jni.c') (Join-Path $root 'native\vulkan_probe.c') -o "$build\native\lib\arm64-v8a\libmepcjni.so" -llog -landroid -ldl
 Check
 # Resources (adaptive launcher icon in res/): compile to flat files, then link with the manifest.
 Remove-Item -Force -ErrorAction SilentlyContinue "$build\res.zip"
@@ -63,7 +63,7 @@ Remove-Item -Force -ErrorAction SilentlyContinue "$build\res.zip"
 Check
 $manifest=$(if ($Manifest) { $Manifest } else { Join-Path $root 'AndroidManifest.xml' })
 $version = Get-Content -Raw -Encoding UTF8 (Join-Path (Split-Path $root -Parent) 'version-pc.json') | ConvertFrom-Json
-& "$bt\aapt2.exe" link "$build\res.zip" -I $android --manifest $manifest --min-sdk-version 26 --target-sdk-version 35 --version-code $version.versionCode --version-name $version.versionName -o "$build\base.apk"
+& "$bt\aapt2.exe" link "$build\res.zip" -A (Join-Path $root 'assets') -I $android --manifest $manifest --min-sdk-version 26 --target-sdk-version 35 --version-code $version.versionCode --version-name $version.versionName -o "$build\base.apk"
 Check
 $nativeLibs = @('lib/arm64-v8a/libmepcjni.so')
 # Earlier extras are not left behind: everything but the libraries below is rebuilt or copied anew.

@@ -2,9 +2,14 @@
   <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
 </p>
 
+**Android 0.5.0 stable** · [Download the standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.0/RunnerBuilder-0.5.0.apk) · [Android setup and build instructions](android/builder/README.md)
+
+Import the installed GOG files as a folder or ZIP, or select the GOG 41238 offline installer folder. The first build downloads
+the required Microsoft and NVIDIA redistributables and compiles locally.
+No PC or Termux is needed for compilation. The Windows workflow is described below.
+
 <p align="center">
-  Download RunnerBuilder · <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Windows x64 (stable)</b></a> ·
-  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.8/RunnerBuilder-0.3.8-2-Windows.exe"><b>Windows preview</b></a> ·
+  <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Windows x64 (stable)</b></a> ·
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-3_amd64.deb"><b>Linux x86_64 (Qt 6 preview)</b></a> ·
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-2-macOS.pkg"><b>macOS (preview)</b></a><br>
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest">Release notes</a> ·
@@ -15,38 +20,32 @@
 
 An unofficial, fan-made static recompilation of the **Windows PC (GOG)** version of
 *Mirror's Edge* (2009) to native **Android ARM64**. No emulator runs at play time: the
-game's x86 code is translated to C ahead of time, on your own PC, from your own copy.
+game's x86 code is translated to C ahead of time, on Android or Windows, from your own copy.
 Windows, Direct3D 9 and the other system services the game expects are provided by a
 runtime in this repository, and the graphics go to Vulkan through DXVK.
 
 **No game files or game code are included or linked.** You need your own copy of the game
 from GOG; other releases do not work.
 
-## Getting it running
+## Windows 0.5.0
 
-The stable Windows download tracks the latest stable release. The Windows preview uses
-[RunnerBuilder 0.3.8](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.3.8). Linux and macOS use the
-[RunnerBuilder 0.3.7 preview](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.3.7).
+Use a Windows x64 PC. Allow 16 GiB free for an installed game folder,
+28 GiB for a ZIP or 37 GiB for the GOG 41238 offline installer folder.
+The initial build needs Internet access for the tools.
 
-On all platforms, start with the **installed Windows GOG game folder** containing
-`Binaries`, `Engine` and `TdGame`. You can copy it from a Windows PC. The GOG installer
-alone won't work. Allow 16 GiB of free space on the computer after installing the tools
-and about 12 GB on Android.
-
-### Windows x64
-
-The first build downloads about 150 MB.
-
-1. Download [RunnerBuilder.exe (stable)](https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe)
-   or [RunnerBuilder 0.3.8-2 (preview)](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.8/RunnerBuilder-0.3.8-2-Windows.exe)
-   for automatic update checks and the **Check** button. Windows may warn you on first launch because the executable is unsigned.
-2. Choose the folder of the installed game, accept the Android SDK terms and press Build.
+1. Download [RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe).
+   It is not signed, so Windows may warn you the first time.
+2. Choose the game folder, the folder containing the setup EXE and three BIN parts, or use **ZIP**. Accept the Android SDK terms and press **Build**.
 3. Choose where it goes: to your device over USB or Wi-Fi debugging, or to a folder only.
    With a device, the game files are copied to it while the app is being built, and the app
    is installed at the end. A first build takes about 5 minutes on a fast PC (up to half an
    hour on a slow one); building again after an update of the program takes a minute or two.
    Without a device you get the APK and `MirrorsEdge-GOG.zip`: copy them to the device,
    install the APK and choose the ZIP in the app. The game needs about 12 GB on the device.
+
+## Linux and macOS previews
+
+Use the installed GOG game folder for the 0.3.7 previews.
 
 ### Linux x86_64
 
@@ -79,13 +78,6 @@ first Linux build to keep the same signing key.
 3. Choose the game and output folders. Select **APK + ZIP** for manual installation or **ADB** for one connected device with USB debugging enabled and authorized.
 4. Approve missing tools in the prompt and leave Terminal open until the build finishes. A full game build on Mac hardware remains unverified.
 
-### Checking for updates
-
-The Windows 0.3.8-2, Linux 0.3.7-3 and macOS 0.3.7-2 previews check GitHub in the
-background for releases with a package for your platform, including previews.
-Click the version to open the release page. Use **Check** on Windows, the refresh icon
-on Linux or **Check for updates** on macOS to check again. No updates are installed automatically.
-
 ### Installing from APK + ZIP
 
 Copy the APK and `MirrorsEdge-GOG.zip` to Android, install the APK, then open the app
@@ -99,9 +91,15 @@ publish or share it.**
 RunnerBuilder is described in [pc/BUILDER.md](pc/BUILDER.md). To do the same by hand, see
 [pc/SELFBUILD.md](pc/SELFBUILD.md).
 
+## Diagnosing APK installation failures
+
+In builds with **Install report**, retry through RunnerBuilder over USB or Wi-Fi. A manual tap on the APK in Android's file manager cannot produce a RunnerBuilder report. If the APK was built successfully, use the install button to retry without recompiling.
+
+When installation fails, **Install report** selects a local `install-*.txt` file in Explorer. It identifies the failed step (bootstrap, final update or standalone install), the Android or ADB error code, available device details and APK checks. The ZIP integrity check does not verify signing certificates. Review the report before attaching it to an issue. Keep the APK, signing key and full console log private. Nothing is sent automatically.
+
 ## Devices
 
-You need Android 10 or newer, Vulkan and an ARMv8.4 CPU.
+You need Android 10 or newer, a 64-bit ARM system and a compatible Vulkan 1.3 driver. For Mali-G57 try the system driver and the optional graphics preset after first launch.
 
 | Device | Chip | Result |
 |---|---|---|

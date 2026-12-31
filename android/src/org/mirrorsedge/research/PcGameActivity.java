@@ -1,6 +1,13 @@
 package org.mirrorsedge.research;
 
 import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.os.IBinder;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.RemoteException;
 import android.hardware.input.InputManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -18,6 +25,7 @@ import android.widget.TextView;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -83,7 +91,8 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
      * (Snapdragon 8 Elite: 6 of 3.53 GHz, without the 2 of 4.32 GHz). There the game kept 62 fps and drew
      * about 2.5 W less when hot. 0 leaves everything as it is.
      */
-    private static int economyMask() {
+    private int renderMask;
+    private int economyMask() {
         int[] freq = new int[16];
         int top = 0;
         for (int i = 0; i < freq.length; i++) {
@@ -100,7 +109,27 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             if (freq[i] == next && next > 0) nextCount++;
             if (freq[i] > 0 && freq[i] < top) mask |= 1 << i;
         }
-        return nextCount >= 4 ? mask : 0;
+        // Frequency alone cannot distinguish efficiency cores from a second
+        // performance cluster. On Helio G100 the A55s are 2 GHz but only
+        // 348/1024 capacity. Leave scheduling to Android if in doubt.
+        if (nextCount < 4) return 0;
+        int fastest = 0, second = Integer.MAX_VALUE;
+        for (int i = 0; i < freq.length; i++) {
+            if (freq[i] == 0) continue;
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(
+                    "/sys/devices/system/cpu/cpu" + i + "/cpu_capacity"))) {
+                int capacity = Integer.parseInt(r.readLine().trim());
+                if (freq[i] == top) fastest = Math.max(fastest, capacity);
+                if (freq[i] == next) second = Math.min(second, capacity);
+            } catch (Exception e) { return 0; }
+        }
+        if (fastest > 0 && second * 4 >= fastest * 3) return mask;
+        if (second > 0 && second * 2 < fastest) {
+            int big = 0;
+            for (int i = 0; i < freq.length; i++) if (freq[i] == top) big |= 1 << i;
+            if (Integer.bitCount(big) >= 2) renderMask = big;
+        }
+        return 0;
     }
 
     /** Diagnostics, env ME_PC_AB=delay/phase/ff,3f (seconds, hex CPU masks): alternates the masks and logs battery power. */
@@ -230,6 +259,8 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         view.getHolder().addCallback(this);
         root.addView(view);
         touchPad = new TouchPad(this, touchInput);
+        if (getSharedPreferences("pc", MODE_PRIVATE).getInt("scale", 0) == 4)
+            touchPad.setDragInterval(66);
         touchPad.enableTurn(PcGameActivity::nativeTurn);
         touchPad.setVisibility(View.GONE);  // updateDevices() shows it when no pad or keyboard is connected
         root.addView(touchPad, new FrameLayout.LayoutParams(-1, -1));
@@ -248,12 +279,133 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             message(Tr.t("Нет libmepcjni.so: ") + e);
             return;
         }
+        if (started) start();
+        else checkVulkan();
+    }
+
+    private boolean bound, resumed, pendingStart;
+    private final List<String> driverEnv = new ArrayList<>();
+    private int sampleMask;
+    private final Runnable timeout = () -> completeCheck("Vulkan timeout");
+
+    private final ServiceConnection probe = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+            Message request = Message.obtain();
+            Bundle config = new Bundle();
+            for (String item : driverEnv) {
+                int eq = item.indexOf('=');
+                if (eq > 0) config.putString(item.substring(0, eq), item.substring(eq + 1));
+            }
+            request.setData(config);
+            request.replyTo = new Messenger(new Handler(Looper.getMainLooper(), reply -> {
+                sampleMask = reply.getData().getInt("sampleMask");
+                completeCheck(reply.getData().getString("error"));
+                return true;
+            }));
+            try { new Messenger(binder).send(request); }
+            catch (RemoteException e) { completeCheck(e.toString()); }
+        }
+        @Override public void onServiceDisconnected(ComponentName name) { completeCheck("Vulkan driver process exited"); }
+        @Override public void onBindingDied(ComponentName name) { completeCheck("Vulkan service disconnected"); }
+        @Override public void onNullBinding(ComponentName name) { completeCheck("Vulkan service unavailable"); }
+    };
+
+    private void checkVulkan() {
+        if (!getIntent().hasExtra("env")) {
+            String driver = GpuDriver.env(this, getSharedPreferences("pc", MODE_PRIVATE)).trim();
+            if (!driver.isEmpty()) {
+                driverEnv.addAll(java.util.Arrays.asList(driver.split(" ")));
+                driverEnv.add("ME_NATIVE_LIB_DIR=" + getApplicationInfo().nativeLibraryDir);
+            }
+        }
+        for (String key : new String[] {"env", "envAdd"}) {
+            String extra = getIntent().getStringExtra(key);
+            if (extra != null) for (String item : extra.trim().split("\\s+"))
+                if (item.contains("=")) driverEnv.add(item);
+        }
+        message(Tr.t("Проверка Vulkan…"));
+        probeStart = android.os.SystemClock.elapsedRealtime();
+        recordProbe("pending");
+        bound = bindService(new Intent(this, VulkanCheck.class), probe, BIND_AUTO_CREATE);
+        if (bound) handler.postDelayed(timeout, 15000);
+        else showDriverError("Vulkan service unavailable");
+    }
+
+    private void releaseProbe() {
+        handler.removeCallbacks(timeout);
+        if (bound) unbindService(probe);
+        bound = false;
+    }
+
+    private void completeCheck(String error) {
+        if (!bound) return;
+        releaseProbe();
+        if (isFinishing() || isDestroyed()) return;
+        if (error != null) { showDriverError(error); return; }
+        recordProbe("passed");
+        status.setVisibility(View.GONE);
+        pendingStart = true;
+        if (resumed) launchChecked();
+    }
+
+    private long probeStart;
+
+    private String recordProbe(String result) {
+        android.content.SharedPreferences prefs = getSharedPreferences("pc", MODE_PRIVATE);
+        GpuDriver.Info driver = GpuDriver.current(this, prefs);
+        String label = driver == null ? "System" : driver.label();
+        String report = "RunnerBuilder " + SessionLog.version(this) + "\n"
+            + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+            + " / Android " + android.os.Build.VERSION.RELEASE + "\n"
+            + "Driver: " + label + "\n"
+            + "Framebuffer sample mask: " + sampleMask + "\n"
+            + "TU_DEBUG=sysmem: " + driverEnv.contains("TU_DEBUG=sysmem") + "\n"
+            + "Vulkan: " + result + "\n"
+            + "Elapsed ms: " + (android.os.SystemClock.elapsedRealtime() - probeStart) + "\n";
+        // Keep the system and custom attempts separately for Settings > Send logs.
+        try {
+            File dir = pcDir();
+            dir.mkdirs();
+            File target = new File(dir, driver == null ? "vulkan-system.log" : "vulkan-custom.log");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(target)) {
+                out.write(report.getBytes("UTF-8"));
+            }
+        } catch (Exception e) { Log.w(TAG, "Cannot save Vulkan report", e); }
+        return report;
+    }
+
+    private void showDriverError(String error) {
+        String report = recordProbe(error);
+        Log.e(TAG, "Vulkan preflight: " + error);
+        status.setVisibility(View.GONE);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle(Tr.t("Не удалось запустить DXVK"))
+            .setMessage(report + "\n" + BuilderActivity.tr(this,
+                "Сохраните отчёт через «Настройки» → «Отправить логи». Для сравнения проверьте системный драйвер.",
+                "Use Settings → Send logs to save a report. If using a custom driver, try the system driver for comparison."))
+            .setNeutralButton(BuilderActivity.tr(this,"Скопировать","Copy report"), (dialog, which) -> {
+                android.content.ClipboardManager clipboard = getSystemService(android.content.ClipboardManager.class);
+                if (clipboard != null) clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Vulkan", report));
+                finish();
+            })
+            .setPositiveButton(Tr.t("Понятно"), (dialog, which) -> finish())
+            .setOnCancelListener(dialog -> finish()).show();
+    }
+
+    private void launchChecked() {
+        pendingStart = false;
         start();
+        updateDevices();
+    }
+
+    @Override protected void onDestroy() {
+        releaseProbe();
+        super.onDestroy();
     }
 
     // Share of the screen's pixels on each side: the same steps as the modes of the Android WSI
     // (pc/dxvk), rounded down to 8 (the game's buffers are aligned to 8; other sizes draw no world).
-    private static final int[][] SCALES = {{2, 3}, {3, 4}, {1, 1}, {1, 2}};
+    private static final int[][] SCALES = {{2, 3}, {3, 4}, {1, 1}, {1, 2}, {2, 5}};
 
     private File pcDir() { return new File(getExternalFilesDir(null), "pc"); }
 
@@ -286,40 +438,74 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         return new File(user, "other/C/Documents and Settings/Runner/My Documents/EA Games/Mirror's Edge/TdGame/Config/TdEngine.ini");
     }
 
+    private boolean unsupportedMsaa(String value) {
+        if (sampleMask == 0 || value == null) return false;
+        try {
+            int samples = Integer.parseInt(value.trim());
+            return samples > 1 && (Integer.bitCount(samples) != 1 || (sampleMask & samples) == 0);
+        } catch (NumberFormatException ignored) { return false; }
+    }
+
     static void setIni(File ini, String section, String key, String value) {
         try {
-            byte[] raw = Files.readAllBytes(ini.toPath());
-            boolean utf16 = raw.length >= 2 && (raw[0] & 0xFF) == 0xFF && (raw[1] & 0xFF) == 0xFE;
-            Charset cs = utf16 ? StandardCharsets.UTF_16LE : StandardCharsets.UTF_8;
-            String text = new String(raw, utf16 ? 2 : 0, raw.length - (utf16 ? 2 : 0), cs);
-            String nl = text.contains("\r\n") ? "\r\n" : "\n";
-            List<String> lines = new ArrayList<>(java.util.Arrays.asList(text.split("\\r?\\n", -1)));
-            int start = -1, end = lines.size();
-            for (int i = 0; i < lines.size(); i++) {
-                String l = lines.get(i).trim();
-                if (start < 0 && l.equalsIgnoreCase("[" + section + "]")) start = i;
-                else if (start >= 0 && l.startsWith("[")) { end = i; break; }
-            }
-            if (start < 0) return;  // no such section: leave the file alone
-            boolean set = false;
-            for (int i = start + 1; i < end; i++)
-                if (lines.get(i).regionMatches(true, 0, key + "=", 0, key.length() + 1)) { lines.set(i, key + "=" + value); set = true; }
-            if (!set) lines.add(start + 1, key + "=" + value);
-            byte[] body = String.join(nl, lines).getBytes(cs);
-            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-            if (utf16) { out.write(0xFF); out.write(0xFE); }
-            out.write(body, 0, body.length);
-            Files.write(ini.toPath(), out.toByteArray());
+            updateIni(ini, section, java.util.Collections.singletonMap(key, value));
         } catch (java.io.IOException e) {
             Log.w(TAG, "ini " + ini + ": " + e);
         }
     }
 
-    /**
-     * First run only: the game writes its settings within seconds, with its lowest preset, and keeps those
-     * in memory. Once the file is there the preset goes into it and the game starts again to read it.
-     */
-    private void watchFirstRun(File ini, File pc, int resX, int resY) {
+    private static void updateIni(File ini, String section, Map<String, String> changes) throws java.io.IOException {
+        byte[] raw = Files.readAllBytes(ini.toPath());
+        boolean utf16 = raw.length >= 2 && (raw[0] & 0xFF) == 0xFF && (raw[1] & 0xFF) == 0xFE;
+        Charset cs = utf16 ? StandardCharsets.UTF_16LE : StandardCharsets.UTF_8;
+        String text = new String(raw, utf16 ? 2 : 0, raw.length - (utf16 ? 2 : 0), cs);
+        String nl = text.contains("\r\n") ? "\r\n" : "\n";
+        List<String> lines = new ArrayList<>(java.util.Arrays.asList(text.split("\\r?\\n", -1)));
+        int start = -1, end = lines.size();
+        for (int i = 0; i < lines.size(); i++) {
+            String l = lines.get(i).trim();
+            if (start < 0 && l.equalsIgnoreCase("[" + section + "]")) start = i;
+            else if (start >= 0 && l.startsWith("[")) { end = i; break; }
+        }
+        if (start < 0) return;  // no such section: leave the file alone
+        Map<String, String> pending = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        pending.putAll(changes);
+        for (int i = start + 1; i < end; i++) {
+            String line = lines.get(i);
+            int eq = line.indexOf('=');
+            if (eq <= 0) continue;
+            String key = line.substring(0, eq);
+            String value = pending.remove(key);
+            if (value != null) lines.set(i, key + "=" + value);
+        }
+        for (Map.Entry<String, String> e : pending.entrySet())
+            lines.add(start + 1, e.getKey() + "=" + e.getValue());
+        byte[] body = String.join(nl, lines).getBytes(cs);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        if (utf16) { out.write(0xFF); out.write(0xFE); }
+        out.write(body, 0, body.length);
+        File tmp = File.createTempFile("settings", ".tmp", ini.getParentFile());
+        try {
+            Files.write(tmp.toPath(), out.toByteArray());
+            Files.move(tmp.toPath(), ini.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally { tmp.delete(); }
+    }
+
+    // UE3 records these two config timestamps in seconds. A new USB import
+    // can trigger hardware detection even with an existing user profile.
+    private static boolean currentConfig(File pc, Map<String, String> version) {
+        try {
+            long base = new File(pc, "MirrorsEdge/Engine/Config/BaseEngine.ini").lastModified() / 1000;
+            long game = new File(pc, "MirrorsEdge/TdGame/Config/DefaultEngine.ini").lastModified() / 1000;
+            return base > 0 && game > 0 && version.containsKey("0") && version.containsKey("1")
+                && Double.parseDouble(version.get("0")) == base && Double.parseDouble(version.get("1")) == game;
+        } catch (NumberFormatException ignored) { return false; }
+    }
+
+    // Restart once after auto-detection. Keep the newly generated IniVersion
+    // and AppCompat sections so subsequent launches respect in-game edits.
+    private void watchFirstRun(File ini, File pc, int resX, int resY, Map<String, String> saved) {
         Thread t = new Thread(() -> {
             try {
                 for (int i = 0; i < 600; i++) {
@@ -327,11 +513,21 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                     if (!ini.isFile()) continue;
                     String text = new String(Files.readAllBytes(ini.toPath()), StandardCharsets.ISO_8859_1).replace("\0", "");
                     if (!text.contains("CompatLevelComposite") || !text.contains("ResX=")) continue;
+                    if (saved != null && !currentConfig(pc, PcLauncherActivity.iniSection(ini, "IniVersion"))) continue;
                     Thread.sleep(1000);  // the game may still be finishing this write
-                    for (String item : PcSetup.firstRunPreset(pc, resX, resY)) {
-                        String[] kv = item.split("=", 2);
-                        setIni(ini, "SystemSettings", kv[0], kv[1]);
+                    if (isFinishing() || isDestroyed()) return;
+                    Map<String, String> preset = new java.util.LinkedHashMap<>();
+                    if (saved != null) {
+                        preset.putAll(saved);
+                    } else {
+                        for (String item : PcSetup.firstRunPreset(pc, resX, resY)) {
+                            String[] kv = item.split("=", 2);
+                            preset.put(kv[0], kv[1]);
+                        }
                     }
+                    if (unsupportedMsaa(preset.get("MaxMultisamples"))) preset.put("MaxMultisamples", "1");
+                    updateIni(ini, "SystemSettings", preset);
+                    Log.i(TAG, saved == null ? "Applied first-run preset" : "Restored graphics after UE3 config regeneration");
                     startActivity(new android.content.Intent(this, PcGameActivity.class)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK));
                     Runtime.getRuntime().exit(0);
@@ -376,32 +572,45 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         File pc = pcDir();
         logPreviousDxvk(new File(pc, "app_process64_d3d9.log"));  // before the new run truncates it
         File game = new File(pc, "MirrorsEdge"), deps = new File(pc, "deps"), user = new File(pc, "user");
-        File library = new File(getApplicationInfo().nativeLibraryDir, "libmepc.so");
+        File library = BuilderActivity.library(this);
         if (!library.isFile()) { message(Tr.t("Это APK без ПК-версии (нет libmepc.so).")); return; }
         if (!new File(game, "Binaries").isDirectory()) { message(Tr.t("Нет копии игры: ") + game + "/Binaries"); return; }
         if (!new File(deps, "msvcr80.dll").isFile()) { message(Tr.t("Нет библиотек: ") + deps); return; }
         user.mkdirs();
         List<String> env = new ArrayList<>();
         env.add("ME_PC_LOG_PATH=" + new File(pc, "pc-runtime.log"));
-        env.add("ME_PC_ACH_PATH=" + new File(pc, "achievements.txt"));
+        env.add("DXVK_SHADER_CACHE_PATH=" + new File(getCacheDir(), "dxvk"));
+        int solo = getIntent().getIntExtra("soloMask", 0) & 15;
+        if (solo != 0) env.add("ME_PC_SOLO=" + solo);
+        else env.add("ME_PC_ACH_PATH=" + new File(pc, "achievements.txt"));
         if (!getIntent().hasExtra("env")) {
             android.content.SharedPreferences prefs = getSharedPreferences("pc", MODE_PRIVATE);
             File ini = new File(user, "other/C/Documents and Settings/Runner/My Documents/EA Games/Mirror's Edge/TdGame/Config/TdEngine.ini");
+            String language = prefs.getString("lang", PcLauncherActivity.defaultLanguage());
+            String frameRate = String.valueOf(prefs.getInt("fps", 62));
+            // UE3 can regenerate an existing INI when imported base files have new timestamps.
+            String overrides = "ME_PC_INI_SET=Engine.Engine|Language=" + language
+                + ";Engine.GameEngine|MaxSmoothedFrameRate=" + frameRate;
+            // UE3 assumes 2x is supported and dereferences the failed depth surface on Mali-G57.
+            String msaa = ini.isFile() ? PcLauncherActivity.iniSection(ini, "SystemSettings").get("MaxMultisamples") : null;
+            if (unsupportedMsaa(msaa == null ? "2" : msaa)) {
+                Log.i(TAG, "Unsupported MSAA " + msaa + ", falling back to 1x");
+                overrides += ";SystemSettings|MaxMultisamples=1";
+                if (ini.isFile()) setIni(ini, "SystemSettings", "MaxMultisamples", "1");
+            }
             if (!ini.isFile()) {
-                // First run: the game writes this file itself; the runtime changes these keys in it.
                 android.graphics.Point real = new android.graphics.Point();
                 getWindowManager().getDefaultDisplay().getRealSize(real);
                 int scale = prefs.getInt("scale", 0);
                 int[] sc = SCALES[scale];
                 int w = Math.max(real.x, real.y), h = Math.min(real.x, real.y);
-                env.add("ME_PC_INI_SET=Engine.Engine|Language=" + prefs.getString("lang", PcLauncherActivity.defaultLanguage())
-                    + ";Engine.GameEngine|MaxSmoothedFrameRate=" + prefs.getInt("fps", 62)
-                    + ";SystemSettings|ResX=" + ((w * sc[0] / sc[1]) & ~7) + ";SystemSettings|ResY=" + ((h * sc[0] / sc[1]) & ~7));
+                env.add(overrides + ";SystemSettings|ResX=" + ((w * sc[0] / sc[1]) & ~7) + ";SystemSettings|ResY=" + ((h * sc[0] / sc[1]) & ~7));
                 final int presetX = (w * sc[0] / sc[1]) & ~7, presetY = (h * sc[0] / sc[1]) & ~7;
-                watchFirstRun(ini, pc, presetX, presetY);
+                watchFirstRun(ini, pc, presetX, presetY, null);
             } else {
-                setIni(ini, "Engine.Engine", "Language", prefs.getString("lang", PcLauncherActivity.defaultLanguage()));
-                setIni(ini, "Engine.GameEngine", "MaxSmoothedFrameRate", String.valueOf(prefs.getInt("fps", 62)));
+                env.add(overrides);
+                setIni(ini, "Engine.Engine", "Language", language);
+                setIni(ini, "Engine.GameEngine", "MaxSmoothedFrameRate", frameRate);
                 // Only when the choice here changed: the game's own Options > Video keeps its resolution.
                 int scale = prefs.getInt("scale", 0);
                 if (prefs.getInt("scaleApplied", -1) != scale) {
@@ -415,17 +624,33 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 }
             }
             if (prefs.getInt("fov", 0) > 0) env.add("ME_PC_FOV=" + prefs.getInt("fov", 0));
+            if (ini.isFile() && prefs.contains("pendingPhysX")) {
+                setIni(ini, "SystemSettings", "PhysXEnhanced", prefs.getBoolean("pendingPhysX", false) ? "True" : "False");
+                prefs.edit().remove("pendingPhysX").commit();
+            }
+            if (ini.isFile() && !currentConfig(pc, PcLauncherActivity.iniSection(ini, "IniVersion"))) {
+                Map<String, String> saved = PcLauncherActivity.iniSection(ini, "SystemSettings");
+                if (!saved.isEmpty()) watchFirstRun(ini, pc, 0, 0, saved);
+            }
+            boolean fluid = prefs.getBoolean("shatterFluid", true);
+            boolean cloth = prefs.getBoolean("shatterCloth", true);
+            if (prefs.getBoolean("shatter", false) && (fluid || cloth)) {
+                env.add("ME_PC_SHATTER=1");
+                if (!fluid) env.add("PXSHIM_FLUID=off");
+                if (!cloth) env.add("PXSHIM_CLOTH=0");
+                int workers = prefs.getInt("shatterThreads", 0);
+                if (workers >= 1 && workers <= 4) env.add("PXSHIM_THREADS=" + workers);
+            }
+            if (prefs.getBoolean("physicsStats", false)) {
+                env.add("ME_PC_SHATTER_STATS=1");
+                env.add("ME_PC_PHYS=log");
+            }
             env.add("ME_PC_CPUS=" + prefs.getInt("cpus", 4));
             env.add("ME_PC_FILL_SCREEN=1");
             int upscaler = prefs.getInt("upscaler", 0);
             if (upscaler > 0) env.add("ME_PC_UPSCALER=" + (upscaler == 1 ? "fsr" : "sgsr"));
             GpuDriver.Info gpu = GpuDriver.current(this, prefs);
             env.add("ME_PC_PIPELINE_CACHE=" + new File(pc, "pipeline-" + (gpu == null ? "system" : gpu.folder) + ".cache"));
-            String driver = GpuDriver.env(this, prefs).trim();
-            if (!driver.isEmpty()) {
-                env.addAll(java.util.Arrays.asList(driver.split(" ")));
-                env.add("ME_NATIVE_LIB_DIR=" + getApplicationInfo().nativeLibraryDir);
-            }
             if (prefs.getInt("intro", 0) == 1) env.add("ME_PC_NO_INTRO=1");
             // Button strings are read at start: the pad connected now decides them.
             for (int id : InputDevice.getDeviceIds()) {
@@ -450,19 +675,17 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 if (kv.length == 2) setIni(systemIni, "SystemSettings", kv[0], kv[1]);
             }
         logSystemSettings(systemIni);
-        // "env" replaces the launcher's settings (adb tests); "envAdd" keeps them and adds variables
-        // (diagnostics during normal play, e.g. ME_PC_HITCH=1).
-        for (String key : new String[] {"env", "envAdd"}) {
-            String extra = getIntent().getStringExtra(key);
-            if (extra != null) for (String item : extra.trim().split("\\s+")) if (item.contains("=")) env.add(item);
-        }
+        // Use the same driver and adb overrides that the probe checked.
+        env.addAll(driverEnv);
         for (String item : env) if (item.startsWith("ME_PC_TOUCH=")) touchMode = item.endsWith("=1") ? 1 : 0;
         for (String item : env) if (item.startsWith("ME_PC_AB=")) powerLog(item.substring(9));
         String[] args = {new File(game, "Binaries").getPath(), deps.getPath(), user.getPath()};
+        int cpus = economyMask();
+        if (renderMask != 0 && getSharedPreferences("pc", MODE_PRIVATE).getInt("scale", 0) == 4)
+            env.add("ME_PC_RENDER_MASK=" + renderMask);
         started = nativeStart(library.getPath(), args, env.toArray(new String[0]));
         updateAudioRoute();
-        int cpus = started ? economyMask() : 0;
-        if (cpus != 0) Log.i(TAG, "cpu mask " + Integer.toHexString(cpus) + ", threads " + nativeCpuMask(cpus));
+        if (started && cpus != 0) Log.i(TAG, "cpu mask " + Integer.toHexString(cpus) + ", threads " + nativeCpuMask(cpus));
         if (!started) message(Tr.t("Не удалось запустить libmepc.so (см. logcat, тег me_pc_jni)"));
         Log.i(TAG, "started " + started + " with " + env);
     }
@@ -473,6 +696,8 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
+        if (pendingStart) launchChecked();
         hideSystemBars();
         ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(inputListener, null);
         ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).registerAudioDeviceCallback(audioDevices, handler);
@@ -482,6 +707,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         if (started) nativeSetForeground(true);
     }
     @Override protected void onPause() {
+        resumed = false;
         super.onPause();
         ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(inputListener);
         ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).unregisterAudioDeviceCallback(audioDevices);
