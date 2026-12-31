@@ -1,6 +1,6 @@
 {
-  "versionCode": 22,
-  "versionName": "0.4.3",
-  "notes": "Update test. Reuse the compiled game from 0.4.2.",
-  "notesRu": "Проверка обновления с сохранением сборки игры из 0.4.2."
+  "versionCode": 24,
+  "versionName": "0.4.4",
+  "notes": "Launcher language fix and Vulkan startup reports.",
+  "notesRu": "Исправление языка лаунчера и отчёты о запуске Vulkan."
 }

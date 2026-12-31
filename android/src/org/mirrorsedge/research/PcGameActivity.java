@@ -298,6 +298,8 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 if (item.contains("=")) driverEnv.add(item);
         }
         message(Tr.t("Проверка Vulkan…"));
+        probeStart = android.os.SystemClock.elapsedRealtime();
+        recordProbe("pending");
         bound = bindService(new Intent(this, VulkanCheck.class), probe, BIND_AUTO_CREATE);
         if (bound) handler.postDelayed(timeout, 15000);
         else showDriverError("Vulkan service unavailable");
@@ -314,17 +316,51 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         releaseProbe();
         if (isFinishing() || isDestroyed()) return;
         if (error != null) { showDriverError(error); return; }
+        recordProbe("passed");
         status.setVisibility(View.GONE);
         pendingStart = true;
         if (resumed) launchChecked();
     }
 
+    private long probeStart;
+
+    private String recordProbe(String result) {
+        android.content.SharedPreferences prefs = getSharedPreferences("pc", MODE_PRIVATE);
+        GpuDriver.Info driver = GpuDriver.current(this, prefs);
+        String label = driver == null ? "System" : driver.label();
+        String report = "RunnerBuilder " + SessionLog.version(this) + "\n"
+            + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+            + " / Android " + android.os.Build.VERSION.RELEASE + "\n"
+            + "Driver: " + label + "\n"
+            + "TU_DEBUG=sysmem: " + driverEnv.contains("TU_DEBUG=sysmem") + "\n"
+            + "Vulkan: " + result + "\n"
+            + "Elapsed ms: " + (android.os.SystemClock.elapsedRealtime() - probeStart) + "\n";
+        // Keep the system and custom attempts separately for Settings > Send logs.
+        try {
+            File dir = pcDir();
+            dir.mkdirs();
+            File target = new File(dir, driver == null ? "vulkan-system.log" : "vulkan-custom.log");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(target)) {
+                out.write(report.getBytes("UTF-8"));
+            }
+        } catch (Exception e) { Log.w(TAG, "Cannot save Vulkan report", e); }
+        return report;
+    }
+
     private void showDriverError(String error) {
+        String report = recordProbe(error);
         Log.e(TAG, "Vulkan preflight: " + error);
         status.setVisibility(View.GONE);
         new android.app.AlertDialog.Builder(this)
             .setTitle(Tr.t("Не удалось запустить DXVK"))
-            .setMessage(error + "\n\n" + Tr.t("Проверьте драйвер Vulkan в настройках. Для Adreno можно попробовать совместимый драйвер Turnip."))
+            .setMessage(report + "\n" + BuilderActivity.tr(this,
+                "Сохраните отчёт через «Настройки» → «Отправить логи». Для сравнения проверьте системный драйвер.",
+                "Use Settings → Send logs to save a report. If using a custom driver, try the system driver for comparison."))
+            .setNeutralButton(BuilderActivity.tr(this,"Скопировать","Copy report"), (dialog, which) -> {
+                android.content.ClipboardManager clipboard = getSystemService(android.content.ClipboardManager.class);
+                if (clipboard != null) clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Vulkan", report));
+                finish();
+            })
             .setPositiveButton(Tr.t("Понятно"), (dialog, which) -> finish())
             .setOnCancelListener(dialog -> finish()).show();
     }

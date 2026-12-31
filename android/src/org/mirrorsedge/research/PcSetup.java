@@ -216,8 +216,8 @@ final class PcSetup {
                 card.addView(row(a, text(a, Tr.t("Язык игры"), 15, INK, false), a.languageBox()), wide(16));
                 if (BuilderActivity.enabled(a)) {
                     card.addView(body(BuilderActivity.tr(a,
-                        "При первой сборке нужен интернет для загрузки Visual C++ и PhysX с сайтов Microsoft и NVIDIA. Оставьте 16 ГиБ свободного места сверх архива и подключите питание.",
-                        "The first build downloads Visual C++ and PhysX from Microsoft and NVIDIA. Allow 16 GiB free in addition to the archive and connect power.")), gap(10));
+                        "При первой сборке нужен интернет для загрузки Visual C++ и PhysX с сайтов Microsoft и NVIDIA. После сохранения ZIP или папки игры оставьте ещё 16 ГиБ для копии игры, компилятора и кеша. Подключите питание.",
+                        "The first build downloads Visual C++ and PhysX from Microsoft and NVIDIA. After saving the ZIP or game folder, allow 16 GiB free for the game copy, compiler and cache. Connect power.")), gap(10));
                     card.addView(ghost(a, BuilderActivity.tr(a,"Проверить сборщик","Test compiler"),
                         v -> a.startActivity(new Intent(a, BuilderActivity.class).putExtra("test",true))), gap(10));
                 }
@@ -257,7 +257,7 @@ final class PcSetup {
                 card.addView(row(a, text(a, Tr.t("Лимит кадров"), 15, INK, false),
                     segments(a, fps, current, i -> a.prefs().edit().putInt("fps", PcLauncherActivity.FPS[i]).apply())), wide(12));
                 card.addView(row(a, text(a, Tr.t("Начальное разрешение"), 15, INK, false),
-                    segments(a, PcLauncherActivity.SCALES, a.prefs().getInt("scale", 0), i -> a.prefs().edit().putInt("scale", i).apply())));
+                    segments(a, a.SCALES, a.prefs().getInt("scale", 0), i -> a.prefs().edit().putInt("scale", i).apply())));
                 next = cta(a, Tr.t("Готово"), v -> go(STEPS));
                 break;
         }

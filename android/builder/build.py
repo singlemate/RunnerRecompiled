@@ -18,7 +18,7 @@ def run(*args):
 
 
 def build(a, temp, desktop=False):
-    version = json.loads((ANDROID.parent/"version-pc.json").read_text())
+    version = json.loads((ANDROID.parent/"version-pc.json").read_text(encoding="utf-8"))
     manifest = (ANDROID/"AndroidManifest.xml").read_text(encoding="utf-8")
     manifest = manifest.replace(APP+".logs", MOBILE+".logs")
     manifest = manifest.replace("Mirror's Edge (PC)", "RunnerBuilder "+version["versionName"])

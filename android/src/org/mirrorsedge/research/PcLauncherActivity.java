@@ -21,16 +21,16 @@ import java.util.*;
  * The settings live in the preferences file "pc"; PcGameActivity reads them at the start.
  */
 public class PcLauncherActivity extends Activity {
-    private static final String[] PAGES = {Tr.t("Играть"), Tr.t("Настройки"), Tr.t("Достижения"), Tr.t("Файлы")};
+    private final String[] PAGES = {Tr.t("Играть"), Tr.t("Настройки"), Tr.t("Достижения"), Tr.t("Файлы")};
     static final String[][] LANGUAGES = {{"int", "English"}, {"rus", "Русский"}, {"deu", "Deutsch"},
         {"fra", "Français"}, {"ita", "Italiano"}, {"esn", "Español"}, {"pol", "Polski"}, {"cze", "Čeština"},
         {"hun", "Magyar"}, {"por", "Português"}, {"jpn", "日本語"}, {"kor", "한국어"}, {"chs", "简体中文"}, {"cht", "繁體中文"}};
     static final int[] FPS = {30, 62, 90, 120};
     static final int[] CPUS = {1, 2, 4};
-    static final String[] SCALES = {"2/3", "3/4", Tr.t("Полное"), "1/2"};
-    private static final String[] TOUCH = {Tr.t("Авто"), Tr.t("Всегда"), Tr.t("Нет")};
+    final String[] SCALES = {"2/3", "3/4", Tr.t("Полное"), "1/2"};
+    private final String[] TOUCH = {Tr.t("Авто"), Tr.t("Всегда"), Tr.t("Нет")};
     /** ETdAchievements in the order of the game; the wording is ours, the PC game has no such texts. */
-    private static final String[][] ACHIEVEMENTS = {
+    private final String[][] ACHIEVEMENTS = {
         {"1", Tr.t("Глава 1"), Tr.t("Пройти главу 1")}, {"2", Tr.t("Глава 2"), Tr.t("Пройти главу 2")}, {"3", Tr.t("Глава 3"), Tr.t("Пройти главу 3")},
         {"4", Tr.t("Глава 4"), Tr.t("Пройти главу 4")}, {"5", Tr.t("Глава 5"), Tr.t("Пройти главу 5")}, {"6", Tr.t("Глава 6"), Tr.t("Пройти главу 6")},
         {"7", Tr.t("Глава 7"), Tr.t("Пройти главу 7")}, {"8", Tr.t("Глава 8"), Tr.t("Пройти главу 8")}, {"9", Tr.t("Глава 9"), Tr.t("Пройти главу 9")},
@@ -201,7 +201,7 @@ public class PcLauncherActivity extends Activity {
 
     /** Shows the chosen driver in the settings; message = import result or error, if any. */
     /** key in [SystemSettings], label. The values live in the game's own file, so the game's menu and these rows agree. */
-    private static final String[][] GRAPHICS = {
+    private final String[][] GRAPHICS = {
         {"DynamicShadows", "Динамические тени"}, {"Bloom", "Свечение"}, {"DepthOfField", "Глубина резкости"},
         {"TdMotionBlur", "Размытие в движении"}, {"LensFlares", "Блики"}, {"Distortion", "Искажения"},
         {"TdSunHaze", "Дымка от солнца"}, {"StaticDecals", "Статические декали"}, {"DynamicDecals", "Динамические декали"},
@@ -430,14 +430,12 @@ public class PcLauncherActivity extends Activity {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 if (view instanceof TextView) ((TextView) view).setTextColor(INK);
                 String chosen = LANGUAGES[position][0];
-                if (!chosen.equals(prefs().getString("lang", defaultLanguage()))) {
-                    // The menus follow this language, and their tables are read once per process.
-                    prefs().edit().putString("lang", chosen).commit();
-                    startActivity(new Intent(PcLauncherActivity.this, PcLauncherActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-                    Runtime.getRuntime().exit(0);
+                if (!chosen.equals(current) && !chosen.equals(prefs().getString("lang", defaultLanguage()))) {
+                    prefs().edit().putString("lang", chosen).apply();
+                    Tr.init(PcLauncherActivity.this);
+                    recreate();
+                    return;
                 }
-                prefs().edit().putString("lang", chosen).apply();
                 refresh();
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
@@ -587,13 +585,7 @@ public class PcLauncherActivity extends Activity {
 
     /** The system language when the game has it, English otherwise. */
     static String defaultLanguage() {
-        String system = Locale.getDefault().getISO3Language();
-        if ("rus".equals(system)) return "rus";
-        if ("deu".equals(system)) return "deu";
-        if ("fra".equals(system)) return "fra";
-        if ("ita".equals(system)) return "ita";
-        if ("spa".equals(system)) return "esn";
-        return "int";
+        return Tr.defaultGameLanguage();
     }
 
     private View achievementsPage() {

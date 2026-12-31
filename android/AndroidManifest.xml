@@ -3,7 +3,7 @@
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
   <uses-feature android:name="android.hardware.gamepad" android:required="false" />
-  <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="Runner Recompiled" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:debuggable="true" android:extractNativeLibs="true" android:supportsRtl="true">
+  <application android:name="org.mirrorsedge.research.RunnerApplication" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="Runner Recompiled" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:debuggable="true" android:extractNativeLibs="true" android:supportsRtl="true">
     <activity android:name=".BuilderActivity" android:screenOrientation="sensorLandscape" android:exported="false"
         android:configChanges="orientation|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
     <service android:name=".VulkanCheck" android:process=":vulkan" android:exported="false" />
