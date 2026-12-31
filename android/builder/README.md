@@ -5,6 +5,16 @@ Use a shell containing both the rebuilt DXVK library and updated Vulkan probe.
 After updating, keep your import and tap Build game once. The on-device compiler
 selects an ARM target based on CPU features and reuses compatible objects.
 
+On the Training Area, try Settings → Graphics → Mali-G57 after first launch.
+Apply sets a 30 FPS cap, 2/5 resolution (960x432 on 2400x1080), 2x anisotropic
+filtering and the Economy effects settings. It also disables dynamic shadows,
+bloom, static and dynamic decals and enhanced PhysX, and sets world detail
+to 0. These are one-time changes to regular controls. Selecting 2/5 limits
+the redraw frequency of moving on-screen sticks to about 15 Hz. Touch
+input and button presses still use their original update path.
+Note your old settings before applying. To keep higher detail, try 1/2
+resolution first. The CPU scheduling and BC upload improvements are automatic.
+
 After updating from 0.4.5, tap **Build game** once. The existing import
 and compatible compiled modules are reused. The runtime reapplies the
 selected game language and frame cap when UE3 regenerates TdEngine.ini

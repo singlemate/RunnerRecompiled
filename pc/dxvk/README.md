@@ -103,6 +103,53 @@ The engine still reported StretchRect D3DERR_INVALIDCALL at the title screen.
 The first 64 failures consumed the diagnostic limit, so later failures
 may not have been recorded. Check reflections and post-processing separately.
 
+### Mali-G57 performance retest
+
+The updated patch adds the 2/5 mode to Android WSI. Rebuild DXVK before
+packaging. In the launcher, this mode is appended to preserve saved scale
+indices. Android keeps both clusters available when the second cluster
+has less than 75% of peak CPU capacity or capacity is unreadable. On the
+Helio G100 the frequency ratio alone (2.0 vs 2.2 GHz) hid a capacity
+difference of 348 vs 1024. The old affinity excluded both Cortex-A76 cores.
+
+At 2/5 scale, if the second cluster has less than half the capacity of
+the fastest one and at least two fast cores are available, the runtime
+uses the fast cores for replacement UE3 rendering threads. The runtime waits until
+CreateDevice succeeds to avoid pinning initialization work. DXVK starts
+shader workers lazily, so they explicitly restore the allowed CPU set
+of the app main thread.
+Check the Renderer tid lines in pc-runtime.log and Cpus_allowed_list
+for the individual threads. A different scale restores normal scheduling.
+
+For BC1/3 uploads with whole blocks the decoder dispatches once per mip
+and copies four 16-byte rows per block. Other formats and partial edges
+use the clipped loop. On this Redmi, median CPU time per 1024x1024 image
+in three batches of 24 decodes on CPU 7 dropped from 4.76 to 2.54 ms
+for BC1 and 6.32 to 4.26 ms for BC3. This measures uploads, not frame rate.
+
+For the frame test, use the system driver, 30 FPS cap, enhanced PhysX off,
+no upscaler and the first jump prompt in Training Area. Sample the actual
+presentation timestamps (second column of SurfaceFlinger --latency on
+the game SurfaceView), deduplicating overlapping windows. Exclude loading
+and the opening cinematic. At 1200x536 the original two short samples
+averaged 16.5 FPS and the CPU scheduling change alone yielded 23.6 and
+25.1 FPS. At 960x432 with the new decoder and the same effects enabled,
+560 intervals over 19.65 seconds averaged 28.5 FPS.
+
+With the final [Mali-G57 preset](../../android/builder/README.md), the
+following short runs on this phone included the leading SurfaceFlinger
+history and brief pauses between gestures. FPS ranges use full one-second
+bins. These numbers include input overhead and do not predict other levels.
+
+| Training Area sequence | Seconds | Mean FPS | FPS range | p95 frame time | Longest frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First jump prompt | 22.74 | 28.54 | 28–29 | 42 ms | 84 ms |
+| Three cycles of forward, camera right and left, backward | 32.18 | 23.50 | 15–29 | 67 ms | 218 ms |
+| Three cycles of holding back and forward for 3 seconds each | 22.62 | 25.25 | 21–30 | 67 ms | 193 ms |
+
+The 30 FPS cap is a target. Moving through the scene still dips below 25 FPS.
+The Android thermal service reported status 0 at the end of the run.
+
 ### D3D9 frame test
 
 Build [test_android_d3d9.cpp](test_android_d3d9.cpp) from the DXVK source

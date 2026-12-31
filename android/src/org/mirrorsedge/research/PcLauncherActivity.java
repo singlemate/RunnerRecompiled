@@ -27,7 +27,7 @@ public class PcLauncherActivity extends Activity {
         {"hun", "Magyar"}, {"por", "Português"}, {"jpn", "日本語"}, {"kor", "한국어"}, {"chs", "简体中文"}, {"cht", "繁體中文"}};
     static final int[] FPS = {30, 62, 90, 120};
     static final int[] CPUS = {1, 2, 4};
-    final String[] SCALES = {"2/3", "3/4", Tr.t("Полное"), "1/2"};
+    final String[] SCALES = {"2/3", "3/4", Tr.t("Полное"), "1/2", "2/5"};
     private final String[] TOUCH = {Tr.t("Авто"), Tr.t("Всегда"), Tr.t("Нет")};
     /** ETdAchievements in the order of the game; the wording is ours, the PC game has no such texts. */
     private final String[][] ACHIEVEMENTS = {
@@ -266,11 +266,28 @@ public class PcLauncherActivity extends Activity {
                 for (String key : ECONOMY) PcGameActivity.setIni(ini, "SystemSettings", key, "False");
                 recreate();
             })));
+        c.addView(row(this, label("Mali-G57 · 30 FPS", "2/5 · " + Tr.t("Динамические тени") + ", "
+            + Tr.t("Свечение") + ", PhysX Enhanced — " + Tr.t("Выкл") + " · AF 2× · " + Tr.t("Детализация мира") + " 0 · " + Tr.t("Декали") + " — " + Tr.t("Выкл")),
+            ghost(this, Tr.t("Применить"), v -> {
+                for (String key : ECONOMY) PcGameActivity.setIni(ini, "SystemSettings", key, "False");
+                for (String key : new String[] {"DynamicShadows", "Bloom", "PhysXEnhanced", "StaticDecals", "DynamicDecals"})
+                    PcGameActivity.setIni(ini, "SystemSettings", key, "False");
+                PcGameActivity.setIni(ini, "SystemSettings", "MaxAnisotropy", "2");
+                PcGameActivity.setIni(ini, "SystemSettings", "DetailMode", "0");
+                prefs().edit().putInt("scale", 4).remove("scaleApplied").putInt("fps", 30)
+                    .remove("pendingPhysX").apply();
+                recreate();
+            })));
         for (String[] g : GRAPHICS) {
             String key = g[0];
             if (!now.containsKey(key)) continue;
             c.addView(row(this, label(Tr.t(g[1]), ""), segments(this, new String[] {Tr.t("Выкл"), Tr.t("Вкл")},
                 "true".equalsIgnoreCase(now.get(key)) ? 1 : 0, i -> PcGameActivity.setIni(ini, "SystemSettings", key, i == 1 ? "True" : "False"))));
+        }
+        if (now.containsKey("DetailMode")) {
+            int detail = "0".equals(now.get("DetailMode")) ? 0 : "1".equals(now.get("DetailMode")) ? 1 : 2;
+            c.addView(row(this, label(Tr.t("Детализация мира"), ""), segments(this, new String[] {"0", "1", "2"},
+                detail, i -> PcGameActivity.setIni(ini, "SystemSettings", "DetailMode", String.valueOf(i)))));
         }
         if (now.containsKey("MaxAnisotropy")) {
             int current = 0;

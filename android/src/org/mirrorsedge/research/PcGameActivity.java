@@ -90,7 +90,8 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
      * (Snapdragon 8 Elite: 6 of 3.53 GHz, without the 2 of 4.32 GHz). There the game kept 62 fps and drew
      * about 2.5 W less when hot. 0 leaves everything as it is.
      */
-    private static int economyMask() {
+    private int renderMask;
+    private int economyMask() {
         int[] freq = new int[16];
         int top = 0;
         for (int i = 0; i < freq.length; i++) {
@@ -107,7 +108,27 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             if (freq[i] == next && next > 0) nextCount++;
             if (freq[i] > 0 && freq[i] < top) mask |= 1 << i;
         }
-        return nextCount >= 4 ? mask : 0;
+        // Frequency alone cannot distinguish efficiency cores from a second
+        // performance cluster. On Helio G100 the A55s are 2 GHz but only
+        // 348/1024 capacity. Leave scheduling to Android if in doubt.
+        if (nextCount < 4) return 0;
+        int fastest = 0, second = Integer.MAX_VALUE;
+        for (int i = 0; i < freq.length; i++) {
+            if (freq[i] == 0) continue;
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(
+                    "/sys/devices/system/cpu/cpu" + i + "/cpu_capacity"))) {
+                int capacity = Integer.parseInt(r.readLine().trim());
+                if (freq[i] == top) fastest = Math.max(fastest, capacity);
+                if (freq[i] == next) second = Math.min(second, capacity);
+            } catch (Exception e) { return 0; }
+        }
+        if (fastest > 0 && second * 4 >= fastest * 3) return mask;
+        if (second > 0 && second * 2 < fastest) {
+            int big = 0;
+            for (int i = 0; i < freq.length; i++) if (freq[i] == top) big |= 1 << i;
+            if (Integer.bitCount(big) >= 2) renderMask = big;
+        }
+        return 0;
     }
 
     /** Diagnostics, env ME_PC_AB=delay/phase/ff,3f (seconds, hex CPU masks): alternates the masks and logs battery power. */
@@ -237,6 +258,8 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         view.getHolder().addCallback(this);
         root.addView(view);
         touchPad = new TouchPad(this, touchInput);
+        if (getSharedPreferences("pc", MODE_PRIVATE).getInt("scale", 0) == 4)
+            touchPad.setDragInterval(66);
         touchPad.enableTurn(PcGameActivity::nativeTurn);
         touchPad.setVisibility(View.GONE);  // updateDevices() shows it when no pad or keyboard is connected
         root.addView(touchPad, new FrameLayout.LayoutParams(-1, -1));
@@ -381,7 +404,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
 
     // Share of the screen's pixels on each side: the same steps as the modes of the Android WSI
     // (pc/dxvk), rounded down to 8 (the game's buffers are aligned to 8; other sizes draw no world).
-    private static final int[][] SCALES = {{2, 3}, {3, 4}, {1, 1}, {1, 2}};
+    private static final int[][] SCALES = {{2, 3}, {3, 4}, {1, 1}, {1, 2}, {2, 5}};
 
     private File pcDir() { return new File(getExternalFilesDir(null), "pc"); }
 
@@ -617,10 +640,12 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         for (String item : env) if (item.startsWith("ME_PC_TOUCH=")) touchMode = item.endsWith("=1") ? 1 : 0;
         for (String item : env) if (item.startsWith("ME_PC_AB=")) powerLog(item.substring(9));
         String[] args = {new File(game, "Binaries").getPath(), deps.getPath(), user.getPath()};
+        int cpus = economyMask();
+        if (renderMask != 0 && getSharedPreferences("pc", MODE_PRIVATE).getInt("scale", 0) == 4)
+            env.add("ME_PC_RENDER_MASK=" + renderMask);
         started = nativeStart(library.getPath(), args, env.toArray(new String[0]));
         updateAudioRoute();
-        int cpus = started ? economyMask() : 0;
-        if (cpus != 0) Log.i(TAG, "cpu mask " + Integer.toHexString(cpus) + ", threads " + nativeCpuMask(cpus));
+        if (started && cpus != 0) Log.i(TAG, "cpu mask " + Integer.toHexString(cpus) + ", threads " + nativeCpuMask(cpus));
         if (!started) message(Tr.t("Не удалось запустить libmepc.so (см. logcat, тег me_pc_jni)"));
         Log.i(TAG, "started " + started + " with " + env);
     }

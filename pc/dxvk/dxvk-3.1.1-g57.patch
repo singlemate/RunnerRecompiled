@@ -19,6 +19,55 @@
      // Max Vertex Blend Matrices
      pCaps->MaxVertexBlendMatrices    = 4;
      // Max Vertex Blend Matrix Index
+--- a/src/d3d9/d3d9_bc.h
++++ b/src/d3d9/d3d9_bc.h
+@@ -1,5 +1,7 @@
+ #pragma once
+ #include <stdint.h>
++#include <string.h>
++#include <type_traits>
+ 
+ namespace dxvk::bc {
+   // D3D9 UNORM BC1-5, little-endian bit streams. No unaligned word loads.
+@@ -48,8 +50,7 @@
+     }
+     uint32_t indices = bits(rgb + 4, 4);
+     for (unsigned i = 0; i < 16; i++, indices >>= 2)
+-      for (unsigned j = 0; j < 4; j++)
+-        rgba[4*i+j] = palette[indices & 3][j];
++      memcpy(rgba + 4*i, palette[indices & 3], 4);
+     if (mode == 2) {
+       for (unsigned i = 0; i < 16; i++)
+         rgba[4*i+3] = 17 * ((src[i/2] >> (4*(i%2))) & 15);
+@@ -60,6 +61,28 @@
+ 
+   inline void decode(unsigned mode, const uint8_t* src, uint64_t pitch, uint64_t slicePitch,
+                      uint8_t* dst, unsigned width, unsigned height, unsigned depth) {
++    // Whole blocks dominate uploads. Specialize BC1/3 once per mip,
++    // keeping clipped edges and non-contiguous source slices valid.
++    auto full = [&](auto format) {
++      constexpr unsigned m = decltype(format)::value;
++      constexpr unsigned bytes = m == 1 ? 8 : 16;
++      for (unsigned z = 0; z < depth; ++z) {
++        for (unsigned y = 0; y < height; y += 4) {
++          auto* row = dst + (uint64_t(z)*height + y)*width*4;
++          auto* input = src + z*slicePitch + (y/4)*pitch;
++          for (unsigned x = 0; x < width; x += 4) {
++            uint8_t pixels[64];
++            block(m, input + (x/4)*bytes, pixels);
++            for (unsigned j = 0; j < 4; j++)
++              memcpy(row + (uint64_t(j)*width + x)*4, pixels + 16*j, 16);
++          }
++        }
++      }
++    };
++    if (((width | height) & 3) == 0 && width && height) {
++      if (mode == 1) return full(std::integral_constant<unsigned, 1>{});
++      if (mode == 3) return full(std::integral_constant<unsigned, 3>{});
++    }
+     unsigned bytes = mode == 1 || mode == 4 ? 8 : 16;
+     for (unsigned z = 0; z < depth; z++) {
+       for (unsigned y = 0; y < height; y += 4) {
 --- a/src/d3d9/d3d9_device.cpp
 +++ b/src/d3d9/d3d9_device.cpp
 @@ -7120,7 +7120,8 @@
@@ -260,6 +309,35 @@
        ENABLE_FEATURE(core.features, shaderFloat64, false),
        ENABLE_FEATURE(core.features, shaderImageGatherExtended, true),
        ENABLE_FEATURE(core.features, shaderInt16, true),
+--- a/src/dxvk/dxvk_pipemanager.cpp
++++ b/src/dxvk/dxvk_pipemanager.cpp
+@@ -1,4 +1,9 @@
+ #include <optional>
++#ifdef __ANDROID__
++#include <cstdlib>
++#include <sched.h>
++#include <unistd.h>
++#endif
+ 
+ #include "dxvk_device.h"
+ #include "dxvk_pipemanager.h"
+@@ -131,6 +136,16 @@
+ 
+     const uint32_t maxPriorityIndex = uint32_t(maxPriority);
+     env::setThreadName(str::format("dxvk-shader-", suffixes.at(maxPriorityIndex)));
++
++#ifdef __ANDROID__
++    // Workers are created lazily by the UE3 renderer. Reuse the app main
++    // thread's allowed set instead of competing for the two big cores.
++    if (std::getenv("ME_PC_RENDER_MASK")) {
++      cpu_set_t allowed;
++      if (sched_getaffinity(getpid(), sizeof(allowed), &allowed) == 0)
++        sched_setaffinity(0, sizeof(allowed), &allowed);
++    }
++#endif
+ 
+     while (true) {
+       PipelineEntry entry;
 --- a/src/wsi/android/wsi_platform_android.cpp
 +++ b/src/wsi/android/wsi_platform_android.cpp
 @@ -16,6 +16,11 @@
@@ -274,6 +352,15 @@
  
  extern "C" __attribute__((visibility("default"))) int dxvk_android_mobile_compat() {
    return 1;
+@@ -70,7 +75,7 @@
+     // The surface size and smaller sizes of the same shape: the game renders in the mode it
+     // chooses (ResX/ResY in its ini) and the swap chain scales the picture to the surface.
+     bool getDisplayMode(HMONITOR hMonitor, uint32_t modeNumber, WsiMode* pMode) {
+-      static const uint32_t scale[][2] = { { 3, 8 }, { 1, 2 }, { 2, 3 }, { 3, 4 }, { 1, 1 } };
++      static const uint32_t scale[][2] = { { 3, 8 }, { 2, 5 }, { 1, 2 }, { 2, 3 }, { 3, 4 }, { 1, 1 } };
+       if (modeNumber >= sizeof(scale) / sizeof(scale[0]))
+         return false;
+       if (!getCurrentDisplayMode(hMonitor, pMode))
 --- a/subprojects/dxbc-spirv/sm3/sm3_converter.cpp
 +++ b/subprojects/dxbc-spirv/sm3/sm3_converter.cpp
 @@ -284,7 +284,7 @@

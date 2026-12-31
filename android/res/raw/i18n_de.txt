@@ -268,3 +268,5 @@ meta.json не читается	meta.json ist nicht lesbar
 Связка 2	Kombo 2
 Связка 3	Kombo 3
 Связка 4	Kombo 4
+Детализация мира	Weltdetails
+Декали	Aufkleber

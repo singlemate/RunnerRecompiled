@@ -8,6 +8,8 @@
 #include <ctype.h>
 #ifdef __ANDROID__
 #include <android/log.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 #endif
 
 uintptr_t x86_mem_base;
@@ -912,6 +914,11 @@ RtThread *rt_thread_new(uint32_t stack_size)
 
 void rt_thread_bind(RtThread *t) { self_thread = t; t->host_tid = host_thread_id(); }
 
+#ifdef __ANDROID__
+static int renderer_ready;
+void rt_renderer_ready(void) { __atomic_store_n(&renderer_ready, 1, __ATOMIC_RELEASE); }
+#endif
+
 void rt_thread_set_name(uint32_t id, const char *name)
 {
     host_lock(thread_list_lock());
@@ -919,6 +926,22 @@ void rt_thread_set_name(uint32_t id, const char *name)
         if (all_threads[i]->id == id || (id == 0xFFFFFFFFu && all_threads[i] == self_thread))
             snprintf(all_threads[i]->name, sizeof all_threads[i]->name, "%s", name);
     host_unlock(thread_list_lock());
+#ifdef __ANDROID__
+    // Wait for DXVK to create its worker pool before constraining the
+    // replacement rendering thread. Child threads inherit CPU affinity.
+    if (!__atomic_load_n(&renderer_ready, __ATOMIC_ACQUIRE)) return;
+    const char *target = getenv("ME_PC_RENDER_MASK");
+    if (target && !strcmp(name, "RenderingThread")) {
+        uint32_t tid = id == 0xFFFFFFFFu ? host_thread_id() : rt_thread_host_id(id);
+        unsigned long allowed = 0, mask = strtoul(target, NULL, 10);
+        if (tid && syscall(__NR_sched_getaffinity, tid, sizeof allowed, &allowed) > 0) {
+            mask &= allowed;
+            if (__builtin_popcountl(mask) >= 2 &&
+                !syscall(__NR_sched_setaffinity, tid, sizeof mask, &mask))
+                rt_log("Renderer tid %u CPU mask %#lx", tid, mask);
+        }
+    }
+#endif
 }
 
 /* Host thread id of a registered guest thread, 0 if there is none. */
