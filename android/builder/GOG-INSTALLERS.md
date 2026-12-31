@@ -38,6 +38,14 @@ Pass the original installer folder and an innoextract executable as two argument
 to include a full copy, extraction and replacement test. Allow 21 GiB free.
 
 On Windows the full test passed and a separate comparison against the installed
-copy matched every file by path and SHA-256. Android device validation is pending.
-On Android also exercise folder access, missing parts, cancellation during extraction,
-low space, a full build and launching the game. Keep game data out of releases.
+copy matched every file by path and SHA-256.
+
+On a Lenovo TB322FC updated from 0.4.3 to 0.4.5, the Android folder picker
+reported the missing EXE for an incomplete set. With all four files present,
+the ARM64 extractor completed and all 4,237 paths and SHA-256 values matched
+both the PC reference and the previous device installation. The existing
+compiled library loaded a saved checkpoint in The Edge. The launcher was
+in Russian and the game menus were in English.
+
+A clean first build, low storage and mid-extraction cancellation on Android
+remain untested. Keep game data out of releases.
