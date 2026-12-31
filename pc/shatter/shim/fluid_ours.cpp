@@ -40,6 +40,7 @@
 #include "fluid_internal.h"
 #include "scene_read.h"
 #include "shim.h"
+#include "switches.h"
 
 namespace shim {
 
@@ -549,17 +550,16 @@ void poolRun(size_t n, void (*fn)(void*, size_t), void* ctx) {
 }
 unsigned poolThreads() {
   static const unsigned n = [] {
-    const int requested = atoi(env("PXSHIM_THREADS"));
-    if (requested > 0) return (unsigned)std::min(4, requested);
-    const unsigned hw = std::thread::hardware_concurrency();
-    // Leave room for the game, rendering and audio on mobile.
-    return std::max(1u, std::min(3u, hw / 2 > 1 ? hw / 2 - 1 : 1u));
+    // The limits are per platform (switches.h): Android leaves room for the game, rendering and audio on mobile.
+    return poolSize(env("PXSHIM_THREADS"), std::thread::hardware_concurrency());
   }();
   return n;
 }
 
 void joinJob(int why);  // below
 }  // namespace
+
+unsigned shimPoolThreads() { return poolThreads(); }
 
 // The same pool for other hosted objects (cloth_ours.cpp steps its cloths on it); created on first use.
 void shimPoolRun(size_t n, void (*fn)(void*, size_t), void* ctx) {
@@ -575,7 +575,7 @@ void shimPoolRun(size_t n, void (*fn)(void*, size_t), void* ctx) {
 
 bool hostWants(const uint32_t* desc) {
   const char* mode = env("PXSHIM_FLUID");
-  if (!strcmp(mode, "off") || !strcmp(mode, "0")) return false;
+  if (switchOff(mode)) return false;
   if (!strcmp(mode, "ours")) return desc[dSimMethod] == kMethodNoInteraction;
   return true;  // unset, "ours-all" or anything else: every fluid on our solver
 }

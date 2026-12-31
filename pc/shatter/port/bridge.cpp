@@ -7,7 +7,8 @@
 // it is upstream's design: createFluid returns a ShimFluid (in guest memory, vtable of thunks to fluid_ours.cpp),
 // simulate reads the scene and starts the fluid steps, fetchResults waits for them and writes the game's buffers.
 //
-// Switches (environment): ME_PC_SHATTER=0 leaves PhysX alone (the lifted original runs the effects). Upstream's
+// Switches (environment): ME_PC_SHATTER=0 leaves PhysX alone (the lifted original runs the effects), =1 turns the
+// native solvers on; unset is the platform's default (shim/switches.h: off on Android, on elsewhere). Upstream's
 // PXSHIM_* developer switches work as before (PXSHIM_FLUID=ours|off, PXSHIM_THREADS, PXSHIM_REF_HZ, ...);
 // PXSHIM_DEBUG=1 sends upstream's detailed log lines to the runtime log; PXSHIM_CLOTH=0 leaves NxCloth to the lifted
 // core. The pass-through counting wrappers and the fluid trace (debug tools of upstream) are not ported.
@@ -28,6 +29,7 @@
 #include "coverage.h"
 #include "fluid_internal.h"
 #include "shim.h"
+#include "switches.h"
 
 namespace shim {
 
@@ -391,7 +393,7 @@ uint32_t hkCreateClothMesh(void* self, void*, void* stream) {
 bool clothOn() {
   static const bool on = [] {
     const char* m = env("PXSHIM_CLOTH");
-    return strcmp(m, "off") != 0 && strcmp(m, "0") != 0;
+    return !switchOff(m);
   }();
   return on;
 }
@@ -602,7 +604,10 @@ void installSdkHooks(uint32_t sdk) {
   if (patchSlot(vt, kSdkCreateScene, SHATTER_THUNK(hkCreateScene), &o)) g_origCreateScene = decltype(g_origCreateScene)(o);
   if (patchSlot(vt, kSdkReleaseScene, SHATTER_THUNK(hkReleaseScene), &o))
     g_origReleaseScene = decltype(g_origReleaseScene)(o);
-  if (!nativeEffects) return;
+  if (!nativeEffects) {
+    note("NxPhysicsSDK %08X (vtable %08X) hooked for timings only", sdk, vt);
+    return;
+  }
   clothInstallSdk(vt);
   patchSlot(vt, kSdkGetHWVersion, SHATTER_THUNK(hkNoHardware), &o);
   patchSlot(vt, kSdkGetNbPPUs, SHATTER_THUNK(hkNoHardware), &o);
@@ -655,11 +660,11 @@ uint32_t exportHook(const char* module, const char* name, uint32_t addr) {
 
 extern "C" void rt_shatter_register(void) {
   timings = !strcmp(env("ME_PC_SHATTER_STATS"), "1");
-  nativeEffects = !strcmp(env("ME_PC_SHATTER"), "1");
-  nativeFluids = nativeEffects && strcmp(env("PXSHIM_FLUID"), "off");
+  nativeEffects = shatterWanted(env("ME_PC_SHATTER"));
+  nativeFluids = nativeEffects && !switchOff(env("PXSHIM_FLUID"));  // the same test as hostWants (fluid_ours.cpp)
   nativeEffects = nativeFluids || (nativeEffects && clothOn());
-  rt_log("shatter: native fluids=%d cloth=%d threads=%s timings=%d", nativeFluids, nativeEffects && clothOn(),
-         env("PXSHIM_THREADS")[0] ? env("PXSHIM_THREADS") : "auto", timings);
+  rt_log("shatter: native fluids=%d cloth=%d threads=%u timings=%d", nativeFluids, nativeEffects && clothOn(),
+         nativeEffects ? shimPoolThreads() : 0u, timings);
   if (!nativeEffects && !timings) return;
   if (nativeEffects) oursInit();
   rt_set_export_hook(exportHook);

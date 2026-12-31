@@ -4,6 +4,7 @@ Based on [prasys/RunnerRecompiled at 87791d4](https://github.com/prasys/RunnerRe
 See PORT-LICENSE, LICENSE and NEON-LICENSE. Android omits the macOS slide steering hook.
 The Android bridge is opt-in. It supports timing-only hooks, independent particle and cloth
 selection and mobile thread limits. See [the Android test guide](../../SHATTER.md).
+The defaults that differ between Android and macOS (opt-in, thread limits) are build flags in `shim/switches.h`.
 The original macOS notes below describe the source port and its own measurements.
 
 # Shatter in the macOS port
@@ -67,6 +68,8 @@ Only guest threads may call guest code. Upstream already reads the core only on 
 writes the game's buffers in `fetchResults`; the fluid thread and the worker pool touch host data only.
 
 ## Slide steering fix (`port/game_hooks_port.cpp`, issue #5)
+
+macOS port only: the file and its `rt_shatter_game_ready()` call are not in this tree, so `PXSHIM_SLIDEFIX` does nothing on Android.
 
 Off by default. `PXSHIM_SLIDEFIX=1` turns it on (environment only: there is no `shatter.ini` here). Needed to run the game
 above 62 fps (`MaxSmoothedFrameRate` in `TdEngine.ini`; vsync also caps the macOS build at the display rate, `ME_PC_VSYNC=0`)
