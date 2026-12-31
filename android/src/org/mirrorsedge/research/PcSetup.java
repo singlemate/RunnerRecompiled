@@ -705,8 +705,11 @@ final class PcSetup {
             a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             lastStatus = failed == null ? Tr.t("Файлы игры на месте.") : Tr.t("Не получилось: ") + failed + ".";
             lastProgress = failed == null ? "" : Tr.t("Запустите установку на компьютере ещё раз, готовые файлы пропускаются.");
-            updateData();
-            a.refresh();
+            if (failed == null && !testing && imported()) go(STEPS);
+            else {
+                updateData();
+                a.refresh();
+            }
         });
     }
 

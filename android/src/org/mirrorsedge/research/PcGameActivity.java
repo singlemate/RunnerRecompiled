@@ -25,6 +25,7 @@ import android.widget.TextView;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -447,38 +448,64 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
 
     static void setIni(File ini, String section, String key, String value) {
         try {
-            byte[] raw = Files.readAllBytes(ini.toPath());
-            boolean utf16 = raw.length >= 2 && (raw[0] & 0xFF) == 0xFF && (raw[1] & 0xFF) == 0xFE;
-            Charset cs = utf16 ? StandardCharsets.UTF_16LE : StandardCharsets.UTF_8;
-            String text = new String(raw, utf16 ? 2 : 0, raw.length - (utf16 ? 2 : 0), cs);
-            String nl = text.contains("\r\n") ? "\r\n" : "\n";
-            List<String> lines = new ArrayList<>(java.util.Arrays.asList(text.split("\\r?\\n", -1)));
-            int start = -1, end = lines.size();
-            for (int i = 0; i < lines.size(); i++) {
-                String l = lines.get(i).trim();
-                if (start < 0 && l.equalsIgnoreCase("[" + section + "]")) start = i;
-                else if (start >= 0 && l.startsWith("[")) { end = i; break; }
-            }
-            if (start < 0) return;  // no such section: leave the file alone
-            boolean set = false;
-            for (int i = start + 1; i < end; i++)
-                if (lines.get(i).regionMatches(true, 0, key + "=", 0, key.length() + 1)) { lines.set(i, key + "=" + value); set = true; }
-            if (!set) lines.add(start + 1, key + "=" + value);
-            byte[] body = String.join(nl, lines).getBytes(cs);
-            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-            if (utf16) { out.write(0xFF); out.write(0xFE); }
-            out.write(body, 0, body.length);
-            Files.write(ini.toPath(), out.toByteArray());
+            updateIni(ini, section, java.util.Collections.singletonMap(key, value));
         } catch (java.io.IOException e) {
             Log.w(TAG, "ini " + ini + ": " + e);
         }
     }
 
-    /**
-     * First run only: the game writes its settings within seconds, with its lowest preset, and keeps those
-     * in memory. Once the file is there the preset goes into it and the game starts again to read it.
-     */
-    private void watchFirstRun(File ini, File pc, int resX, int resY) {
+    private static void updateIni(File ini, String section, Map<String, String> changes) throws java.io.IOException {
+        byte[] raw = Files.readAllBytes(ini.toPath());
+        boolean utf16 = raw.length >= 2 && (raw[0] & 0xFF) == 0xFF && (raw[1] & 0xFF) == 0xFE;
+        Charset cs = utf16 ? StandardCharsets.UTF_16LE : StandardCharsets.UTF_8;
+        String text = new String(raw, utf16 ? 2 : 0, raw.length - (utf16 ? 2 : 0), cs);
+        String nl = text.contains("\r\n") ? "\r\n" : "\n";
+        List<String> lines = new ArrayList<>(java.util.Arrays.asList(text.split("\\r?\\n", -1)));
+        int start = -1, end = lines.size();
+        for (int i = 0; i < lines.size(); i++) {
+            String l = lines.get(i).trim();
+            if (start < 0 && l.equalsIgnoreCase("[" + section + "]")) start = i;
+            else if (start >= 0 && l.startsWith("[")) { end = i; break; }
+        }
+        if (start < 0) return;  // no such section: leave the file alone
+        Map<String, String> pending = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        pending.putAll(changes);
+        for (int i = start + 1; i < end; i++) {
+            String line = lines.get(i);
+            int eq = line.indexOf('=');
+            if (eq <= 0) continue;
+            String key = line.substring(0, eq);
+            String value = pending.remove(key);
+            if (value != null) lines.set(i, key + "=" + value);
+        }
+        for (Map.Entry<String, String> e : pending.entrySet())
+            lines.add(start + 1, e.getKey() + "=" + e.getValue());
+        byte[] body = String.join(nl, lines).getBytes(cs);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        if (utf16) { out.write(0xFF); out.write(0xFE); }
+        out.write(body, 0, body.length);
+        File tmp = File.createTempFile("settings", ".tmp", ini.getParentFile());
+        try {
+            Files.write(tmp.toPath(), out.toByteArray());
+            Files.move(tmp.toPath(), ini.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally { tmp.delete(); }
+    }
+
+    // UE3 records these two config timestamps in seconds. A new USB import
+    // can trigger hardware detection even with an existing user profile.
+    private static boolean currentConfig(File pc, Map<String, String> version) {
+        try {
+            long base = new File(pc, "MirrorsEdge/Engine/Config/BaseEngine.ini").lastModified() / 1000;
+            long game = new File(pc, "MirrorsEdge/TdGame/Config/DefaultEngine.ini").lastModified() / 1000;
+            return base > 0 && game > 0 && version.containsKey("0") && version.containsKey("1")
+                && Double.parseDouble(version.get("0")) == base && Double.parseDouble(version.get("1")) == game;
+        } catch (NumberFormatException ignored) { return false; }
+    }
+
+    // Restart once after auto-detection. Keep the newly generated IniVersion
+    // and AppCompat sections so subsequent launches respect in-game edits.
+    private void watchFirstRun(File ini, File pc, int resX, int resY, Map<String, String> saved) {
         Thread t = new Thread(() -> {
             try {
                 for (int i = 0; i < 600; i++) {
@@ -486,12 +513,21 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                     if (!ini.isFile()) continue;
                     String text = new String(Files.readAllBytes(ini.toPath()), StandardCharsets.ISO_8859_1).replace("\0", "");
                     if (!text.contains("CompatLevelComposite") || !text.contains("ResX=")) continue;
+                    if (saved != null && !currentConfig(pc, PcLauncherActivity.iniSection(ini, "IniVersion"))) continue;
                     Thread.sleep(1000);  // the game may still be finishing this write
-                    for (String item : PcSetup.firstRunPreset(pc, resX, resY)) {
-                        String[] kv = item.split("=", 2);
-                        if (kv[0].equalsIgnoreCase("MaxMultisamples") && unsupportedMsaa(kv[1])) kv[1] = "1";
-                        setIni(ini, "SystemSettings", kv[0], kv[1]);
+                    if (isFinishing() || isDestroyed()) return;
+                    Map<String, String> preset = new java.util.LinkedHashMap<>();
+                    if (saved != null) {
+                        preset.putAll(saved);
+                    } else {
+                        for (String item : PcSetup.firstRunPreset(pc, resX, resY)) {
+                            String[] kv = item.split("=", 2);
+                            preset.put(kv[0], kv[1]);
+                        }
                     }
+                    if (unsupportedMsaa(preset.get("MaxMultisamples"))) preset.put("MaxMultisamples", "1");
+                    updateIni(ini, "SystemSettings", preset);
+                    Log.i(TAG, saved == null ? "Applied first-run preset" : "Restored graphics after UE3 config regeneration");
                     startActivity(new android.content.Intent(this, PcGameActivity.class)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK));
                     Runtime.getRuntime().exit(0);
@@ -570,7 +606,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 int w = Math.max(real.x, real.y), h = Math.min(real.x, real.y);
                 env.add(overrides + ";SystemSettings|ResX=" + ((w * sc[0] / sc[1]) & ~7) + ";SystemSettings|ResY=" + ((h * sc[0] / sc[1]) & ~7));
                 final int presetX = (w * sc[0] / sc[1]) & ~7, presetY = (h * sc[0] / sc[1]) & ~7;
-                watchFirstRun(ini, pc, presetX, presetY);
+                watchFirstRun(ini, pc, presetX, presetY, null);
             } else {
                 env.add(overrides);
                 setIni(ini, "Engine.Engine", "Language", language);
@@ -591,6 +627,10 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             if (ini.isFile() && prefs.contains("pendingPhysX")) {
                 setIni(ini, "SystemSettings", "PhysXEnhanced", prefs.getBoolean("pendingPhysX", false) ? "True" : "False");
                 prefs.edit().remove("pendingPhysX").commit();
+            }
+            if (ini.isFile() && !currentConfig(pc, PcLauncherActivity.iniSection(ini, "IniVersion"))) {
+                Map<String, String> saved = PcLauncherActivity.iniSection(ini, "SystemSettings");
+                if (!saved.isEmpty()) watchFirstRun(ini, pc, 0, 0, saved);
             }
             boolean fluid = prefs.getBoolean("shatterFluid", true);
             boolean cloth = prefs.getBoolean("shatterCloth", true);

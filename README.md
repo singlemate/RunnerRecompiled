@@ -2,14 +2,16 @@
   <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
 </p>
 
-**Android 0.4.7 pre-release** · [Download the standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.4.7/RunnerBuilder-0.4.7.apk) · [Android setup and build instructions](android/builder/README.md)
+**Android 0.5.0 stable** · [Download the standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.0/RunnerBuilder-0.5.0.apk) · [Android setup and build instructions](android/builder/README.md)
 
 Import the installed GOG files as a folder or ZIP, or select the GOG 41238 offline installer folder. The first build downloads
 the required Microsoft and NVIDIA redistributables and compiles locally.
 No PC or Termux is needed for compilation. The Windows workflow is described below.
 
 <p align="center">
-  <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Download RunnerBuilder</b></a> ·
+  <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Windows x64 (stable)</b></a> ·
+  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-3_amd64.deb"><b>Linux x86_64 (Qt 6 preview)</b></a> ·
+  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-2-macOS.pkg"><b>macOS (preview)</b></a><br>
   <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest">Release notes</a> ·
   <a href="https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml">Report a bug</a>
 </p>
@@ -18,16 +20,14 @@ No PC or Termux is needed for compilation. The Windows workflow is described bel
 
 An unofficial, fan-made static recompilation of the **Windows PC (GOG)** version of
 *Mirror's Edge* (2009) to native **Android ARM64**. No emulator runs at play time: the
-game's x86 code is translated to C ahead of time, on your own PC, from your own copy.
+game's x86 code is translated to C ahead of time, on Android or Windows, from your own copy.
 Windows, Direct3D 9 and the other system services the game expects are provided by a
 runtime in this repository, and the graphics go to Vulkan through DXVK.
 
 **No game files or game code are included or linked.** You need your own copy of the game
 from GOG; other releases do not work.
 
-> **Windows 0.5.0 is a local release candidate.** The stable download links above still point to the published version. The instructions below cover the 0.5.0 candidate.
-
-## Getting it running
+## Windows 0.5.0
 
 Use a Windows x64 PC. Allow 16 GiB free for an installed game folder,
 28 GiB for a ZIP or 37 GiB for the GOG 41238 offline installer folder.
@@ -43,11 +43,53 @@ The initial build needs Internet access for the tools.
    Without a device you get the APK and `MirrorsEdge-GOG.zip`: copy them to the device,
    install the APK and choose the ZIP in the app. The game needs about 12 GB on the device.
 
+## Linux and macOS previews
+
+Use the installed GOG game folder for the 0.3.7 previews.
+
+### Linux x86_64
+
+[Download RunnerBuilder for Linux (Qt 6)](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-3_amd64.deb).
+On Ubuntu 24.04 or a compatible Debian-based distribution, open a terminal in the
+download directory and install or upgrade the package with
+
+```sh
+sudo apt install ./runnerbuilder_0.3.7-3_amd64.deb
+```
+
+Open **RunnerBuilder** from the applications menu or run `runnerbuilder` as your regular user.
+Qt 6 is included. APT installs Python for the build scripts, LLVM and system dependencies.
+You do not need `python3-tk`. The older Linux tarball still uses Tk.
+
+Choose the game and output folders, select **APK + ZIP**, **USB** or **Wi-Fi**,
+review and accept the Android SDK terms, then click **Build**. The first run downloads
+the required NDK tools and, for device installs, ADB.
+
+If you built on Windows, copy your original `personal-key.json` or `personal-key.p12`
+to `~/.local/share/RunnerBuilder/` (or `$XDG_DATA_HOME/RunnerBuilder/`) before the
+first Linux build to keep the same signing key.
+
+### macOS
+
+1. Install [Homebrew](https://brew.sh/). Download the [macOS installer](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-2-macOS.pkg)
+   or the [app ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-2-macOS.zip)
+   for macOS 12 or later (Intel and Apple Silicon). The app and package lack Apple Developer ID signing and notarization. macOS may block them.
+2. Run the installer or extract the ZIP, then open **RunnerBuilder** and click **Launch builder**.
+3. Choose the game and output folders. Select **APK + ZIP** for manual installation or **ADB** for one connected device with USB debugging enabled and authorized.
+4. Approve missing tools in the prompt and leave Terminal open until the build finishes. A full game build on Mac hardware remains unverified.
+
+### Installing from APK + ZIP
+
+Copy the APK and `MirrorsEdge-GOG.zip` to Android, install the APK, then open the app
+and select the ZIP. Keep your signing key for future updates. If you previously built on
+Windows, copy your signing key before the first build. Use the Linux path above or
+`~/Library/Application Support/RunnerBuilder/` on macOS.
+
 **The result contains code and files from your copy of the game. Keep it to yourself: do not
 publish or share it.**
 
 RunnerBuilder is described in [pc/BUILDER.md](pc/BUILDER.md). To do the same by hand, see
-[pc/SELFBUILD.md](pc/SELFBUILD.md). Versions for Linux and macOS are planned.
+[pc/SELFBUILD.md](pc/SELFBUILD.md).
 
 ## Diagnosing APK installation failures
 

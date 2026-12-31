@@ -1,6 +1,6 @@
 {
   "versionCode": 28,
   "versionName": "0.5.0",
-  "notes": "Windows test build. Direct GOG 41238 import, ARM64 compatibility and Mali graphics settings. Rebuild your personal APK.",
-  "notesRu": "Тестовая сборка Windows. Импорт GOG 41238, совместимость ARM64 и настройки Mali. Пересоберите личный APK."
+  "notes": "GOG installer and ZIP import, automatic ARM64 targeting and graphics fixes. Rebuild your personal APK using the same signing key.",
+  "notesRu": "Импорт установщиков GOG и ZIP, автовыбор ARM64 и исправления графики. Пересоберите личный APK с прежним ключом."
 }

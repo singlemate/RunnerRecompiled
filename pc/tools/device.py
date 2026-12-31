@@ -186,6 +186,8 @@ def modified_utf8(s):
 
 
 def game_files(game):
+    # Both the builder and standalone transfer must use the same persistent CRC keys.
+    game = os.path.realpath(game)
     files = []
     for name in GAME_DIRS:
         for base, _, names in os.walk(os.path.join(game, name)):

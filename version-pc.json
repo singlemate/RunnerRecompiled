@@ -1,6 +1,6 @@
 {
-  "versionCode": 27,
-  "versionName": "0.4.7",
-  "notes": "Experimental DXVK support for Mali-G57.",
-  "notesRu": "Экспериментальная поддержка Mali-G57 в DXVK."
+  "versionCode": 28,
+  "versionName": "0.5.0",
+  "notes": "Keep your imported game and tap Build game once. Graphics settings now survive a new import.",
+  "notesRu": "Сохраните импортированные файлы и один раз нажмите «Собрать игру». Настройки графики сохраняются после повторного импорта."
 }

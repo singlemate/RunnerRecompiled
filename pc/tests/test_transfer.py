@@ -45,6 +45,18 @@ class TransferTest(unittest.TestCase):
         self.assertEqual(peer.wire[:13], version + b"T" + struct.pack(">q", size))
         return peer.wire[13:]
 
+    def test_equivalent_game_paths_reuse_crc(self):
+        root = self.path.parent
+        (root / "Engine").mkdir()
+        self.path.rename(root / "Engine" / "sample")
+        for path, replies, command in [
+            (root, bytes([1, 1, 1]), b"S"),
+            (root / "Engine" / "..", bytes([0, 1]), b"C"),
+        ]:
+            peer = Peer(replies)
+            device.transfer_files(peer, b"RRX3", device.game_files(str(path)), len(self.data), self.cache)
+            self.assertEqual(peer.wire[13:14], command)
+
     def test_stream_skip_and_same_size_change(self):
         with patch("builtins.open", wraps=open) as reads:
             self.assertEqual(self.transfer(), b"S" + self.header + self.data + self.crc + b"E")
