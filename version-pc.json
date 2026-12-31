@@ -1,6 +1,6 @@
 {
-  "versionCode": 28,
-  "versionName": "0.5.0",
-  "notes": "Keep your imported game and tap Build game once. Graphics settings now survive a new import.",
-  "notesRu": "Сохраните импортированные файлы и один раз нажмите «Собрать игру». Настройки графики сохраняются после повторного импорта."
+  "versionCode": 29,
+  "versionName": "0.5.1",
+  "notes": "Pre-release. Fixes stuck touch sticks after resizing or interrupted gestures. Install over the standalone app and keep your imported files.",
+  "notesRu": "Предварительная версия. Исправлено залипание стиков при изменении размера окна и прерывании касаний. Установите поверх автономного приложения, сохранив импортированные файлы."
 }

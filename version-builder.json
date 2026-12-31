@@ -1,6 +1,6 @@
 {
-  "versionCode": 28,
-  "versionName": "0.5.0",
-  "notes": "GOG installer and ZIP import, automatic ARM64 targeting and graphics fixes. Rebuild your personal APK using the same signing key.",
-  "notesRu": "Импорт установщиков GOG и ZIP, автовыбор ARM64 и исправления графики. Пересоберите личный APK с прежним ключом."
+  "versionCode": 29,
+  "versionName": "0.5.1",
+  "notes": "Pre-release. Fixes stuck touch sticks after resizing or interrupted gestures. Rebuild and install your personal APK using the same signing key.",
+  "notesRu": "Предварительная версия. Исправлено залипание стиков при изменении размера окна и прерывании касаний. Пересоберите и установите личный APK с прежним ключом."
 }
