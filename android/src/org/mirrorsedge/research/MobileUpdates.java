@@ -43,7 +43,7 @@ final class MobileUpdates {
     }
 
     String t(String ru,String en) { return BuilderActivity.tr(a,ru,en); }
-    boolean opt(String name) { return prefs.getBoolean(name,!name.equals("install")); }
+    boolean opt(String name) { return prefs.getBoolean(name, name.equals("startup") || name.equals("download") || name.equals("wifi")); }
     String channel() { return opt("preview") ? "prerelease" : "stable"; }
     void option(LinearLayout box, String key, String title) {
         Switch s = new Switch(a);

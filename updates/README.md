@@ -7,8 +7,10 @@ in a writable directory and replace the old EXE while it is closed.
 
 ## Client behaviour
 
-New Windows 0.5.0 installs default to stable. The standalone Android 0.4.7 build defaults to pre-release. Existing preferences are preserved. In
-**Updates** turn off **Pre-release channel** for stable builds. Each
+RunnerBuilder 0.5.2 defaults to stable on Android and Windows. Android uses
+stable when no explicit channel preference is saved, including after an upgrade.
+Both apps keep an explicit user choice. To opt in to preview builds, enable
+**Updates → Pre-release channel**. Each
 platform and channel has an independent signed JSON envelope. The clients
 check on launch and download by default. Installation is opt-in. The
 manual check ignores skipped versions. A missing feed is normal until
@@ -75,6 +77,6 @@ The OPENSSL environment variable can specify the executable. The Java
 test in pc/tests/SignedUpdateTest.java takes the public modulus, Android
 feed and build identity. Compile it with SignedUpdate.java on a JDK 11+.
 The Windows test in pc/tests/UpdatesTest.cs takes the Windows feed,
-EXE and Android feed. Compile it with the same references and update-key
+EXE and Android feed. Pass `stable` as the fourth argument for stable releases. Compile it with the same references and update-key
 and build-id resources as make_exe.py, selecting /main:UpdatesTest.
 It runs restart and rollback checks on disposable files.

@@ -20,15 +20,16 @@ class UpdatesTest {
         }
         if (args[0]=="--rolled-back") { File.WriteAllText("rollback","ok"); return; }
         var body=File.ReadAllText(args[0]);
-        var u=UpdateInfo.Read(body,"prerelease");
+        var channel=args.Length>3 ? args[3] : "prerelease";
+        var u=UpdateInfo.Read(body,channel);
         Expect(u.versionCode==BuilderForm.VersionCode && u.Valid(args[1]));
         Expect(u.buildId==UpdateInfo.Resource("build-id"));
-        Reject(delegate { UpdateInfo.Read(body,"stable"); });
-        Reject(delegate { UpdateInfo.Read(File.ReadAllText(args[2]),"prerelease"); });
+        Reject(delegate { UpdateInfo.Read(body,channel=="stable" ? "prerelease" : "stable"); });
+        Reject(delegate { UpdateInfo.Read(File.ReadAllText(args[2]),channel); });
         var json=new JavaScriptSerializer();
         var e=json.Deserialize<UpdateInfo.Envelope>(body);
         e.data=(e.data[0]=='A'?"B":"A")+e.data.Substring(1);
-        Reject(delegate { UpdateInfo.Read(json.Serialize(e),"prerelease"); });
+        Reject(delegate { UpdateInfo.Read(json.Serialize(e),channel); });
         Console.WriteLine("OK signed feed, asset hash, platform, channel, tamper rejection");
         u.size=4;
         using (var output=new MemoryStream()) {

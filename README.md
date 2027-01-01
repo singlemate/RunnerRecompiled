@@ -2,7 +2,7 @@
   <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
 </p>
 
-**Android 0.5.0 stable** · [Download the standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.0/RunnerBuilder-0.5.0.apk) · [Android setup and build instructions](android/builder/README.md)
+**Android 0.5.2 stable** · [Download the standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.2/RunnerBuilder-0.5.2.apk) · [Android setup and build instructions](android/builder/README.md)
 
 Import the installed GOG files as a folder or ZIP, or select the GOG 41238 offline installer folder. The first build downloads
 the required Microsoft and NVIDIA redistributables and compiles locally.
@@ -27,7 +27,7 @@ runtime in this repository, and the graphics go to Vulkan through DXVK.
 **No game files or game code are included or linked.** You need your own copy of the game
 from GOG; other releases do not work.
 
-## Windows 0.5.0
+## Windows 0.5.2
 
 Use a Windows x64 PC. Allow 16 GiB free for an installed game folder,
 28 GiB for a ZIP or 37 GiB for the GOG 41238 offline installer folder.

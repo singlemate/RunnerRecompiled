@@ -1,6 +1,6 @@
 {
-  "versionCode": 28,
-  "versionName": "0.5.0",
-  "notes": "GOG installer and ZIP import, automatic ARM64 targeting and graphics fixes. Rebuild your personal APK using the same signing key.",
-  "notesRu": "Импорт установщиков GOG и ZIP, автовыбор ARM64 и исправления графики. Пересоберите личный APK с прежним ключом."
+  "versionCode": 30,
+  "versionName": "0.5.2",
+  "notes": "Touch sticks keep tracking across resizes and reset after interrupted gestures. Updated Shatter switches. Rebuild your personal APK with the same signing key.",
+  "notesRu": "Стики сохраняют касания при изменении размера окна и сбрасываются при прерывании жестов. Обновлены настройки Shatter. Пересоберите личный APK с прежним ключом."
 }

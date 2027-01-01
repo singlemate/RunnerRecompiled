@@ -1,4 +1,4 @@
-# Android RunnerBuilder 0.5.0 (build 28)
+# Android RunnerBuilder 0.5.2 (build 30)
 
 This build uses [experimental Mali-G57 D3D9 fallbacks](../../pc/dxvk/README.md).
 Use a shell containing both the rebuilt DXVK library and updated Vulkan probe.
@@ -82,7 +82,7 @@ Android signing key. Keep the same key
 for updates. Run from the repository root, substituting your local paths.
 
     python -I android/builder/toolchain.py --cache debs --download --out tools.tar
-    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.5.0.apk
+    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.5.2.apk
 
 The first command verifies the pinned SHA-256 of every Termux ARM64 package.
 Omit --download to use only cached files named PACKAGE.deb. The upstream
@@ -95,9 +95,9 @@ Before publishing, run the following checks on the signed APK with Android
 SDK build tools on PATH. The Python check reads both ZIP layers and checks
 the vendor metadata, known input hashes and toolchain links.
 
-    python -I android/builder/check_apk.py RunnerBuilder-0.5.0.apk
-    apksigner verify --verbose RunnerBuilder-0.5.0.apk
-    zipalign -c -P 16 4 RunnerBuilder-0.5.0.apk
+    python -I android/builder/check_apk.py RunnerBuilder-0.5.2.apk
+    apksigner verify --verbose RunnerBuilder-0.5.2.apk
+    zipalign -c -P 16 4 RunnerBuilder-0.5.2.apk
 
 The installer supplies native executables via nativeLibraryDir. Java expands
 the compiler resources into no_backup, then launches the bundled Python.
