@@ -52,6 +52,10 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
     private static native void nativeKey(int vk, int scan, boolean extended, boolean down);
     private static native void nativeMouseMove(int x, int y);
     private static native void nativeTurn(int degrees);
+    private static native void nativeSwipe(int dx, int dy);
+    static native long[] nativeFrames(boolean enabled);
+    private int padDead, cameraGain;
+    private PerformanceHud hud;
     private static native int nativeRumble(int index);
     private static native void nativeSetFov(int degrees);
     private static native int nativeCpuMask(int cpus);
@@ -159,7 +163,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
     private static native void nativeMouseButton(int button, boolean down, int x, int y);
     private static native void nativePad(int index, boolean connected, int buttons, int lt, int rt, int lx, int ly, int rx, int ry);
 
-    private static boolean started;
+    private static volatile boolean started;
     private TextView status;
     private SurfaceView view;
     private final SparseIntArray padIndex = new SparseIntArray();
@@ -262,6 +266,10 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         if (getSharedPreferences("pc", MODE_PRIVATE).getInt("scale", 0) == 4)
             touchPad.setDragInterval(66);
         touchPad.enableTurn(PcGameActivity::nativeTurn);
+        android.content.SharedPreferences controls = getSharedPreferences("controls", MODE_PRIVATE);
+        padDead = controls.getInt("padDead", 10);
+        cameraGain = controls.getInt("gain", 100);
+        touchPad.configure(controls, PcGameActivity::nativeSwipe);
         touchPad.setVisibility(View.GONE);  // updateDevices() shows it when no pad or keyboard is connected
         root.addView(touchPad, new FrameLayout.LayoutParams(-1, -1));
         status = new TextView(this);
@@ -270,6 +278,11 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         status.setPadding(24, 24, 24, 24);
         status.setVisibility(View.GONE);
         root.addView(status, new FrameLayout.LayoutParams(-2, -2));
+        if (controls.getBoolean("hud", false)) {
+            hud = new PerformanceHud(this);
+            root.addView(hud, new FrameLayout.LayoutParams(-2, -2,
+                android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL));
+        }
         setContentView(root);
         hideSystemBars();
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -705,9 +718,11 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         handler.post(rumblePoll);
         updateDevices();
         if (started) nativeSetForeground(true);
+        if (hud != null) hud.start(() -> started);
     }
     @Override protected void onPause() {
         resumed = false;
+        if (hud != null) hud.stop();
         super.onPause();
         ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(inputListener);
         ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).unregisterAudioDeviceCallback(audioDevices);
@@ -916,10 +931,10 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 float rt = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
                 a[0] = Math.round(lt * 255); a[1] = Math.round(rt * 255);
             }
-            a[2] = Math.round(e.getAxisValue(MotionEvent.AXIS_X) * 32767);
-            a[3] = Math.round(-e.getAxisValue(MotionEvent.AXIS_Y) * 32767);  // XInput: up is positive
-            a[4] = Math.round(e.getAxisValue(c.rightX) * 32767);
-            a[5] = Math.round(-e.getAxisValue(c.rightY) * 32767);
+            a[2] = Math.round(ControlMath.axis(e.getAxisValue(MotionEvent.AXIS_X), padDead, 100) * 32767);
+            a[3] = Math.round(ControlMath.axis(-e.getAxisValue(MotionEvent.AXIS_Y), padDead, 100) * 32767);  // XInput: up is positive
+            a[4] = Math.round(ControlMath.axis(e.getAxisValue(c.rightX), padDead, cameraGain) * 32767);
+            a[5] = Math.round(ControlMath.axis(-e.getAxisValue(c.rightY), padDead, cameraGain) * 32767);
             float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
             int dpad = (hy < -0.5f ? 0x1 : 0) | (hy > 0.5f ? 0x2 : 0) | (hx < -0.5f ? 0x4 : 0) | (hx > 0.5f ? 0x8 : 0);
             // D-pad left and right, free in play: the quick turn (they still reach the menus).

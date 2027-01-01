@@ -88,6 +88,11 @@ if __name__ == "__main__":
         parser.error("--desktop-only needs --desktop-shell-out")
     if not args.desktop_only and not all((args.tools, args.ndk, args.key, args.out)):
         parser.error("mobile builds need --tools, --ndk, --key, --out")
+    with zipfile.ZipFile(args.shell) as shell:
+        glue = shell.read("lib/arm64-v8a/libmepcjni.so")
+        for method in ("nativeSwipe", "nativeFrames"):
+            if ("Java_org_mirrorsedge_research_PcGameActivity_" + method).encode() not in glue:
+                parser.error("Rebuild the Android JNI shell first (missing " + method + ")")
     if args.desktop_shell_out:
         with tempfile.TemporaryDirectory() as directory:
             build(args, Path(directory), desktop=True)

@@ -163,6 +163,10 @@ static void IDirect3DDevice9_Present(X86Ctx *ctx)
 {
     void *self = d3d_host(ARG(0));
     uint32_t r = ((uint32_t (D3D_CALL *)(void *, void *, void *, void *, void *))D3D_VT(self)[17])(self, D3D_PTR(ARG(1)), D3D_PTR(ARG(2)), d3d_host_hwnd(ARG(3)), D3D_PTR(ARG(4)));
+#ifdef __ANDROID__
+    extern void rt_android_presented(void);
+    if (r == 0) rt_android_presented();
+#endif
     ctx->eax = r;
 }
 
@@ -921,6 +925,10 @@ static void IDirect3DSwapChain9_Present(X86Ctx *ctx)
 {
     void *self = d3d_host(ARG(0));
     uint32_t r = ((uint32_t (D3D_CALL *)(void *, void *, void *, void *, void *, uint32_t))D3D_VT(self)[3])(self, D3D_PTR(ARG(1)), D3D_PTR(ARG(2)), d3d_host_hwnd(ARG(3)), D3D_PTR(ARG(4)), ARG(5));
+#ifdef __ANDROID__
+    extern void rt_android_presented(void);
+    if (r == 0) rt_android_presented();
+#endif
     ctx->eax = r;
 }
 

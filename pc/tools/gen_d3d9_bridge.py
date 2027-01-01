@@ -156,6 +156,8 @@ def main():
             else:
                 body.append(f"    uint32_t r = {fn}({', '.join(cargs)});")
                 body += ["    " + p for p in post]
+                if mname == "Present":
+                    body.extend(['#ifdef __ANDROID__', '    extern void rt_android_presented(void);', '    if (r == 0) rt_android_presented();', '#endif'])
                 body.append("    ctx->eax = r;")
             body += ["}", ""]
             lines += body

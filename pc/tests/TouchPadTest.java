@@ -66,5 +66,33 @@ public final class TouchPadTest {
         check(input.takeTouch()[4] == 32767, "new owner");
         send(pad, ACTION_UP, 8,200,600);
         check(java.util.Arrays.equals(input.takeTouch(), new int[7]), "final up");
+
+        android.content.SharedPreferences prefs = context.getSharedPreferences("controls-test", 0);
+        prefs.edit().clear().putBoolean("swipe", true).apply();
+        int[] delta = new int[2];
+        pad = new TouchPad(context, input);
+        pad.enableTurn(degrees -> {});
+        pad.configure(prefs, (x, y) -> { delta[0] += x; delta[1] += y; });
+        pad.layout(0, 0, 2000, 1080);
+        send(pad, ACTION_DOWN, 3,200,800);
+        send(pad, ACTION_MOVE, 3,200,600);
+        send(pad, ACTION_POINTER_DOWN | (1 << ACTION_POINTER_INDEX_SHIFT), 3,200,600, 4,1500,800);
+        send(pad, ACTION_MOVE, 4,1540,790, 3,200,600);
+        int[] moved = input.takeTouch();
+        check(moved[4] == 32767 && moved[5] == 0 && moved[6] == 0, "swipe while running");
+        check(delta[0] == 40 && delta[1] == -10, "relative camera");
+        send(pad, ACTION_CANCEL, 3,200,600, 4,1540,790);
+        check(java.util.Arrays.equals(input.takeTouch(), new int[7]), "cancel swipe");
+        pad.editLayout(size -> {});
+        send(pad, ACTION_DOWN, 1,140,140);
+        send(pad, ACTION_MOVE, 1,500,500);
+        send(pad, ACTION_UP, 1,500,500);
+        pad.resizeSelected(130);
+        pad.saveLayout(prefs);
+        check(prefs.getInt("size.0", 0) == 130 && prefs.getFloat("cx.0", 0) > .2f, "save layout");
+        pad.resetLayout();
+        pad.saveLayout(prefs);
+        check(prefs.getInt("size.0", 0) == 100 && prefs.getFloat("cx.0", 0) < 0, "reset layout");
+        prefs.edit().clear().apply();
     }
 }

@@ -460,6 +460,83 @@ public class PcLauncherActivity extends Activity {
         return language;
     }
 
+    private android.content.SharedPreferences controls() {
+        return getSharedPreferences("controls", MODE_PRIVATE);
+    }
+
+    private void controlOptions(LinearLayout c) {
+        android.content.SharedPreferences p = controls();
+        c.addView(row(this, label(soloText("Камера", "Camera"),
+            soloText("Свайп по свободной правой половине", "Swipe on the free right half")),
+            segments(this, new String[]{soloText("Стик", "Stick"), soloText("Свайп", "Swipe")},
+                p.getBoolean("swipe", false) ? 1 : 0, i -> p.edit().putBoolean("swipe", i == 1).apply())));
+        controlSlider(c, "gain", soloText("Чувствительность камеры", "Camera sensitivity"), 25, 200, 100);
+        controlSlider(c, "padDead", soloText("Мёртвая зона геймпада", "Controller dead zone"), 0, 40, 10);
+        controlSlider(c, "touchDead", soloText("Мёртвая зона экранных стиков", "Touch stick dead zone"), 0, 40, 5);
+        c.addView(ghost(this, soloText("Изменить раскладку", "Edit touch layout"), v -> editControls()));
+        c.addView(row(this, label(soloText("Монитор производительности", "Performance monitor"),
+            soloText("FPS, 1% Low, нагрев чипа и батареи", "FPS, 1% low, chip and battery temperatures")),
+            segments(this, new String[]{Tr.t("Выкл"), Tr.t("Вкл")}, p.getBoolean("hud", false) ? 1 : 0,
+                i -> p.edit().putBoolean("hud", i == 1).apply())));
+    }
+
+    private void controlSlider(LinearLayout c, String key, String title, int min, int max, int fallback) {
+        int value = controls().getInt(key, fallback);
+        android.widget.TextView caption = text(this, title + "   " + value + "%", 15, INK, false);
+        c.addView(caption, gap(10));
+        android.widget.SeekBar bar = new android.widget.SeekBar(this);
+        bar.setMax(max - min);
+        bar.setProgress(value - min);
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            public void onStopTrackingTouch(android.widget.SeekBar b) {}
+            public void onProgressChanged(android.widget.SeekBar b, int i, boolean user) {
+                caption.setText(title + "   " + (i + min) + "%");
+                if (user) controls().edit().putInt(key, i + min).apply();
+            }
+        });
+        c.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void editControls() {
+        android.app.Dialog dialog = new android.app.Dialog(this, android.R.style.Theme_Material_NoActionBar_Fullscreen);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundColor(0xff27313b);
+        LinearLayout tools = new LinearLayout(this);
+        tools.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        tools.setBackgroundColor(0xfff4f6f7);
+        box.addView(tools);
+        TouchPad preview = new TouchPad(this, new GuestInput());
+        preview.enableTurn(degrees -> {});
+        preview.configure(controls(), null);
+        android.widget.TextView caption = text(this, "", 13, INK, true);
+        tools.addView(caption);
+        android.widget.SeekBar size = new android.widget.SeekBar(this);
+        size.setMax(110);
+        tools.addView(size, new LinearLayout.LayoutParams(0, -2, 1));
+        size.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            public void onStopTrackingTouch(android.widget.SeekBar b) {}
+            public void onProgressChanged(android.widget.SeekBar b, int n, boolean user) {
+                caption.setText("   " + (n + 60) + "%");
+                if (user) preview.resizeSelected(n + 60);
+            }
+        });
+        preview.editLayout(n -> size.setProgress(n - 60));
+        tools.addView(ghost(this, soloText("Сброс", "Reset"), v -> preview.resetLayout()));
+        tools.addView(ghost(this, soloText("Отмена", "Cancel"), v -> dialog.dismiss()));
+        tools.addView(ghost(this, soloText("Сохранить", "Save"), v -> {
+            preview.saveLayout(controls());
+            dialog.dismiss();
+        }));
+        box.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1));
+        dialog.setContentView(box);
+        dialog.show();
+        android.widget.Toast.makeText(this, soloText("Перетащите кнопку или стик. Размер меняется ползунком.",
+            "Drag a button or stick. Use the slider to resize it."), android.widget.Toast.LENGTH_LONG).show();
+    }
+
     private String soloText(String ru, String en) { return BuilderActivity.tr(this,ru,en); }
 
     private int soloMask() { return prefs().getInt("soloMask",0) & 15; }
@@ -538,6 +615,8 @@ public class PcLauncherActivity extends Activity {
                 i -> pads.edit().putBoolean("swapFaceAll", i == 1).apply())));
         c.addView(row(this, label(Tr.t("Экранный геймпад"), Tr.t("Авто — только без геймпада и клавиатуры")),
             segments(this, TOUCH, prefs().getInt("touch", 0), i -> prefs().edit().putInt("touch", i).apply())));
+
+        controlOptions(c);
 
         c.addView(kicker(this, Tr.t("ПРОИЗВОДИТЕЛЬНОСТЬ")), gap(22));
         c.addView(row(this, label(Tr.t("Начальное разрешение"), Tr.t("Доля экрана. Потом его можно менять в игре")),

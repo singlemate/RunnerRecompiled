@@ -39,6 +39,33 @@ This variant installs as org.mirrorsedge.research.mobile. It has separate saves
 and storage. The existing Windows builder and the desktop shell keep their own
 package, provider and transfer socket. Use build.py for the mobile variant.
 
+## Controls under development (issue #6)
+
+These options are in the controls branch after 0.5.2. Open **Settings → Controls**
+before launching the game. Both standalone and Windows-built APKs use the same settings.
+
+- Set **Controller dead zone** (10% by default) and **Touch stick dead zone**
+  (5%) independently. Increase the controller threshold if the camera drifts.
+  The remapping assumes the original GOG input bindings. Set both to 30% and
+  sensitivity to 100% to reproduce the original stick response.
+- Select **Swipe** to look around on the free right half of the screen.
+  Lifting a finger ends the swipe. The left stick and buttons stay available.
+  Camera sensitivity ranges from 25% to 200% and also affects the right stick.
+- **Edit touch layout** lets you drag controls and scale the selected item
+  from 60% to 170%. Save to apply, cancel to discard or reset to restore
+  defaults. Stick positions are resting positions. The active sticks still
+  follow the initial touch in their respective halves.
+- The optional **Performance monitor** measures up to 600 successful D3D
+  Present intervals. After 100 intervals it shows the reciprocal of the
+  average duration of the slowest 1%. It resets on pause. Chip readings
+  depend on device access to a labelled SoC sensor or the Android CPU
+  temperature API. A dash means unavailable. BAT is battery temperature.
+
+Rebuild the JNI shell from this branch before packaging either builder.
+Rebuild the game once after updating. To test, hold forward while swiping,
+jump, interrupt a gesture by leaving the app, resume and check for drift.
+Repeat with a DualSense and compare thresholds at 10% and 30%.
+
 ## Tablet test
 
 1. Install the ARM64 APK on Android 10 or later. Keep the app in the foreground
