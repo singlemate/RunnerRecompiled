@@ -19,6 +19,8 @@ The first build after upgrading refreshes the NDK subset. Reuse the same persona
    Disabling both selects the original path. Rigid bodies and queries always use PhysX.
 4. Try Auto first, then 1–4 threads. Auto uses half the reported CPU count minus one, clamped to
    1–3. This controls the solver pool including its caller. Other game and scheduling threads are separate.
+   The startup line `shatter: native fluids=… cloth=… threads=…` shows the pool size in use (0 when
+   both effects are on PhysX).
 5. Check glass, smoke, moving cloth, tearing, collisions, level changes and returning to the menu.
    For a problem, include the checkpoint, settings, SoC, driver and runtime log. Switch back to
    PhysX and disable timing logs to remove all Shatter hooks.
@@ -26,7 +28,8 @@ The first build after upgrading refreshes the NDK subset. Reuse the same persona
 ## Reading the log
 
 Look for `shatter:` in pc-runtime.log or the me_pc logcat tag. Confirm SDK and scene hooks
-and active object counts before comparing performance. The bridge checks the lifted PhysX 2.8.0
+and active object counts before comparing performance. With timing logs on the PhysX path the
+SDK line ends with "hooked for timings only". The bridge checks the lifted PhysX 2.8.0
 vtables. Unexpected layouts and NxCreatePhysicsSDKWithID are logged and left on the original path.
 A scene can use the original solver for unsupported objects.
 
@@ -40,6 +43,13 @@ timing calls without installing effect handlers.
 For development, PcGameActivity accepts space-separated overrides in the envAdd intent extra.
 Use ME_PC_SHATTER=1, PXSHIM_FLUID=off, PXSHIM_CLOTH=0, PXSHIM_THREADS=1..4 and
 ME_PC_SHATTER_STATS=1 as needed. ME_PC_PHYS=log enables UE3 component counts.
+PXSHIM_FLUID and PXSHIM_CLOTH accept off or 0. PXSHIM_THREADS=0 or text that is not a number selects Auto.
+
+The same bridge serves the macOS port. Its defaults differ by platform and live in
+pc/shatter/shim/switches.h as build flags: SHATTER_DEFAULT_ON (ME_PC_SHATTER unset: 0 on Android,
+1 elsewhere), SHATTER_AUTO_MAX_THREADS (3 on Android, 8 elsewhere) and SHATTER_MAX_THREADS (4 on
+Android, 16 elsewhere). pc/tests/shatter_switches.cpp checks them: it needs C++17 with pc/shatter/shim
+on the include path and no other sources. Add -D__ANDROID__ on a desktop compiler to check Android's values.
 The standalone pc/tests/shatter_smoke.cpp links with the eight objects under solver/fluid and
 solver/cloth. Use C++17 with pc/shatter on the include path. It checks deterministic positions for
 2,048 particles using 1–4 threads and a pinned cloth under gravity. It does not exercise game hooks.

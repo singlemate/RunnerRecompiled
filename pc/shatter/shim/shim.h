@@ -48,6 +48,8 @@ float clothRefDt();
 
 // Runs fn(ctx, 0..n-1) on the shim's worker pool (fluid_ours.cpp; serial when PXSHIM_THREADS=1).
 void shimPoolRun(size_t n, void (*fn)(void*, size_t), void* ctx);
+// RR port: the pool's size, caller included (PXSHIM_THREADS and the platform's limits, switches.h).
+unsigned shimPoolThreads();
 
 // ---- fluid_wrap.cpp ----
 // NxScene::createFluid / releaseFluid / fetchResults go through these; `orig*` are the core's functions.
