@@ -61,7 +61,11 @@ public final class BuilderActivity extends Activity {
         card.setPadding(p,p,p,p);
         card.setBackgroundColor(Color.WHITE);
         card.addView(wordmark(this, 17));
-        add(card, kicker(this, "RUNNERBUILDER   /   ANDROID ARM64   ·   0.4.7"), 20);
+        String heading = "RUNNERBUILDER   /   ANDROID ARM64";
+        try {
+            heading += "   ·   " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
+        add(card, kicker(this, heading), 20);
         title = text(this,"",24,INK,true);
         add(card,title,10);
         bar = new LauncherUi.Bar(this);

@@ -1,6 +1,6 @@
 {
-  "versionCode": 30,
-  "versionName": "0.5.2",
-  "notes": "Touch sticks keep tracking across resizes and reset after interrupted gestures. Updated Shatter switches. Rebuild your personal APK with the same signing key.",
-  "notesRu": "Стики сохраняют касания при изменении размера окна и сбрасываются при прерывании жестов. Обновлены настройки Shatter. Пересоберите личный APK с прежним ключом."
+  "versionCode": 31,
+  "versionName": "0.5.3",
+  "notes": "Preview: swipe camera, adjustable dead zones and sensitivity, touch layout editor and optional performance monitor. Rebuild your personal APK with the same signing key.",
+  "notesRu": "Предварительная версия. Свайпы камеры, настройка мёртвых зон и чувствительности, редактор раскладки и монитор производительности. Пересоберите личный APK с прежним ключом."
 }

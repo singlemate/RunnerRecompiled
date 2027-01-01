@@ -1,6 +1,6 @@
 {
-  "versionCode": 30,
-  "versionName": "0.5.2",
-  "notes": "Touch sticks keep tracking across resizes and reset after interrupted gestures. Updated Shatter switches. Keep your import and tap Build game once. Preview releases are now opt-in.",
-  "notesRu": "Стики сохраняют касания при изменении размера окна и сбрасываются при прерывании жестов. Обновлены настройки Shatter. Сохраните импорт и нажмите «Собрать игру». Предварительные версии теперь включаются вручную."
+  "versionCode": 31,
+  "versionName": "0.5.3",
+  "notes": "Preview: swipe camera, adjustable dead zones and sensitivity, touch layout editor and optional performance monitor. Keep your import and tap Build game once.",
+  "notesRu": "Предварительная версия. Свайпы камеры, настройка мёртвых зон и чувствительности, редактор раскладки и монитор производительности. Сохраните импорт и нажмите «Собрать игру»."
 }
