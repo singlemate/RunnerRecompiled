@@ -1001,6 +1001,19 @@ final class PcSetup {
             }
     }
 
+    static File preparePrologue(android.content.Context context, File game) {
+        long start = android.os.SystemClock.elapsedRealtime();
+        try (InputStream index = context.getAssets().open("prologue-v1.idx")) {
+            File seed = PrologueSeed.prepare(game, context.getCacheDir(), index);
+            android.util.Log.i("RunnerSeed", (seed == null ? "Skipped" : "Ready") + " in "
+                + (android.os.SystemClock.elapsedRealtime() - start) + " ms");
+            return seed;
+        } catch (Exception e) {
+            android.util.Log.w("RunnerSeed", "Using normal shader compilation", e);
+            return null;
+        }
+    }
+
     private void finish(File content, File pc, byte[] buf) throws Exception {
             say(Tr.t("Подготавливаю библиотеки…"), "", 1);
             mkdirs(new File(pc, "deps/rebased"));
@@ -1015,6 +1028,7 @@ final class PcSetup {
                 if (!r[2].equals(hex(MessageDigest.getInstance("SHA-256").digest(copy)))) throw new IOException(r[0] + Tr.t(" не совпадает с поддерживаемой сборкой"));
                 Files.write(new File(pc, "deps/rebased/" + r[0]).toPath(), copy);
             }
+            preparePrologue(a, new File(content, "MirrorsEdge"));
     }
 
     /**

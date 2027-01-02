@@ -25,6 +25,7 @@ patch -p1 < dxvk-3.1.1-mobile.patch
 patch -p1 < dxvk-3.1.1-g57.patch  # Android D3D9 only, includes dxbc-spirv SM3 sources
 patch -p1 < dxvk-3.1.1-profile.patch  # Android only
 patch -p1 < dxvk-3.1.1-warmup.patch  # Android only
+patch -p1 < dxvk-3.1.1-prologue.patch  # Android only
 meson setup build-android --cross-file android-arm64.cross.txt --buildtype=release \
   -Denable_dxgi=false -Denable_d3d8=false -Denable_d3d10=false -Denable_d3d11=false \
   -Dnative_sdl2=disabled -Dnative_sdl3=disabled -Dnative_glfw=disabled
@@ -242,3 +243,32 @@ skips unchanged Vulkan data. Android can kill the game before a checkpoint.
 The DXVK log reports loaded bytes, queued jobs and pipeline instances
 successfully created on workers. Worker creation does not guarantee that a
 draw never waited. Compare Present gaps as well as cumulative compiler time.
+
+## First launch of the prologue on Adreno 830
+
+The optional prologue profile was measured on Lenovo TB322FC with the
+system Vulkan driver 0.800.72, GOG 41238, and 2/3 resolution. It covers the
+menu and first rooftop view only. It is not a portable Vulkan cache.
+
+`android/assets/prologue-v1.idx` starts with a warmup v1 header (40 bytes)
+and 435 DXVK pipeline descriptors (544 bytes each) captured from the test
+scene. It ends with a little-endian count and 460 offset/length pairs into
+the user's SM3 UPK. The index contains neither shader bytecode nor driver
+binaries. The offsets were matched by comparing shader bytecode at module
+creation against length-prefixed SM3 records in the installed game.
+
+During import PrologueSeed reads those ranges, checks the SHA-256 of the
+complete result and atomically writes it into private cache storage. A
+first launch without a prior import step can prepare the same data. The
+system-driver path uses it only when both the pipeline and warmup files
+are absent. DXVK requires a matching driver version and pipeline UUID.
+D3D9 registers the selected modules at device creation. Normal pipeline
+workers handle the matching states. Other configurations retain normal
+compilation. The work moves earlier in startup and may increase CPU load.
+Do not use the index with a different packed state ABI. Refresh the
+capture, offsets and expected digest together if the ABI changes.
+
+For a local test, compile PrologueSeed.java and android/tests/PrologueSeedTest.java
+together. Run org.mirrorsedge.research.PrologueSeedTest from the repository
+root with the path to the GOG game directory containing TdGame. Without
+game data the test only checks the index size and the missing-file path.

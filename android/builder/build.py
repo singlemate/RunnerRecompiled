@@ -90,8 +90,8 @@ if __name__ == "__main__":
         parser.error("mobile builds need --tools, --ndk, --key, --out")
     with zipfile.ZipFile(args.shell) as shell:
         dxvk = shell.read("lib/arm64-v8a/libdxvk_d3d9.so")
-        if not all(marker in dxvk for marker in (b"graphics-profile.log", b"ME_PC_WARMUP")):
-            parser.error("Rebuild DXVK with the profile and warmup patches")
+        if not all(marker in dxvk for marker in (b"graphics-profile.log", b"ME_PC_WARMUP", b"ME_PC_PROLOGUE")):
+            parser.error("Rebuild DXVK with the profile, warmup and prologue patches")
         glue = shell.read("lib/arm64-v8a/libmepcjni.so")
         for method in ("nativeSwipe", "nativeFrames"):
             if ("Java_org_mirrorsedge_research_PcGameActivity_" + method).encode() not in glue:

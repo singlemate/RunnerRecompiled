@@ -693,7 +693,12 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             GpuDriver.Info gpu = GpuDriver.current(this, prefs);
             String driver = gpu == null ? "system" : gpu.folder;
             env.add("ME_PC_PIPELINE_CACHE=" + new File(pc, "pipeline-" + driver + ".cache"));
-            env.add("ME_PC_WARMUP=" + new File(getCacheDir(), "warmup-v1-" + driver + ".bin"));
+            File warmup = new File(getCacheDir(), "warmup-v1-" + driver + ".bin");
+            env.add("ME_PC_WARMUP=" + warmup);
+            if (gpu == null && !warmup.exists() && !new File(pc, "pipeline-system.cache").exists()) {
+                File seed = PcSetup.preparePrologue(this, game);
+                if (seed != null) env.add("ME_PC_PROLOGUE=" + seed);
+            }
             if (prefs.getInt("intro", 0) == 1) env.add("ME_PC_NO_INTRO=1");
             // Button strings are read at start: the pad connected now decides them.
             for (int id : InputDevice.getDeviceIds()) {
