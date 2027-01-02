@@ -11,6 +11,10 @@ import java.util.Locale;
 final class Tr {
     private static volatile HashMap<String, String> map = new HashMap<>();
 
+    private static volatile String current = "en";
+
+    static String code() { return current; }
+
     private Tr() {}
 
     private static String unescape(String s) {
@@ -18,7 +22,17 @@ final class Tr {
     }
 
     static String defaultGameLanguage() {
-        return "ru".equals(Locale.getDefault().getLanguage()) ? "rus" : "int";
+        switch (Locale.getDefault().getLanguage()) {
+            case "ru": return "rus";
+            case "de": return "deu";
+            case "fr": return "fra";
+            case "es": return "esn";
+            case "pt": return "por";
+            case "pl": return "pol";
+            case "zh": return "Hant".equals(Locale.getDefault().getScript()) ||
+                "TW".equals(Locale.getDefault().getCountry()) || "HK".equals(Locale.getDefault().getCountry()) ? "cht" : "chs";
+            default: return "int";
+        }
     }
 
     private static String language(String game) {
@@ -35,14 +49,21 @@ final class Tr {
     }
 
     static void init(Context c) {
-        String game = c.getSharedPreferences("pc", Context.MODE_PRIVATE).getString("lang", defaultGameLanguage());
-        String lang = language(game);
+        android.content.SharedPreferences prefs = c.getSharedPreferences("pc", Context.MODE_PRIVATE);
+        // Keep the previous UI language on upgrade. Later game choices never affect the UI.
+        if (!prefs.contains("uiLanguage")) {
+            String previous = prefs.getString("lang", null);
+            prefs.edit().putString("uiLanguage", previous == null ? "auto" : language(previous)).apply();
+        }
+        String lang = prefs.getString("uiLanguage", "auto");
+        if ("auto".equals(lang)) lang = language(defaultGameLanguage());
         HashMap<String, String> m = new HashMap<>();
         if (!lang.equals("ru")) {
             overlay(c, "en", m);
             if (!lang.equals("en")) overlay(c, lang, m);
         }
         map = m;
+        current = lang;
     }
 
     private static void overlay(Context c, String lang, HashMap<String,String> m) {

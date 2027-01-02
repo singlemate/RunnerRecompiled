@@ -2,8 +2,27 @@ import Cocoa
 
 let current = "0.6.2-1"
 let releases = "https://github.com/singlemate/RunnerRecompiled/releases"
-let russian = Locale.preferredLanguages.first?.hasPrefix("ru") == true
-func t(_ ru: String, _ en: String) -> String { russian ? ru : en }
+let interfaceLanguage: String = {
+    let code = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "en"
+    return ["ru","de","fr","es","pt","pl","zh"].contains(code) ? code : "en"
+}()
+let translations: [String:String] = {
+    guard interfaceLanguage != "ru", let root = Bundle.main.resourceURL,
+          let table = try? String(contentsOf: root.appendingPathComponent(
+            "RunnerBuilder/pc/tools/builder-gui/i18n/\(interfaceLanguage).txt"), encoding: .utf8) else { return [:] }
+    var result = [String:String]()
+    table.enumerateLines { line, _ in
+        let pair = line.components(separatedBy: "\t")
+        if pair.count == 2 {
+            result[pair[0].replacingOccurrences(of: "\\n", with: "\n")] =
+                pair[1].replacingOccurrences(of: "\\n", with: "\n")
+        }
+    }
+    return result
+}()
+func t(_ ru: String, _ en: String) -> String {
+    interfaceLanguage == "ru" ? ru : (translations[ru] ?? en)
+}
 
 final class SkylineHeader: NSView {
     let image = NSImage(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("Skyline.png"))!
@@ -117,7 +136,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
         let script = Bundle.main.resourceURL!.appendingPathComponent("RunnerBuilder/updates/client.py")
         task.executableURL = URL(fileURLWithPath:python)
         task.arguments = ["-I", script.path, channel.indexOfSelectedItem == 1 ? "prerelease" : "stable",
-                          ["notify","download","install"][mode.indexOfSelectedItem]]
+                          ["notify","download","install"][mode.indexOfSelectedItem], "--lang", interfaceLanguage]
         let pipe = Pipe()
         task.standardOutput = pipe
         status.stringValue = t("Проверка обновлений…","Checking for updates…")

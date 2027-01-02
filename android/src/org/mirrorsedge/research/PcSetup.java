@@ -222,6 +222,7 @@ final class PcSetup {
                 card.addView(kicker(a, Tr.t("MIRROR'S EDGE · ПК-ВЕРСИЯ")), gap(compact ? 10 : 22));
                 card.addView(text(a, BuilderActivity.enabled(a) ? BuilderActivity.tr(a,"Сборка на этом устройстве","Build on this device") : Tr.t("Настроим за пару минут"), 26, INK, true), gap(6));
                 card.addView(body(Tr.t("Приложение запускает ПК-версию игры на Android. Файлы игры берутся из вашей копии GOG, в приложении их нет.")), gap(8));
+                card.addView(row(a, text(a, Tr.t("Язык интерфейса"), 15, INK, false), a.languageBox(true)), wide(compact ? 6 : 16));
                 card.addView(row(a, text(a, Tr.t("Язык игры"), 15, INK, false), a.languageBox()), wide(compact ? 6 : 16));
                 if (BuilderActivity.enabled(a)) {
                     card.addView(body(BuilderActivity.tr(a,

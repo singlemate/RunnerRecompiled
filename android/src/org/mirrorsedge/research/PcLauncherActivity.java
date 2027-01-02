@@ -174,7 +174,7 @@ public class PcLauncherActivity extends Activity {
                 String text = test != null ? test : readUpdateFile();
                 org.json.JSONObject latest = new org.json.JSONObject(text);
                 int code = latest.getInt("versionCode");
-                String name = latest.getString("versionName"), notes = latest.optString("notes", "");
+                String name = latest.getString("versionName"), notes = latest.optString("ru".equals(Tr.code()) ? "notesRu" : "notes", latest.optString("notes", ""));
                 android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
                 if (code <= info.versionCode || prefs().getInt("updateNotified", 0) >= code) return;
                 runOnUiThread(() -> {
@@ -499,13 +499,21 @@ public class PcLauncherActivity extends Activity {
     }
 
     /** The language list, saved as it changes; also on the first-run screen. */
-    Spinner languageBox() {
-        String[] names = new String[LANGUAGES.length];
+    Spinner languageBox() { return languageBox(false); }
+
+    Spinner languageBox(boolean ui) {
+        String[][] options = ui ? new String[][]{
+            {"auto",Tr.t("Как в системе")},{"en","English"},{"ru","Русский"},{"de","Deutsch"},
+            {"fr","Français"},{"es","Español"},{"pt","Português"},{"pl","Polski"},{"zh","简体中文"}
+        } : LANGUAGES;
+        String key = ui ? "uiLanguage" : "lang";
+        String fallback = ui ? "auto" : defaultLanguage();
+        String[] names = new String[options.length];
         int selected = 0;
-        String current = prefs().getString("lang", defaultLanguage());
-        for (int i = 0; i < LANGUAGES.length; ++i) {
-            names[i] = LANGUAGES[i][1];
-            if (LANGUAGES[i][0].equals(current)) selected = i;
+        String current = prefs().getString(key, fallback);
+        for (int i = 0; i < options.length; ++i) {
+            names[i] = options[i][1];
+            if (options[i][0].equals(current)) selected = i;
         }
         Spinner language = new Spinner(this, Spinner.MODE_DROPDOWN);
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, names);
@@ -517,10 +525,10 @@ public class PcLauncherActivity extends Activity {
         language.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 if (view instanceof TextView) ((TextView) view).setTextColor(INK);
-                String chosen = LANGUAGES[position][0];
-                if (!chosen.equals(current) && !chosen.equals(prefs().getString("lang", defaultLanguage()))) {
-                    prefs().edit().putString("lang", chosen).apply();
-                    Tr.init(PcLauncherActivity.this);
+                String chosen = options[position][0];
+                if (!chosen.equals(current) && !chosen.equals(prefs().getString(key, fallback))) {
+                    prefs().edit().putString(key, chosen).apply();
+                    if (ui) Tr.init(PcLauncherActivity.this);
                     recreate();
                     return;
                 }
@@ -653,6 +661,7 @@ public class PcLauncherActivity extends Activity {
     private View settingsPage() {
         LinearLayout c = column(56);
         c.addView(kicker(this, Tr.t("ИГРА")));
+        c.addView(row(this, text(this, Tr.t("Язык интерфейса"), 15, INK, false), languageBox(true)));
         c.addView(row(this, text(this, Tr.t("Язык игры"), 15, INK, false), languageBox()));
 
         String[] fpsNames = new String[FPS.length];

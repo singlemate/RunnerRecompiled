@@ -17,8 +17,8 @@ package android.content;
 public class Context {
     public static final int MODE_PRIVATE=0;
     public String lang;
-    public Context getSharedPreferences(String name, int mode) { return this; }
-    public String getString(String name, String fallback) { return lang==null ? fallback : lang; }
+    public SharedPreferences prefs=new SharedPreferences(this);
+    public SharedPreferences getSharedPreferences(String name, int mode) { return prefs; }
     public Context getResources() { return this; }
     public String getPackageName() { return "org.mirrorsedge.research.mobile"; }
     public int getIdentifier(String name, String type, String pkg) {
@@ -27,6 +27,22 @@ public class Context {
     }
     public java.io.InputStream openRawResource(int id) throws Exception {
         return new java.io.FileInputStream("android/res/raw/i18n_"+(id==1?"en":"de")+".txt");
+    }
+}
+""", encoding="utf8")
+            (work/'SharedPreferences.java').write_text("""
+package android.content;
+public class SharedPreferences {
+    private Context context;
+    public String ui;
+    SharedPreferences(Context c) { context=c; }
+    public boolean contains(String key) { return ui != null; }
+    public SharedPreferences edit() { return this; }
+    public SharedPreferences putString(String k, String value) { ui=value; return this; }
+    public void apply() {}
+    public String getString(String key, String fallback) {
+        String value = key.equals("lang") ? context.lang : ui;
+        return value == null ? fallback : value;
     }
 }
 """, encoding="utf8")
@@ -41,15 +57,18 @@ public class Check {
         android.content.Context c=new android.content.Context();
         java.util.Locale.setDefault(java.util.Locale.GERMAN);
         Tr.init(c);
-        assert Tr.t("Играть").equals("Play");
-        c.lang="deu"; Tr.init(c);
         assert Tr.t("Играть").equals("Spielen");
+        assert Tr.t("Проверить обновления").equals("Nach Updates suchen");
+        assert Tr.defaultGameLanguage().equals("deu");
         c.lang="rus"; Tr.init(c);
+        assert Tr.t("Играть").equals("Spielen");
+        c.prefs.ui=null; Tr.init(c);
         assert Tr.t("Играть").equals("Играть");
-        c.lang="int"; Tr.init(c);
+        c.prefs.ui="en"; Tr.init(c);
+        assert c.lang.equals("rus");
         assert Tr.t("Настройки").equals("Settings");
         assert Tr.t("Не удалось запустить DXVK").equals("Could not start DXVK");
-        c.lang=null; java.util.Locale.setDefault(new java.util.Locale("ru")); Tr.init(c);
+        c.prefs.ui="auto"; java.util.Locale.setDefault(new java.util.Locale("ru")); Tr.init(c);
         assert Tr.t("Играть").equals("Играть");
     }
 }

@@ -13,10 +13,16 @@ fi
 
 lang=en
 case $(defaults read -g AppleLocale 2>/dev/null || true) in
-    ru*) lang=ru ;;
+    ru*|de*|fr*|es*|pt*|pl*|zh*) lang=$(defaults read -g AppleLocale | cut -c1-2) ;;
 esac
 message() {
-    if [[ $lang == ru ]]; then echo "$1"; else echo "$2"; fi
+    if [[ $lang == ru ]]; then echo "$1"; return; fi
+    local table="pc/tools/builder-gui/i18n/$lang.txt"
+    if [[ -f "$table" ]]; then
+        awk -F '\t' -v key="$1" -v fallback="$2" '$1 == key { print $2; found=1; exit } END { if (!found) print fallback }' "$table"
+    else
+        echo "$2"
+    fi
 }
 dialog() {
     /usr/bin/osascript - "$@" <<'APPLESCRIPT'

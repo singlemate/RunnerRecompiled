@@ -27,6 +27,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          python android/i18n/generate.py --check
           python packaging/version.py
           mkdir dist
           gh release download builder-0.5.3 -p RunnerBuilder-0.5.3.apk

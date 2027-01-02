@@ -39,8 +39,8 @@ public:
         QFile table(tools + "builder-gui/i18n/" + lang + ".txt");
         if (table.open(QIODevice::ReadOnly | QIODevice::Text)) {
             while (!table.atEnd()) {
-                auto fields = QString::fromUtf8(table.readLine()).trimmed().split('\t');
-                if (fields.size() == 2) messages.insert(fields[0], fields[1]);
+                auto fields = QString::fromUtf8(table.readLine()).remove('\n').split('\t');
+                if (fields.size() == 2) messages.insert(fields[0].replace("\\n", "\n"), fields[1].replace("\\n", "\n"));
             }
         }
         setWindowTitle(QString("RunnerBuilder %1  •  Linux Qt 6").arg(packageVersion));
@@ -74,13 +74,13 @@ public:
         auto buttons = new QHBoxLayout;
         releaseLink.setText("GitHub ↗");
         refresh.setIcon(style()->standardIcon(QStyle::SP_BrowserReload));
-        refresh.setToolTip(lang == "ru" ? "Проверить обновления" : "Check for updates");
+        refresh.setToolTip(t("Проверить обновления"));
         refresh.setAccessibleName(refresh.toolTip());
         buttons->addWidget(&releaseLink);
         buttons->addWidget(&refresh);
         updates->addLayout(buttons);
-        channel.addItems({"Stable", "Pre-release"});
-        updateMode.addItems({"Notify", "Auto-download", "Auto-install"});
+        channel.addItems({t("Стабильный"), t("Предварительный")});
+        updateMode.addItems({t("Уведомлять"), t("Скачивать"), t("Устанавливать")});
         for (auto *box : {&channel, &updateMode}) {
             QString key = box == &channel ? "channel" : "mode";
             box->setCurrentIndex(qBound(0, prefs.value(key, key == "mode" ? 1 : 0).toInt(), box->count()-1));
@@ -101,6 +101,7 @@ public:
             if (child.state() == QProcess::NotRunning) { build.setEnabled(true); install.setEnabled(true); }
         });
         updateState.setAlignment(Qt::AlignRight);
+        updateState.setWordWrap(true);
         updates->addWidget(&updateState);
         banner->addLayout(updates);
         connect(&refresh, &QPushButton::clicked, this, &Builder::checkUpdates);
@@ -120,8 +121,7 @@ public:
             form->addWidget(browse, row, 2);
             connect(browse, &QPushButton::clicked, this, [this, field, label] {
                 bool zip = field == &game && QMessageBox::question(this, "GOG",
-                    lang == "ru" ? "Открыть ZIP? Для папки или установщика выберите Нет." :
-                    "Open a ZIP? Choose No for a game or installer folder.") == QMessageBox::Yes;
+                    t("Открыть ZIP? Для папки или установщика выберите Нет.")) == QMessageBox::Yes;
                 auto path = zip ? QFileDialog::getOpenFileName(this, label, field->text(), "ZIP (*.zip)") :
                                   QFileDialog::getExistingDirectory(this, label, field->text());
                 if (!path.isEmpty()) field->setText(path);
@@ -198,22 +198,20 @@ public:
     void checkUpdates() {
         if (child.state() != QProcess::NotRunning || updater.state() != QProcess::NotRunning) return;
         QString action = QStringList{"notify","download","install"}.at(updateMode.currentIndex());
-        updateState.setText(lang == "ru" ? "Проверка обновлений…" : "Checking for updates…");
+        updateState.setText(t("Проверка обновлений…"));
         refresh.setEnabled(false);
         if (action == "install") {
             build.setEnabled(false);
             install.setEnabled(false);
         }
         updater.start("/usr/bin/python3", {"-I", QCoreApplication::applicationDirPath()+"/updates/client.py",
-                      channel.currentIndex() ? "prerelease" : "stable", action});
+                      channel.currentIndex() ? "prerelease" : "stable", action, "--lang", lang});
     }
 
     void consume(const QString &line) {
         log.appendPlainText(line);
         if (line.startsWith("RB_PACKAGES ")) {
-            const QString question = lang == "ru"
-                ? "Установить недостающие системные пакеты и продолжить?\n\n"
-                : "Install missing system packages and continue?\n\n";
+            const QString question = t("Установить недостающие системные пакеты и продолжить?\n\n");
             auto answer = QMessageBox::question(this, "RunnerBuilder", question + line.mid(12),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
             child.write(answer == QMessageBox::Yes ? "yes\n" : "no\n");
@@ -271,7 +269,7 @@ public:
         if (retry) {
             QString apk = target + "/RunnerBuilder.apk";
             if (!QFileInfo(apk).isFile()) return status.setText("APK_NOT_FOUND • " + apk);
-            if (!QFileInfo(target + "/RunnerRuntime.rr").isFile()) return status.setText("RunnerRuntime.rr missing");
+            if (!QFileInfo(target + "/RunnerRuntime.rr").isFile()) return status.setText(t("Не найден RunnerRuntime.rr"));
             args << "--apk" << apk;
         } else {
             args << "--out" << target << "--accept-android-terms";
@@ -301,8 +299,7 @@ public:
 
     void closeEvent(QCloseEvent *event) override {
         if (child.state() != QProcess::NotRunning) {
-            if (QMessageBox::question(this,"RunnerBuilder",lang == "ru" ? "Остановить сборку и выйти?" :
-                    "Stop the current task and quit?") != QMessageBox::Yes) return event->ignore();
+            if (QMessageBox::question(this,"RunnerBuilder",t("Остановить сборку и выйти?")) != QMessageBox::Yes) return event->ignore();
             auto pid = child.processId();
             if (pid > 0) ::kill(-pid,SIGTERM);
             child.waitForFinished(2000);

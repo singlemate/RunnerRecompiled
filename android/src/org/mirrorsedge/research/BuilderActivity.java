@@ -47,8 +47,7 @@ public final class BuilderActivity extends Activity {
         return new File(enabled(c) ? root(c) : new File(c.getApplicationInfo().nativeLibraryDir), enabled(c) ? "libmepc-" + buildId(c).split("/")[1] + ".so" : "libmepc.so");
     }
     static String tr(Context c, String ru, String en) {
-        String lang = c.getSharedPreferences("pc", MODE_PRIVATE).getString("lang", PcLauncherActivity.defaultLanguage());
-        return "rus".equals(lang) ? ru : en;
+        return Tr.t(ru);
     }
     private String t(String ru, String en) { return tr(this, ru, en); }
 

@@ -6,7 +6,13 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 lang=$1
 marker=$2
 say_line() {
-    if [[ $lang == ru ]]; then echo "$1"; else echo "$2"; fi
+    if [[ $lang == ru ]]; then echo "$1"; return; fi
+    local table="$(dirname "$0")/RunnerBuilder/pc/tools/builder-gui/i18n/$lang.txt"
+    if [[ -f "$table" ]]; then
+        awk -F '\t' -v key="$1" -v fallback="$2" '$1 == key { print $2; found=1; exit } END { if (!found) print fallback }' "$table"
+    else
+        echo "$2"
+    fi
 }
 brew=/opt/homebrew/bin/brew
 if [[ $(uname -m) != arm64 ]]; then

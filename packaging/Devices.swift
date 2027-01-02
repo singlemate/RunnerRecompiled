@@ -155,7 +155,7 @@ final class BuildSetup: ObservableObject {
         guard canStart else { return }
         let target = serial
         begin(t("Подготовка сборки…", "Preparing build…"))
-        run("/bin/bash", [scriptPath, "--gui", game, output, target, russian ? "ru" : "en"], stream: true) { code, tail in
+        run("/bin/bash", [scriptPath, "--gui", game, output, target, interfaceLanguage], stream: true) { code, tail in
             let message: String
             if code == 0 {
                 message = target.isEmpty ? t("APK и ZIP готовы", "APK and ZIP ready") : t("Установка завершена", "Installed")
@@ -247,7 +247,7 @@ final class BuildSetup: ObservableObject {
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         cancelMarker = marker
         waitingForBrew = true
-        run("/bin/bash", [script.path, russian ? "ru" : "en", marker.path], stream: true) { code, tail in
+        run("/bin/bash", [script.path, interfaceLanguage, marker.path], stream: true) { code, tail in
             self.waitingForBrew = false
             self.cancelMarker = nil
             let stopped = FileManager.default.fileExists(atPath: marker.path)

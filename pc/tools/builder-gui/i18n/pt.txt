@@ -1,3 +1,5 @@
+Далее	Avançar
+Готово	Pronto
 Программа соберёт приложение для Android из вашей лицензионной копии Mirror's Edge из GOG 	Este programa cria o app Android a partir da sua cópia licenciada de Mirror's Edge da GOG 
 и подготовит папку, которую останется скопировать на устройство.	e prepara uma pasta para copiar para o seu dispositivo.
 Папка игры:	Pasta do jogo:
@@ -26,7 +28,6 @@
 Код завершения 	Código de saída 
 Скачивание Python	Baixando o Python
 Python скачался с другой контрольной суммой.	O Python foi baixado com outra soma de verificação.
-Готово	Pronto
 Сборка не удалась. Причина в журнале.	A criação falhou. Veja o motivo no registro.
 Сборка ещё идёт. Прервать?	A criação ainda está em andamento. Interromper?
 ОШИБКА: {text}	ERRO: {text}
@@ -120,3 +121,255 @@ Android не завершил проверку APK. Проверьте увед�
 Папка игры или установщика GOG 41238 (.exe + 3 .bin)	Pasta do jogo ou do instalador GOG 41238 (.exe + 3 .bin)
 Выберите папку игры, ZIP или папку установщика GOG 41238 (.exe + 3 .bin).	Selecione a pasta do jogo, um ZIP ou a pasta do instalador GOG 41238 (.exe + 3 .bin).
 Папка игры, ZIP или установщик GOG 41238 (.exe + 3 .bin). Нужно 16 ГиБ для папки, 28 для ZIP, 37 для установщика. Не распространяйте личную сборку.	Pasta do jogo, ZIP ou instalador GOG 41238 (.exe + 3 .bin). Reserve 16 GiB para a pasta, 28 para ZIP ou 37 para o instalador. Não compartilhe sua compilação.
+Вернуться	Voltar
+Подготовка инструментов	Preparando ferramentas
+Сборка остановлена	Compilação interrompida
+Проверка пройдена	Ferramentas prontas
+Игра собрана	Compilação concluída
+Оставьте приложение открытым и подключите питание. Готовые модули сохраняются.	Mantenha o app aberto e conecte o carregador. Os módulos prontos serão salvos.
+Вернитесь в меню и нажмите «Играть».	Volte ao menu e toque em Jogar.
+Идёт сборка	Compilando
+Анализ	Analisando
+Перевод x86	Traduzindo x86
+Компиляция ARM64	Compilando ARM64
+Проверка библиотеки	Verificando ambiente
+Проверка GOG	Verificando arquivos GOG
+Загрузка	Baixando
+. Проверьте подключение и повторите сборку.	. Confira a conexão e compile de novo.
+Для сборки нужно 3 ГиБ свободного места	Libere 3 GiB para compilar
+Извлечение Visual C++ и PhysX	Extraindo Visual C++ e PhysX
+Сохранение уже есть. Оно осталось без изменений.	Progresso mantido.
+Перенести сохранение Runner.dat	Importar Runner.dat anterior
+Разрешить запуск кода с ПК?	Permitir código deste computador?
+Подтвердите только для своей сборки, если код совпадает с журналом на ПК.	Aceite apenas sua compilação se o código corresponder ao registro do PC.
+Закройте игру и дождитесь завершения импорта или сборки.	Feche o jogo e aguarde o fim da importação ou compilação.
+Проверка не выполнялась	Ainda não verificado
+Проверьте обновления	Verificar atualizações
+Нет успешных проверок	Nenhuma verificação concluída
+Последняя проверка · 	Última verificação · 
+Ранние сборки для тестирования. Возможны ошибки.	Versões de teste podem conter erros.
+Только стабильные выпуски.	Apenas versões estáveis.
+Обновления	Atualizações
+Проверить обновления	Verificar atualizações
+КАНАЛ ОБНОВЛЕНИЙ	CANAL DE ATUALIZAÇÃO
+Стабильный	Estável
+Тестовый	Teste
+АВТОМАТИЧЕСКИЕ ОБНОВЛЕНИЯ	ATUALIZAÇÕES AUTOMÁTICAS
+Проверять при запуске	Verificar ao iniciar
+Искать новую версию при открытии приложения.	Buscar nova versão ao abrir o app.
+Скачивать автоматически	Baixar automaticamente
+Загружать APK после проверки.	Baixar o APK quando houver atualização.
+Только по Wi-Fi	Somente Wi-Fi
+Загружать APK только в безлимитной сети Wi-Fi.	Baixar o APK só por Wi-Fi sem limite.
+Устанавливать автоматически	Instalar automaticamente
+Android может запросить подтверждение.	O Android pode pedir confirmação.
+Проверка…	Verificando…
+Установлена актуальная версия	Atualizado
+Версия пропущена	Versão ignorada
+В этом канале ещё нет публикаций	Nenhuma versão neste canal
+Канал недоступен или подпись неверна	Canal indisponível ou assinatura inválida
+Не удалось начать загрузку	Download indisponível
+ · ожидание сети	 · Aguardando rede
+Загрузка прервана. Проверьте снова.	Falha no download. Verifique novamente.
+Скачать	Baixar
+Пересборка не нужна.	Não é preciso recompilar.
+Соберите игру с кешем.	Recompilar com módulos em cache.
+Нужна полная пересборка.	É preciso recompilar tudo.
+Позже	Mais tarde
+Пропустить	Ignorar
+Разрешите установку в настройках Android	Permita a instalação nos ajustes do Android
+Проверка APK…	Verificando APK…
+Установка…	Instalando…
+Повторите установку	Tentar instalar de novo
+Не удалось проверить или установить APK	Erro ao verificar ou instalar o APK
+Сохраните отчёт через «Настройки» → «Поддержка» → «Сообщить о баге». Для сравнения проверьте системный драйвер.	Salve o relatório em Configurações → Suporte. Compare com o driver do sistema.
+Скопировать	Copiar relatório
+Подключите накопитель с игрой	Reconectar armazenamento
+Читы	Trapaças
+Подключите накопитель с игрой или смените папку в разделе «Файлы».	Reconecte o armazenamento ou escolha outra pasta em Arquivos.
+Папка игры	Pasta do jogo
+При открытии формы GitHub получит данные устройства, настройки и выдержку ниже. Обращение станет публичным после отправки. Полный ZIP прикладывается вручную.	Ao abrir, o GitHub recebe dados do aparelho, ajustes e o trecho abaixo. O relatório enviado será público. Anexe o ZIP manualmente se necessário.
+Подходящих записей в логах нет.	Nenhum registro relevante.
+Полный ZIP…	ZIP completo…
+Камера	Câmera
+Свайп по свободной правой половине	Deslize na área livre à direita
+Стик	Analógico
+Свайп	Deslizar
+Чувствительность камеры	Sensibilidade da câmera
+Мёртвая зона геймпада	Zona morta do controle
+Мёртвая зона экранных стиков	Zona morta do toque
+Изменить раскладку	Editar controles de toque
+Монитор производительности	Monitor de desempenho
+FPS, 1% Low, нагрев чипа и батареи	FPS, 1% baixo, temperatura do chip e da bateria
+Профилирование D3D9 и Vulkan	Análise de D3D9 e Vulkan
+Подробный монитор и graphics-profile.log в отчёте. Может снизить FPS.	HUD detalhado e graphics-profile.log na exportação. Pode reduzir os FPS.
+Сброс	Redefinir
+Сохранить	Salvar
+Перетащите кнопку или стик. Размер меняется ползунком.	Arraste um botão ou analógico. Ajuste o tamanho com a barra.
+ЧИТЫ   /   ОДИНОЧНАЯ ИГРА	TRAPAÇAS / SOLO
+Защита персонажа	Proteção do jogador
+Неуязвимость	Invencibilidade
+Включает все виды защиты и восстановление	Toda proteção e recuperação de vida
+Защита от пуль	Proteção contra balas
+Урон от огнестрельного оружия	Evita dano de tiros
+Защита при падении	Proteção contra quedas
+Не спасает от падения за пределы карты	Não impede quedas para fora do mapa
+Быстрое восстановление	Recuperação rápida
+Восстановление здоровья без ожидания	Recupera vida sem esperar
+Экспериментально. Изменения действуют со следующего запуска игры. С активными читами достижения отключены. Сюжетная гибель возможна.	Experimental. Vale no próximo início. Trapaças desativam conquistas. Mortes previstas no roteiro ainda podem ocorrer.
+Отключить все	Desativar tudo
+Проверить диагностику перед отправкой на GitHub	Confira o diagnóstico antes de enviar ao GitHub
+Подготовить отчёт	Preparar relatório
+Выбрать папку или перенести игру…	Escolher pasta ou mover jogo…
+Импортировать Runner.dat	Importar Runner.dat
+Экспортировать Runner.dat	Exportar Runner.dat
+Собрать игру	Compilar jogo
+\nЧиты включены · достижения отключены	\nTrapaças ativas · conquistas desativadas
+После обновления пересоберите игру. Готовые модули будут использованы повторно.	Compile após atualizar. Os módulos em cache serão reutilizados.
+После обновления нужна полная пересборка.	É preciso recompilar tudo.
+Первая сборка · нужен интернет · на слабых устройствах более 2 часов\nПодключите питание и оставьте приложение открытым.	Primeira compilação com internet. Pode levar mais de 2 h em aparelhos lentos. Conecte o carregador e mantenha o app aberto.
+Сборка на этом устройстве	Compilar neste aparelho
+При первой сборке нужен интернет для загрузки Visual C++ и PhysX с сайтов Microsoft и NVIDIA. После сохранения ZIP или папки игры оставьте ещё 16 ГиБ (21 ГиБ для установщика GOG) для копии игры, компилятора и кеша. Подключите питание.	Baixa Visual C++ e PhysX da Microsoft e NVIDIA. Após a cópia, reserve 16 GiB ou 21 GiB para instaladores GOG. Conecte o carregador.
+Проверить сборщик	Testar compilador
+Выберите папку с установщиком GOG 1.01 JPfix (41238) и всеми тремя .bin. Нужно ещё 21 ГиБ. Для ZIP или распакованной игры нужно 16 ГиБ.	Escolha GOG 1.01 JPfix (41238) com os três .bin. Reserve 21 GiB ou 16 GiB para ZIP ou jogo instalado.
+После проверки папка игры будет заменена, включая моды. Сохранения в папке user останутся.	Após verificar, a pasta do jogo e os mods serão substituídos. Os saves do usuário serão mantidos.
+Папка установщика GOG (.exe + .bin)…	Pasta GOG (.exe + .bin)…
+Отменить импорт GOG	Cancelar importação GOG
+Импорт уже идёт	Importação em andamento
+Дубликат 	Duplicado 
+Не найден 	Falta 
+Неверный размер 	Tamanho incorreto de 
+Распаковываю GOG…	Extraindo GOG…
+Копирую и проверяю 	Copiando e verificando 
+Нужно 10 ГиБ на устройстве и 12 ГиБ на карте	Libere 10 GiB no aparelho e 12 GiB no cartão
+Освободите 21 ГиБ для GOG	Libere 21 GiB para GOG
+Импорт отменён.	Importação cancelada.
+Нет доступных накопителей	Sem armazenamento gravável
+Память устройства	Memória interna
+ · свободно %.1f ГиБ	 · %.1f GiB livres
+Имя папки	Nome da pasta
+Папка внутри каталога приложения. Сохранения и компилятор останутся на устройстве. Удаление приложения удалит и его файлы на карте.	Escolha uma pasta do app. Saves e compilador ficam no aparelho. A desinstalação também apaga os arquivos do app no cartão.
+1–48 символов. Используйте буквы, цифры, пробел, точку, _ или -.	Use 1–48 letras, números, espaços, pontos, _ ou -.
+В этой папке уже есть игра. Выберите другую папку.	Esta pasta já contém um jogo. Escolha outra.
+Скопировать игру, проверить SHA-256 и удалить исходные файлы после проверки?	Copiar o jogo, verificar SHA-256 e apagar os originais?
+Установить игру в эту папку при следующем импорте?	Usar esta pasta na próxima importação?
+Текущий накопитель недоступен. Сменить папку без переноса? Файлы на карте останутся.	Armazenamento indisponível. Trocar sem mover? Os arquivos ficam no cartão.
+Перенос игры	Mover jogo
+Выбор папки	Escolher pasta
+Перенести	Mover
+Выбрать	Selecionar
+Подготовка…	Preparando…
+Копирование и проверка · 	Copiando e verificando · 
+Папка уже занята	Pasta em uso
+Папка игры выбрана	Pasta selecionada
+Игра перенесена. Не все исходные файлы удалось удалить.	Jogo movido. Restam alguns originais.
+Перенос отменён	Transferência cancelada
+Не удалось сменить папку. 	Falha ao trocar de pasta. 
+Обновление не установлено	Atualização não instalada
+Не удалось сохранить настройки	Falha ao salvar configurações
+Запуск обновления не удался. Возвращена предыдущая версия.	A atualização não iniciou. Versão anterior restaurada.
+Предварительные версии	Versões de teste
+Проверить	Verificar
+В канале ещё нет публикаций	Nenhuma versão neste canal
+Ошибка обновления	Falha na atualização
+Нет новых версий	Atualizado
+Обновление после сборки	Atualização após compilação
+Игровой модуль не изменился.	Ambiente inalterado.
+Пересоберите игру с кешем.	Recompilar com módulos em cache.
+Установить и перезапустить?	Instalar e reiniciar?
+Скачать?	Baixar?
+\nНет — позже. Отмена — пропустить версию.	\nNão = depois. Cancelar = ignorar versão.
+Разрешите отладку на устройстве	Permita depuração no aparelho
+Нет связи	Offline
+Подготовка сборки…	Preparando compilação…
+APK и ZIP готовы	APK e ZIP prontos
+Установка завершена	Instalação concluída
+Отменено	Cancelado
+APK готов, установка не удалась	APK pronto, falha na instalação
+Ошибка. Проверьте журнал	Falha. Consulte o registro
+Остановка настройки…	Interrompendo configuração…
+Установить Homebrew и компоненты?	Instalar Homebrew e ferramentas?
+Сначала macOS предложит установить Command Line Tools, если их нет, и Homebrew (169 МБ). Может потребоваться пароль администратора. Закройте установщик после завершения. Затем RunnerBuilder установит следующие пакеты.	O macOS pedirá Command Line Tools se necessário e Homebrew (169 MB). Pode exigir permissão de administrador. Feche o instalador ao concluir. RunnerBuilder instalará os pacotes a seguir.
+Нужен Homebrew	Homebrew necessário
+Новый установщик Homebrew доступен только на Apple Silicon. На Intel можно использовать ранее установленный Homebrew или указать готовые инструменты.	O novo instalador do Homebrew requer Apple Silicon. No Intel, use Homebrew ou ferramentas já instaladas.
+Установить компоненты через Homebrew?	Instalar ferramentas com Homebrew?
+Принимаю, установить	Aceitar e instalar
+Условия	Termos
+Установка компонентов…	Instalando ferramentas…
+Настройка остановлена	Configuração interrompida
+Не удалось установить Homebrew	Falha ao instalar Homebrew
+Ошибка установки	Falha na instalação
+Сопряжение…	Pareando…
+Подключение…	Conectando…
+Проверьте адрес и порт	Confira endereço e porta
+Сопряжено. Подключитесь по порту отладки.	Pareado. Conecte pela porta de depuração.
+Назад	Voltar
+Устройства и сборка	Dispositivos e compilação
+Установить через ADB	Instalar via ADB
+Только APK + ZIP	Só APK + ZIP
+Сохранить на Mac	Salvar neste Mac
+APK и архив игры можно перенести позже. Подключать устройство не нужно.	Transfira o APK e o arquivo depois. Não é preciso conectar o aparelho.
+Компоненты готовы	Ferramentas prontas
+Нужны 	Falta 
+Установить…	Instalar…
+Проверка не удалась	Falha na verificação
+Проверка компонентов…	Verificando ferramentas…
+Игра	Jogo
+Результат	Destino
+Собрать APK + ZIP	Criar APK + ZIP
+Собрать и установить	Compilar e instalar
+Выберите доступное устройство	Escolha um aparelho pronto
+Укажите источник игры и папку результата	Escolha origem e pasta de destino
+Без установки	Sem instalação
+Устройства ADB	Dispositivos ADB
+Обновить	Atualizar
+ADB не найден	ADB não encontrado
+Установите компоненты ниже или выберите «Только APK + ZIP».	Instale as ferramentas ou escolha só APK + ZIP.
+Нет подключённых устройств	Nenhum aparelho conectado
+Включите отладку по USB, подключите планшет и подтвердите доступ на его экране. Можно подключиться по Wi-Fi.	Ative a depuração USB, conecte o aparelho e autorize este Mac. Wi-Fi também é possível.
+Папка на Mac	Pasta no Mac
+Папка GOG, установщик или ZIP	Pasta GOG, instalador ou ZIP
+Выбрать…	Escolher…
+К настройкам сборки	Voltar à configuração
+Не продолжать	Parar configuração
+Не устанавливать следующие пакеты. Закройте системный установщик отдельно.	Ignore os outros pacotes. Feche o instalador separadamente.
+Открыть папку	Abrir pasta
+Отладка по Wi-Fi	Depuração sem fio
+Для сопряжения введите адрес с портом и код из окна сопряжения. Затем подключитесь по адресу с основного экрана отладки, оставив код пустым.	Pareie com endereço, porta e código do diálogo. Depois conecte com endereço e porta da tela de depuração sem código.
+Код сопряжения	Código de pareamento
+Подключить	Conectar
+Сопрячь	Parear
+Предварительный	Teste
+Уведомлять	Notificar
+Скачивать	Download automático
+Устанавливать	Instalação automática
+Канал обновлений	Canal de atualização
+При выходе версии	Quando houver atualização
+Установите Python 3 в разделе «Устройства и сборка»	Instale Python 3 em Dispositivos e compilação para verificar atualizações
+Проверка обновлений…	Buscando atualizações…
+Не удалось проверить обновления	Falha ao verificar atualizações
+Открыть ZIP? Для папки или установщика выберите Нет.	Abrir ZIP? Escolha Não para pasta ou instalador.
+Установить недостающие системные пакеты и продолжить?\n\n	Instalar pacotes ausentes e continuar?\n\n
+Остановить сборку и выйти?	Parar tarefa e sair?
+Устройство отключено. Проверьте подключение.	Dispositivo desconectado. Confira a conexão.
+Источник игры	Origem do jogo
+Выберите папку игры или установщика GOG	Escolha a pasta do jogo ou instalador GOG
+Куда сохранить результат?	Escolha a pasta de destino
+Сохранить APK и архив или установить через ADB на подключённое устройство?	Salvar APK e ZIP ou instalar via ADB?
+Подключение	Conexão
+Установите Homebrew с https://brew.sh и повторите запуск.	Instale Homebrew em https://brew.sh e tente novamente.
+Установить через Homebrew	Instalar pelo Homebrew
+В папке уже есть APK. Повторить установку с тем же источником?	APK encontrado. Tentar de novo com a mesma origem?
+Установщик Homebrew требует Apple Silicon.	O instalador do Homebrew requer Apple Silicon.
+Время ожидания истекло. Повторите проверку.	Tempo esgotado. Verifique as ferramentas.
+== Подтвердите установку Command Line Tools в macOS	== Confirme Command Line Tools no macOS
+== Загрузка Homebrew…	== Baixando Homebrew…
+== Проверка Homebrew.pkg…	== Verificando Homebrew.pkg…
+== Завершите установку Homebrew и закройте окно установщика	== Termine de instalar Homebrew e feche o instalador
+Homebrew не установлен. Остальные пакеты не устанавливались.	Homebrew e os demais pacotes não foram instalados.
+Обновлений пока нет	Nenhuma atualização publicada
+Доступна версия	Disponível
+Сохранено в Downloads/RunnerBuilder	Salvo em Downloads/RunnerBuilder
+Идёт сборка. Проверьте после завершения.	Compilando. Verifique ao concluir.
+Установлено. Перезапустите RunnerBuilder.	Instalado. Reinicie RunnerBuilder.
+Не найден RunnerRuntime.rr	Falta RunnerRuntime.rr

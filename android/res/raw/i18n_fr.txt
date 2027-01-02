@@ -270,3 +270,237 @@ meta.json не читается	meta.json illisible
 Связка 4	Enchaînement 4
 Детализация мира	Détail du monde
 Декали	Décalcomanies
+Установить	Installer
+Отмена	Annuler
+Вернуться	Retour
+Подготовка инструментов	Préparation des outils
+Сборка остановлена	Compilation arrêtée
+Проверка пройдена	Outils prêts
+Игра собрана	Compilation terminée
+Оставьте приложение открытым и подключите питание. Готовые модули сохраняются.	Gardez l’appli ouverte et branchez l’appareil. Les modules terminés sont conservés.
+Вернитесь в меню и нажмите «Играть».	Revenez au menu et touchez Jouer.
+Идёт сборка	Compilation en cours
+Анализ	Analyse
+Перевод x86	Traduction x86
+Компиляция ARM64	Compilation ARM64
+Проверка библиотеки	Vérification du moteur
+Проверка GOG	Vérification des fichiers GOG
+Загрузка	Téléchargement
+. Проверьте подключение и повторите сборку.	. Vérifiez la connexion et relancez la compilation.
+Для сборки нужно 3 ГиБ свободного места	Libérez 3 Gio pour la compilation
+Извлечение Visual C++ и PhysX	Extraction de Visual C++ et PhysX
+Сохранение уже есть. Оно осталось без изменений.	Sauvegarde conservée.
+Перенести сохранение Runner.dat	Importer l’ancien Runner.dat
+Разрешить запуск кода с ПК?	Autoriser le code de cet ordinateur ?
+Подтвердите только для своей сборки, если код совпадает с журналом на ПК.	Acceptez votre compilation uniquement si le code correspond au journal du PC.
+Закройте игру и дождитесь завершения импорта или сборки.	Fermez le jeu et attendez la fin de l’importation ou de la compilation.
+Проверка не выполнялась	Pas encore vérifié
+Проверьте обновления	Rechercher des mises à jour
+Нет успешных проверок	Aucune vérification réussie
+Последняя проверка · 	Dernière vérification · 
+Ранние сборки для тестирования. Возможны ошибки.	Les versions de test peuvent contenir des erreurs.
+Только стабильные выпуски.	Versions stables uniquement.
+Обновления	Mises à jour
+Проверить обновления	Rechercher des mises à jour
+КАНАЛ ОБНОВЛЕНИЙ	CANAL DE MISE À JOUR
+Стабильный	Stable
+Тестовый	Test
+АВТОМАТИЧЕСКИЕ ОБНОВЛЕНИЯ	MISES À JOUR AUTOMATIQUES
+Проверять при запуске	Vérifier au démarrage
+Искать новую версию при открытии приложения.	Rechercher une nouvelle version à l’ouverture.
+Скачивать автоматически	Télécharger automatiquement
+Загружать APK после проверки.	Télécharger l’APK si une mise à jour est disponible.
+Только по Wi-Fi	Wi-Fi uniquement
+Загружать APK только в безлимитной сети Wi-Fi.	Télécharger l’APK en Wi-Fi illimité uniquement.
+Устанавливать автоматически	Installer automatiquement
+Android может запросить подтверждение.	Android peut demander une confirmation.
+Проверка…	Vérification…
+Установлена актуальная версия	À jour
+Версия пропущена	Version ignorée
+В этом канале ещё нет публикаций	Aucune version sur ce canal
+Канал недоступен или подпись неверна	Canal indisponible ou signature invalide
+Не удалось начать загрузку	Téléchargement indisponible
+ · ожидание сети	 · En attente du réseau
+Загрузка прервана. Проверьте снова.	Échec du téléchargement. Vérifiez à nouveau.
+Скачать	Télécharger
+Пересборка не нужна.	Aucune recompilation nécessaire.
+Соберите игру с кешем.	Recompiler avec les modules en cache.
+Нужна полная пересборка.	Recompilation complète requise.
+Позже	Plus tard
+Пропустить	Ignorer
+Разрешите установку в настройках Android	Autorisez l’installation dans Android
+Проверка APK…	Vérification de l’APK…
+Установка…	Installation…
+Повторите установку	Réessayer l’installation
+Не удалось проверить или установить APK	Échec de la vérification ou de l’installation de l’APK
+Сохраните отчёт через «Настройки» → «Поддержка» → «Сообщить о баге». Для сравнения проверьте системный драйвер.	Enregistrez le rapport dans Paramètres → Assistance. Comparez avec le pilote système.
+Скопировать	Copier le rapport
+Подключите накопитель с игрой	Reconnecter le stockage du jeu
+Читы	Triches
+Подключите накопитель с игрой или смените папку в разделе «Файлы».	Reconnectez le stockage ou changez de dossier dans Fichiers.
+Папка игры	Dossier du jeu
+При открытии формы GitHub получит данные устройства, настройки и выдержку ниже. Обращение станет публичным после отправки. Полный ZIP прикладывается вручную.	À l’ouverture, GitHub reçoit les données de l’appareil, les réglages et l’extrait ci-dessous. Le rapport envoyé sera public. Joignez le ZIP manuellement si besoin.
+Подходящих записей в логах нет.	Aucune entrée correspondante.
+Полный ZIP…	ZIP complet…
+Камера	Caméra
+Свайп по свободной правой половине	Balayer la zone libre à droite
+Стик	Stick
+Свайп	Balayage
+Чувствительность камеры	Sensibilité de la caméra
+Мёртвая зона геймпада	Zone morte de la manette
+Мёртвая зона экранных стиков	Zone morte tactile
+Изменить раскладку	Modifier les commandes tactiles
+Монитор производительности	Performances
+FPS, 1% Low, нагрев чипа и батареи	FPS, 1 % bas, température du processeur et de la batterie
+Профилирование D3D9 и Vulkan	Profilage D3D9 et Vulkan
+Подробный монитор и graphics-profile.log в отчёте. Может снизить FPS.	HUD détaillé et graphics-profile.log dans l’export. Peut réduire les FPS.
+Сброс	Réinitialiser
+Сохранить	Enregistrer
+Перетащите кнопку или стик. Размер меняется ползунком.	Déplacez un bouton ou un stick. Réglez sa taille avec le curseur.
+ЧИТЫ   /   ОДИНОЧНАЯ ИГРА	TRICHES / SOLO
+Защита персонажа	Protection du joueur
+Неуязвимость	Invincibilité
+Включает все виды защиты и восстановление	Toutes les protections et la régénération
+Защита от пуль	Protection contre les balles
+Урон от огнестрельного оружия	Annule les dégâts des armes à feu
+Защита при падении	Protection contre les chutes
+Не спасает от падения за пределы карты	N’empêche pas de tomber hors de la carte
+Быстрое восстановление	Récupération rapide
+Восстановление здоровья без ожидания	Régénérer la santé sans attendre
+Экспериментально. Изменения действуют со следующего запуска игры. С активными читами достижения отключены. Сюжетная гибель возможна.	Expérimental. Effet au prochain lancement. Les triches désactivent les succès. Les morts prévues par le scénario restent possibles.
+Отключить все	Tout désactiver
+Проверить диагностику перед отправкой на GitHub	Vérifier le diagnostic avant l’envoi à GitHub
+Подготовить отчёт	Préparer le rapport
+Выбрать папку или перенести игру…	Choisir un dossier ou déplacer le jeu…
+Импортировать Runner.dat	Importer Runner.dat
+Экспортировать Runner.dat	Exporter Runner.dat
+Собрать игру	Compiler le jeu
+\nЧиты включены · достижения отключены	\nTriches actives · succès désactivés
+После обновления пересоберите игру. Готовые модули будут использованы повторно.	Recompilez après la mise à jour. Les modules en cache seront réutilisés.
+После обновления нужна полная пересборка.	Recompilation complète requise.
+Первая сборка · нужен интернет · на слабых устройствах более 2 часов\nПодключите питание и оставьте приложение открытым.	Première compilation en ligne. Plus de 2 h sur appareil lent. Branchez-le et gardez l’appli ouverte.
+Сборка на этом устройстве	Compiler sur cet appareil
+При первой сборке нужен интернет для загрузки Visual C++ и PhysX с сайтов Microsoft и NVIDIA. После сохранения ZIP или папки игры оставьте ещё 16 ГиБ (21 ГиБ для установщика GOG) для копии игры, компилятора и кеша. Подключите питание.	Téléchargement de Visual C++ et PhysX depuis Microsoft et NVIDIA. Après copie, gardez 16 Gio libres ou 21 Gio pour les installateurs GOG. Branchez l’appareil.
+Проверить сборщик	Tester le compilateur
+Выберите папку с установщиком GOG 1.01 JPfix (41238) и всеми тремя .bin. Нужно ещё 21 ГиБ. Для ZIP или распакованной игры нужно 16 ГиБ.	Choisissez GOG 1.01 JPfix (41238) avec les trois .bin. Prévoyez 21 Gio ou 16 Gio pour un ZIP ou un jeu installé.
+После проверки папка игры будет заменена, включая моды. Сохранения в папке user останутся.	Après vérification, le dossier du jeu et les mods seront remplacés. Les sauvegardes utilisateur seront conservées.
+Папка установщика GOG (.exe + .bin)…	Dossier GOG (.exe + .bin)…
+Отменить импорт GOG	Annuler l’import GOG
+Импорт уже идёт	Importation en cours
+Дубликат 	Doublon 
+Не найден 	Absent 
+Неверный размер 	Taille incorrecte pour 
+Распаковываю GOG…	Extraction GOG…
+Копирую и проверяю 	Copie et vérification 
+Нужно 10 ГиБ на устройстве и 12 ГиБ на карте	Libérez 10 Gio sur l’appareil et 12 Gio sur la carte
+Освободите 21 ГиБ для GOG	Libérez 21 Gio pour GOG
+Импорт отменён.	Importation annulée.
+Нет доступных накопителей	Aucun stockage accessible en écriture
+Память устройства	Stockage interne
+ · свободно %.1f ГиБ	 · %.1f Gio libres
+Имя папки	Nom du dossier
+Папка внутри каталога приложения. Сохранения и компилятор останутся на устройстве. Удаление приложения удалит и его файлы на карте.	Choisissez un dossier de l’appli. Sauvegardes et compilateur restent sur l’appareil. La désinstallation efface aussi les fichiers de l’appli sur la carte.
+1–48 символов. Используйте буквы, цифры, пробел, точку, _ или -.	1 à 48 lettres, chiffres, espaces, points, _ ou -.
+В этой папке уже есть игра. Выберите другую папку.	Ce dossier contient déjà un jeu. Choisissez-en un autre.
+Скопировать игру, проверить SHA-256 и удалить исходные файлы после проверки?	Copier le jeu, vérifier SHA-256 et supprimer les originaux ?
+Установить игру в эту папку при следующем импорте?	Utiliser ce dossier au prochain import ?
+Текущий накопитель недоступен. Сменить папку без переноса? Файлы на карте останутся.	Stockage indisponible. Changer sans déplacer ? Les fichiers resteront sur la carte.
+Перенос игры	Déplacer le jeu
+Выбор папки	Choisir un dossier
+Перенести	Déplacer
+Выбрать	Choisir
+Подготовка…	Préparation…
+Копирование и проверка · 	Copie et vérification · 
+Папка уже занята	Dossier déjà utilisé
+Папка игры выбрана	Dossier du jeu choisi
+Игра перенесена. Не все исходные файлы удалось удалить.	Jeu déplacé. Certains originaux restent.
+Перенос отменён	Déplacement annulé
+Не удалось сменить папку. 	Échec du changement de dossier. 
+Обновление не установлено	Mise à jour non installée
+Не удалось сохранить настройки	Impossible d’enregistrer les réglages
+Запуск обновления не удался. Возвращена предыдущая версия.	Échec du démarrage. Version précédente restaurée.
+Предварительные версии	Versions de test
+Проверить	Vérifier
+В канале ещё нет публикаций	Aucune version sur ce canal
+Ошибка обновления	Échec de la mise à jour
+Нет новых версий	À jour
+Обновление после сборки	Mise à jour après compilation
+Игровой модуль не изменился.	Moteur inchangé.
+Пересоберите игру с кешем.	Recompiler avec les modules en cache.
+Установить и перезапустить?	Installer et redémarrer ?
+Скачать?	Télécharger ?
+\nНет — позже. Отмена — пропустить версию.	\nNon = plus tard. Annuler = ignorer cette version.
+Разрешите отладку на устройстве	Autorisez le débogage sur l’appareil
+Нет связи	Hors ligne
+Подготовка сборки…	Préparation de la compilation…
+APK и ZIP готовы	APK et ZIP prêts
+Установка завершена	Installation terminée
+Отменено	Annulé
+APK готов, установка не удалась	APK prêt, échec de l’installation
+Ошибка. Проверьте журнал	Échec. Vérifiez le journal
+Остановка настройки…	Arrêt de la configuration…
+Установить Homebrew и компоненты?	Installer Homebrew et les outils ?
+Сначала macOS предложит установить Command Line Tools, если их нет, и Homebrew (169 МБ). Может потребоваться пароль администратора. Закройте установщик после завершения. Затем RunnerBuilder установит следующие пакеты.	macOS proposera les Command Line Tools si besoin et Homebrew (169 Mo). Une autorisation admin peut être requise. Fermez ensuite le programme d’installation. RunnerBuilder installera les paquets suivants.
+Нужен Homebrew	Homebrew requis
+Новый установщик Homebrew доступен только на Apple Silicon. На Intel можно использовать ранее установленный Homebrew или указать готовые инструменты.	Le nouvel installateur Homebrew exige Apple Silicon. Sur Intel, utilisez Homebrew ou les outils déjà installés.
+Установить компоненты через Homebrew?	Installer les outils via Homebrew ?
+Принимаю, установить	Accepter et installer
+Условия	Conditions
+Установка компонентов…	Installation des outils…
+Настройка остановлена	Configuration arrêtée
+Не удалось установить Homebrew	Échec de l’installation de Homebrew
+Ошибка установки	Échec de l’installation
+Сопряжение…	Association…
+Подключение…	Connexion…
+Проверьте адрес и порт	Vérifiez l’adresse et le port
+Сопряжено. Подключитесь по порту отладки.	Appareil associé. Utilisez le port de débogage.
+Назад	Retour
+Устройства и сборка	Appareils et compilation
+Установить через ADB	Installer via ADB
+Только APK + ZIP	APK + ZIP seuls
+Сохранить на Mac	Sur ce Mac
+APK и архив игры можно перенести позже. Подключать устройство не нужно.	Transférez l’APK et l’archive plus tard. Aucun appareil requis.
+Компоненты готовы	Outils prêts
+Нужны 	Absent 
+Установить…	Installer…
+Проверка не удалась	Échec de la vérification
+Проверка компонентов…	Vérification des outils…
+Игра	Jeu
+Результат	Sortie
+Собрать APK + ZIP	Créer APK + ZIP
+Собрать и установить	Compiler et installer
+Выберите доступное устройство	Choisissez un appareil prêt
+Укажите источник игры и папку результата	Choisissez la source et le dossier cible
+Без установки	Sans installation
+Устройства ADB	Appareils ADB
+Обновить	Actualiser
+ADB не найден	ADB introuvable
+Установите компоненты ниже или выберите «Только APK + ZIP».	Installez les outils ci-dessous ou choisissez APK + ZIP seuls.
+Нет подключённых устройств	Aucun appareil connecté
+Включите отладку по USB, подключите планшет и подтвердите доступ на его экране. Можно подключиться по Wi-Fi.	Activez le débogage USB, connectez l’appareil et autorisez ce Mac. Wi-Fi possible.
+Папка на Mac	Dossier sur le Mac
+Папка GOG, установщик или ZIP	Dossier GOG, installateur ou ZIP
+Выбрать…	Choisir…
+К настройкам сборки	Retour aux réglages
+Не продолжать	Arrêter la configuration
+Не устанавливать следующие пакеты. Закройте системный установщик отдельно.	Ignorer les autres paquets. Fermez l’installateur système séparément.
+Открыть папку	Ouvrir le dossier
+Отладка по Wi-Fi	Débogage sans fil
+Для сопряжения введите адрес с портом и код из окна сопряжения. Затем подключитесь по адресу с основного экрана отладки, оставив код пустым.	Associez avec l’adresse, le port et le code du dialogue. Connectez-vous ensuite avec l’adresse et le port de débogage sans code.
+Код сопряжения	Code d’association
+Подключить	Connecter
+Сопрячь	Associer
+Предварительный	Test
+Уведомлять	Notifier
+Скачивать	Téléchargement auto
+Устанавливать	Installation auto
+Канал обновлений	Canal de mise à jour
+При выходе версии	Si une mise à jour existe
+Установите Python 3 в разделе «Устройства и сборка»	Installez Python 3 dans Appareils et compilation pour vérifier les mises à jour
+Проверка обновлений…	Recherche de mises à jour…
+Не удалось проверить обновления	Échec de la recherche
+Открыть ZIP? Для папки или установщика выберите Нет.	Ouvrir un ZIP ? Sélectionnez Non pour un dossier ou un installateur.
+Установить недостающие системные пакеты и продолжить?\n\n	Installer les paquets manquants et continuer ?\n\n
+Остановить сборку и выйти?	Arrêter la tâche et quitter ?
+Язык интерфейса	Langue de l’interface
+Как в системе	Langue du système

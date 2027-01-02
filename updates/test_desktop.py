@@ -12,6 +12,21 @@ import client
 import check_release
 
 
+class UpdateLanguages(unittest.TestCase):
+    def test_status_and_details(self):
+        for language in ("ru", "de", "fr", "es", "pt", "pl", "zh"):
+            for status in ("Up to date", "Available: 0.6.2", "Update failed: ValueError",
+                           "Saved in Downloads/RunnerBuilder: 0.6.2",
+                           "Build active. Check again after it finishes.",
+                           "Installed. Restart RunnerBuilder."):
+                with self.subTest(language=language, status=status):
+                    result = client.localized_status(status, language)
+                    self.assertNotEqual(result, status)
+                    self.assertTrue(result.endswith(status.partition(": ")[2]))
+        self.assertEqual(client.localized_status("Unknown: detail", "de"), "Unknown: detail")
+        self.assertEqual(client.localized_status("Available: 1", "en"), "Available: 1")
+
+
 class Desktop(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

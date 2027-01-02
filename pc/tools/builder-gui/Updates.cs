@@ -204,7 +204,7 @@ sealed partial class BuilderForm {
     string signedFeed, message="";
     UpdateInfo pending;
     bool updating, waiting;
-    static string U(string ru,string en) { return Lang.Code=="ru"?ru:en; }
+    static string U(string ru,string en) { return Lang.T(ru); }
     void SaveUpdates() {
         try {
             Directory.CreateDirectory(UpdateInfo.Folder);

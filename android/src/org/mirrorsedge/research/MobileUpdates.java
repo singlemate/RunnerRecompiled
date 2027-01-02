@@ -319,7 +319,7 @@ final class MobileUpdates {
             id.startsWith(current.split("/")[0]+"/")?t("Соберите игру с кешем.","Build game again using cached modules."):
             t("Нужна полная пересборка.","Full rebuild required.");
         new AlertDialog.Builder(a).setTitle("RunnerBuilder "+status.getText())
-            .setMessage(update.optString(t("notesRu","notes"),update.optString("notes"))+"\n"+hint)
+            .setMessage(update.optString("ru".equals(Tr.code()) ? "notesRu" : "notes",update.optString("notes"))+"\n"+hint)
             .setPositiveButton(action.getText(),(d,w)->{ if (ready) install(); else download(); })
             .setNegativeButton(t("Позже","Later"),null)
             .setNeutralButton(t("Пропустить","Skip"),(d,w)->{

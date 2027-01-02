@@ -270,3 +270,237 @@ meta.json не читается	meta.json cannot be read
 Связка 4	Combo 4
 Детализация мира	World detail
 Декали	Decals
+Установить	Install
+Отмена	Cancel
+Вернуться	Back
+Подготовка инструментов	Preparing tools
+Сборка остановлена	Build stopped
+Проверка пройдена	Toolchain ready
+Игра собрана	Build complete
+Оставьте приложение открытым и подключите питание. Готовые модули сохраняются.	Keep this screen open and connect power. Completed modules are cached.
+Вернитесь в меню и нажмите «Играть».	Return to the menu and tap Play.
+Идёт сборка	Build in progress
+Анализ	Analyzing
+Перевод x86	Translating x86
+Компиляция ARM64	Compiling ARM64
+Проверка библиотеки	Checking runtime
+Проверка GOG	Checking GOG files
+Загрузка	Downloading
+. Проверьте подключение и повторите сборку.	. Check your connection and retry Build game.
+Для сборки нужно 3 ГиБ свободного места	Allow 3 GiB free for compilation
+Извлечение Visual C++ и PhysX	Extracting Visual C++ and PhysX
+Сохранение уже есть. Оно осталось без изменений.	Existing save kept.
+Перенести сохранение Runner.dat	Import previous Runner.dat
+Разрешить запуск кода с ПК?	Allow code from this computer?
+Подтвердите только для своей сборки, если код совпадает с журналом на ПК.	Only accept your own build if the code matches the computer log.
+Закройте игру и дождитесь завершения импорта или сборки.	Close the game and wait for any import or build to finish.
+Проверка не выполнялась	Not checked yet
+Проверьте обновления	Check for updates
+Нет успешных проверок	No successful checks yet
+Последняя проверка · 	Last checked · 
+Ранние сборки для тестирования. Возможны ошибки.	Early builds for testing. Expect occasional issues.
+Только стабильные выпуски.	Stable releases only.
+Обновления	Updates
+Проверить обновления	Check for updates
+КАНАЛ ОБНОВЛЕНИЙ	UPDATE CHANNEL
+Стабильный	Stable
+Тестовый	Preview
+АВТОМАТИЧЕСКИЕ ОБНОВЛЕНИЯ	AUTOMATIC UPDATES
+Проверять при запуске	Check at startup
+Искать новую версию при открытии приложения.	Look for updates when the app opens.
+Скачивать автоматически	Download automatically
+Загружать APK после проверки.	Download the APK when an update is found.
+Только по Wi-Fi	Wi-Fi only
+Загружать APK только в безлимитной сети Wi-Fi.	Download over unmetered Wi-Fi only.
+Устанавливать автоматически	Install automatically
+Android может запросить подтверждение.	Android may ask for confirmation.
+Проверка…	Checking…
+Установлена актуальная версия	Up to date
+Версия пропущена	Version skipped
+В этом канале ещё нет публикаций	No releases in this channel yet
+Канал недоступен или подпись неверна	Feed unavailable or invalid signature
+Не удалось начать загрузку	Download unavailable
+ · ожидание сети	 · waiting for network
+Загрузка прервана. Проверьте снова.	Download failed. Check again.
+Скачать	Download
+Пересборка не нужна.	No rebuild required.
+Соберите игру с кешем.	Build game again using cached modules.
+Нужна полная пересборка.	Full rebuild required.
+Позже	Later
+Пропустить	Skip
+Разрешите установку в настройках Android	Allow installs in Android settings
+Проверка APK…	Verifying APK…
+Установка…	Installing…
+Повторите установку	Retry installation
+Не удалось проверить или установить APK	APK verification or installation failed
+Сохраните отчёт через «Настройки» → «Поддержка» → «Сообщить о баге». Для сравнения проверьте системный драйвер.	Use Settings → Support → Report a bug to save a report. If using a custom driver, try the system driver for comparison.
+Скопировать	Copy report
+Подключите накопитель с игрой	Reconnect game storage
+Читы	Cheats
+Подключите накопитель с игрой или смените папку в разделе «Файлы».	Reconnect game storage or choose another folder in Files.
+Папка игры	Game folder
+При открытии формы GitHub получит данные устройства, настройки и выдержку ниже. Обращение станет публичным после отправки. Полный ZIP прикладывается вручную.	Opening the form sends device details, settings and the excerpt below to GitHub. Submitting makes the report public. Attach a full ZIP manually if needed.
+Подходящих записей в логах нет.	No matching log entries.
+Полный ZIP…	Full ZIP…
+Камера	Camera
+Свайп по свободной правой половине	Swipe on the free right half
+Стик	Stick
+Свайп	Swipe
+Чувствительность камеры	Camera sensitivity
+Мёртвая зона геймпада	Controller dead zone
+Мёртвая зона экранных стиков	Touch stick dead zone
+Изменить раскладку	Edit touch layout
+Монитор производительности	Performance monitor
+FPS, 1% Low, нагрев чипа и батареи	FPS, 1% low, chip and battery temperatures
+Профилирование D3D9 и Vulkan	D3D9 and Vulkan profiling
+Подробный монитор и graphics-profile.log в отчёте. Может снизить FPS.	Detailed HUD and graphics-profile.log in exported logs. May affect FPS.
+Сброс	Reset
+Сохранить	Save
+Перетащите кнопку или стик. Размер меняется ползунком.	Drag a button or stick. Use the slider to resize it.
+ЧИТЫ   /   ОДИНОЧНАЯ ИГРА	CHEATS   /   SINGLE PLAYER
+Защита персонажа	Player protection
+Неуязвимость	Invincibility
+Включает все виды защиты и восстановление	Includes all protection and health recovery
+Защита от пуль	Bullet protection
+Урон от огнестрельного оружия	Suppress firearm damage
+Защита при падении	Fall protection
+Не спасает от падения за пределы карты	Does not prevent falling out of the map
+Быстрое восстановление	Rapid recovery
+Восстановление здоровья без ожидания	Restore health without waiting
+Экспериментально. Изменения действуют со следующего запуска игры. С активными читами достижения отключены. Сюжетная гибель возможна.	Experimental. Changes apply on the next launch. Cheats disable achievements. Scripted deaths can still occur.
+Отключить все	Disable all
+Проверить диагностику перед отправкой на GitHub	Review diagnostics before reporting on GitHub
+Подготовить отчёт	Prepare report
+Выбрать папку или перенести игру…	Choose folder or move game…
+Импортировать Runner.dat	Import Runner.dat
+Экспортировать Runner.dat	Export Runner.dat
+Собрать игру	Build game
+\nЧиты включены · достижения отключены	\nCheats enabled · achievements disabled
+После обновления пересоберите игру. Готовые модули будут использованы повторно.	Build game after updating. Cached modules will be reused.
+После обновления нужна полная пересборка.	This update requires a full rebuild.
+Первая сборка · нужен интернет · на слабых устройствах более 2 часов\nПодключите питание и оставьте приложение открытым.	First build · internet required · can take over 2 hours on slower devices\nConnect power and keep the app open.
+Сборка на этом устройстве	Build on this device
+При первой сборке нужен интернет для загрузки Visual C++ и PhysX с сайтов Microsoft и NVIDIA. После сохранения ZIP или папки игры оставьте ещё 16 ГиБ (21 ГиБ для установщика GOG) для копии игры, компилятора и кеша. Подключите питание.	The first build downloads Visual C++ and PhysX from Microsoft and NVIDIA. After saving the ZIP or game folder, allow 16 GiB free (21 GiB for GOG installers) for the game copy, compiler and cache. Connect power.
+Проверить сборщик	Test compiler
+Выберите папку с установщиком GOG 1.01 JPfix (41238) и всеми тремя .bin. Нужно ещё 21 ГиБ. Для ZIP или распакованной игры нужно 16 ГиБ.	Select the folder containing GOG 1.01 JPfix (41238) and all three .bin files. Allow 21 GiB free, or 16 GiB for a ZIP or installed game.
+После проверки папка игры будет заменена, включая моды. Сохранения в папке user останутся.	After verification the game folder, including mods, will be replaced. Saves in the user folder will stay.
+Папка установщика GOG (.exe + .bin)…	GOG installer folder (.exe + .bin)…
+Отменить импорт GOG	Cancel GOG import
+Импорт уже идёт	Import already in progress
+Дубликат 	Duplicate 
+Не найден 	Missing 
+Неверный размер 	Unexpected size of 
+Распаковываю GOG…	Extracting GOG…
+Копирую и проверяю 	Copying and verifying 
+Нужно 10 ГиБ на устройстве и 12 ГиБ на карте	Allow 10 GiB on the device and 12 GiB on the card
+Освободите 21 ГиБ для GOG	Allow 21 GiB free for GOG
+Импорт отменён.	Import cancelled.
+Нет доступных накопителей	No writable storage
+Память устройства	Device storage
+ · свободно %.1f ГиБ	 · %.1f GiB free
+Имя папки	Folder name
+Папка внутри каталога приложения. Сохранения и компилятор останутся на устройстве. Удаление приложения удалит и его файлы на карте.	Choose a folder inside app storage. Saves and the compiler stay on the device. Uninstalling also removes app files on the card.
+1–48 символов. Используйте буквы, цифры, пробел, точку, _ или -.	Use 1–48 letters, digits, spaces, dots, _ or -.
+В этой папке уже есть игра. Выберите другую папку.	This folder already contains a game. Choose another folder.
+Скопировать игру, проверить SHA-256 и удалить исходные файлы после проверки?	Copy the game, verify SHA-256, then remove the originals?
+Установить игру в эту папку при следующем импорте?	Use this folder for the next import?
+Текущий накопитель недоступен. Сменить папку без переноса? Файлы на карте останутся.	Current storage is unavailable. Switch without moving? Files on the card will remain.
+Перенос игры	Move game
+Выбор папки	Select folder
+Перенести	Move
+Выбрать	Select
+Подготовка…	Preparing…
+Копирование и проверка · 	Copy and verify · 
+Папка уже занята	Folder already in use
+Папка игры выбрана	Game folder selected
+Игра перенесена. Не все исходные файлы удалось удалить.	Game moved. Some original files remain.
+Перенос отменён	Move cancelled
+Не удалось сменить папку. 	Could not switch folders. 
+Обновление не установлено	Update was not installed
+Не удалось сохранить настройки	Cannot save settings
+Запуск обновления не удался. Возвращена предыдущая версия.	Update failed to start. Restored the previous version.
+Предварительные версии	Pre-release channel
+Проверить	Check
+В канале ещё нет публикаций	No releases in this channel yet
+Ошибка обновления	Update failed
+Нет новых версий	Up to date
+Обновление после сборки	Update pending until build finishes
+Игровой модуль не изменился.	Game runtime unchanged.
+Пересоберите игру с кешем.	Rebuild using cached modules.
+Установить и перезапустить?	Install and restart?
+Скачать?	Download?
+\nНет — позже. Отмена — пропустить версию.	\nNo = later. Cancel = skip this version.
+Разрешите отладку на устройстве	Allow debugging on device
+Нет связи	Offline
+Подготовка сборки…	Preparing build…
+APK и ZIP готовы	APK and ZIP ready
+Установка завершена	Installation finished
+Отменено	Cancelled
+APK готов, установка не удалась	APK ready, installation failed
+Ошибка. Проверьте журнал	Failed. Check the log
+Остановка настройки…	Stopping setup…
+Установить Homebrew и компоненты?	Install Homebrew and tools?
+Сначала macOS предложит установить Command Line Tools, если их нет, и Homebrew (169 МБ). Может потребоваться пароль администратора. Закройте установщик после завершения. Затем RunnerBuilder установит следующие пакеты.	macOS will ask to install Command Line Tools if needed and Homebrew (169 MB). Administrator approval may be required. Close Installer when finished. RunnerBuilder will then install the following packages.
+Нужен Homebrew	Homebrew required
+Новый установщик Homebrew доступен только на Apple Silicon. На Intel можно использовать ранее установленный Homebrew или указать готовые инструменты.	The new Homebrew installer requires Apple Silicon. On Intel, use an existing Homebrew installation or preinstalled tools.
+Установить компоненты через Homebrew?	Install tools with Homebrew?
+Принимаю, установить	Accept and install
+Условия	Terms
+Установка компонентов…	Installing tools…
+Настройка остановлена	Setup stopped
+Не удалось установить Homebrew	Homebrew installation failed
+Ошибка установки	Installation failed
+Сопряжение…	Pairing…
+Подключение…	Connecting…
+Проверьте адрес и порт	Check the address and port
+Сопряжено. Подключитесь по порту отладки.	Paired. Connect using the debugging port.
+Назад	Back
+Устройства и сборка	Devices and build
+Установить через ADB	Install via ADB
+Только APK + ZIP	APK + ZIP only
+Сохранить на Mac	Save to this Mac
+APK и архив игры можно перенести позже. Подключать устройство не нужно.	Transfer the APK and game archive later. No connected device required.
+Компоненты готовы	Tools ready
+Нужны 	Missing 
+Установить…	Install…
+Проверка не удалась	Check failed
+Проверка компонентов…	Checking tools…
+Игра	Game
+Результат	Output
+Собрать APK + ZIP	Build APK + ZIP
+Собрать и установить	Build and install
+Выберите доступное устройство	Select a ready device
+Укажите источник игры и папку результата	Choose a game source and output folder
+Без установки	No installation
+Устройства ADB	ADB devices
+Обновить	Refresh
+ADB не найден	ADB not found
+Установите компоненты ниже или выберите «Только APK + ZIP».	Install the tools below or select APK + ZIP only.
+Нет подключённых устройств	No devices connected
+Включите отладку по USB, подключите планшет и подтвердите доступ на его экране. Можно подключиться по Wi-Fi.	Enable USB debugging, connect your device and allow this Mac on its screen. You can also use Wi-Fi.
+Папка на Mac	Folder on Mac
+Папка GOG, установщик или ZIP	GOG folder, setup folder or ZIP
+Выбрать…	Choose…
+К настройкам сборки	Back to setup
+Не продолжать	Stop setup
+Не устанавливать следующие пакеты. Закройте системный установщик отдельно.	Skip remaining packages. Close the system installer separately.
+Открыть папку	Open folder
+Отладка по Wi-Fi	Wireless debugging
+Для сопряжения введите адрес с портом и код из окна сопряжения. Затем подключитесь по адресу с основного экрана отладки, оставив код пустым.	Pair using the address, port and code from the pairing dialog. Then connect using the address and port on the main debugging screen with the code blank.
+Код сопряжения	Pairing code
+Подключить	Connect
+Сопрячь	Pair
+Предварительный	Pre-release
+Уведомлять	Notify
+Скачивать	Auto-download
+Устанавливать	Auto-install
+Канал обновлений	Update channel
+При выходе версии	When an update is available
+Установите Python 3 в разделе «Устройства и сборка»	Install Python 3 in Devices and build to check updates
+Проверка обновлений…	Checking for updates…
+Не удалось проверить обновления	Update check failed
+Открыть ZIP? Для папки или установщика выберите Нет.	Open a ZIP? Choose No for a game or installer folder.
+Установить недостающие системные пакеты и продолжить?\n\n	Install missing system packages and continue?\n\n
+Остановить сборку и выйти?	Stop the current task and quit?
+Язык интерфейса	Interface language
+Как в системе	System default

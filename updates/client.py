@@ -116,13 +116,32 @@ def check(platform, channel, mode):
     return "Installed. Restart RunnerBuilder."
 
 
+def localized_status(message, language):
+    """Translate the short CLI status shown by Qt and Cocoa, preserving version/error detail."""
+    if language not in {"ru", "de", "fr", "es", "pt", "pl", "zh"}:
+        return message
+    folder = HERE.parent / "pc/tools/builder-gui/i18n"
+    try:
+        labels = dict(line.split("\t", 1) for line in (folder/"en.txt").read_text(encoding="utf-8").splitlines())
+        translations = {} if language == "ru" else dict(
+            line.split("\t", 1) for line in (folder/(language+".txt")).read_text(encoding="utf-8").splitlines())
+        status, sep, detail = message.partition(": ")
+        for key, english in labels.items():
+            if english == status:
+                return translations.get(key, key) + sep + detail
+    except (OSError, ValueError):
+        pass
+    return message
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("channel", choices=("stable", "prerelease"))
     parser.add_argument("mode", choices=("notify", "download", "install"))
+    parser.add_argument("--lang", default="en")
     args = parser.parse_args()
     try:
-        print(check({"darwin": "macos", "linux": "linux"}[sys.platform], args.channel, args.mode))
+        print(localized_status(check({"darwin": "macos", "linux": "linux"}[sys.platform], args.channel, args.mode), args.lang))
     except Exception as exc:
-        print("Update failed: " + type(exc).__name__)
+        print(localized_status("Update failed: " + type(exc).__name__, args.lang))
         sys.exit(1)
