@@ -18,7 +18,7 @@ in a writable directory and replace the old EXE while it is closed.
 
 On the [Linux and macOS](../README.md#updates) 0.3.7 previews, click the version to open the release page, then download and install the package manually. These previews look for matching packages on GitHub. Starting with 0.5.4 the Linux and macOS apps use signed feeds too. Install this first new package manually. Choose Stable or Pre-release, then Notify, Auto-download or Auto-install. Changes are saved for the next check. Downloads go to `~/Downloads/RunnerBuilder`. Linux invokes pkexec and dpkg. macOS requests administrator approval for Installer. Restart the app after installation. The macOS updater requires Python 3 and OpenSSL. A missing feed is expected until the first release on each channel.
 
-Updating RunnerBuilder and rebuilding the game are separate steps. Keep your original import or game files. Rebuild a desktop-generated APK with the original signing key to preserve the installed app's data.
+Updating RunnerBuilder and rebuilding the game are separate steps. Keep your original import or game files. From 0.6.0 all desktop installers use the same release-signed mobile APK. See [save migration](../pc/BUILDER.md#save-migration) for older personal APKs.
 
 ## Client behaviour
 
@@ -84,11 +84,7 @@ CI uses the compiler toolchain from the SHA-256 pinned public 0.5.3 APK. It rebu
    fresh build without deleting the user's import. Within the same namespace
    the existing content-based module cache is reused. Java/UI-only changes
    preserve the mobile runtime identity.
-3. Build the Android package with android/builder/build.py and pass
-   --desktop-shell-out to also generate a clean PC shell. Use that shell
-   with pc/tools/builder-gui/make_exe.py. Check the APK with check_apk.py,
-   apksigner and zipalign. Collect the six public packages in a directory named dist. Use a GitHub release tagged builder-X.Y.Z.
-   Never attach a personal APK. Verify the binaries before approving signing.
+3. Sign locally with the existing mobile key using android/builder/build.py without --preview. Verify the app ID, version, certificate with apksigner and public contents with android/builder/check_apk.py. Never upload the key or a private runtime. Run `python packaging/signed_apk.py pack RunnerBuilder-0.5.3.apk dist/RunnerBuilder-X.Y.Z.apk`. Commit only the public patch and checksum under packaging alongside the versioned source. The build workflow restores and verifies this exact signed APK and embeds it on all desktop platforms. Regenerate the patch whenever the Android payload changes. The workflow never signs on GitHub.
 4. Before publishing, run the local signing commands below and attach
    each generated JSON next to its binary in the same release draft.
    Select stable or prerelease to match the GitHub release. The workflow

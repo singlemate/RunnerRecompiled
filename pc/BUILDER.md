@@ -30,7 +30,7 @@ The app around the game (launcher, runtime, DXVK, controls) is open source and c
 
 Close the old game first. The builder attempts a read-only ADB pull from the legacy package `org.mirrorsedge.research`. It stores the original under `save-backups/<sha256>/Runner.dat` in the builder data directory. On Android select **Import previous Runner.dat** when prompted. A failed pull or a missing file leaves the original app intact. You can retry before creating a new save. If you have an independent backup, select **Files → Import Runner.dat**. The importer refuses to replace an existing save. Only Runner.dat is migrated. App preferences and achievements remain with the old app.
 
-For a new preview run, export Runner.dat first. Never remove an old installation without a verified save backup. Preview and production certificates differ.
+The signed 0.6.0 app updates Android 0.5.4 in place. For earlier temporary previews, export Runner.dat first. Keep the old installation until the save has been verified.
 
 ## Build cache
 

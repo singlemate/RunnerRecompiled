@@ -6,7 +6,7 @@
 
 ## 0.6.0 preview
 
-[Open the latest successful branch build](https://github.com/singlemate/RunnerRecompiled/actions/workflows/build-all.yml?query=branch%3Arelease%2Funified-0.6.0) and download **test-windows**, **test-linux** (DEB), **test-macos** (DMG, PKG or ZIP) or **test-android**. The stable download links below still refer to 0.5.4. Use artifacts from the same run. Each preview run uses a temporary certificate. Its APK installs alongside both previous apps, but cannot update a preview from another run signed with a different certificate.
+[Open the latest successful branch build](https://github.com/singlemate/RunnerRecompiled/actions/workflows/build-all.yml?query=branch%3Arelease%2Funified-0.6.0) and download **test-windows**, **test-linux** (DEB), **test-macos** (DMG, PKG or ZIP) or **test-android**. The stable download links below still refer to 0.5.4. Use artifacts from the same run. The signed 0.6.0 APK updates the standalone Android 0.5.4 app in place. It shares the release certificate and package name. Earlier temporary previews (`.mobile.preview`) and personal desktop builds have different storage. Export Runner.dat from a temporary preview and import it in the signed app before starting a new game. An existing save is never replaced.
 
 1. Close the old game and keep it installed. Connect the unlocked device and authorize ADB. Allow space for another copy of the game.
 2. Select your GOG source and device. The computer installs the shared APK once and builds the ARM64 runtime locally. Keep `RunnerRuntime.rr` beside `RunnerBuilder.apk` for retries.

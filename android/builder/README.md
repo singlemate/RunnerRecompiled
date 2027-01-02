@@ -91,7 +91,7 @@ Never publish an archive of your game, the generated files or the signing key.
 
 Install the standalone APK over your existing standalone installation. Keep your import and tap **Build game** once. The compiler selects an ARM target based on CPU features and reuses compatible modules. If UE3 regenerates `TdEngine.ini`, the runtime reapplies your language and frame cap.
 
-The standalone package (`org.mirrorsedge.research.mobile`) has its own files and saves. If you installed a personal APK from Windows, update it through [the desktop builder](../../pc/BUILDER.md) with the original signing key.
+The standalone package (`org.mirrorsedge.research.mobile`) has its own files and saves. For a legacy personal APK, follow [the migration guide](../../pc/BUILDER.md#save-migration).
 
 Stable updates are the default. Your previous explicit choice is preserved. To receive preview builds, enable **Updates → Pre-release channel**. See [automatic updates and signing](../../updates/README.md).
 

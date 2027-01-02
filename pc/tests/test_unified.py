@@ -10,6 +10,8 @@ sys.path.insert(0, str(ROOT / "pc/tools"))
 import device
 import runtime_bundle as bundle
 import update_identity
+sys.path.insert(0, str(ROOT / "android/builder"))
+import release_signing
 
 
 class Unified(unittest.TestCase):
@@ -24,6 +26,21 @@ class Unified(unittest.TestCase):
             path.write_bytes(name.encode())
         self.identity = update_identity.identity()
         bundle.make_bundle(self.file, self.identity, bundle.CPUS[1], self.root / bundle.NAMES[0], self.root)
+
+    def test_signing_policy(self):
+        missing = self.root / "mobile-release.json"
+        with self.assertRaises(FileNotFoundError):
+            release_signing.signing_key(missing)
+        self.assertFalse(missing.exists())
+        missing.write_text("{}", encoding="ascii")
+        fake = (None, None, None, b"unrelated certificate")
+        with patch.object(release_signing.apk_pack, "load_key", return_value=fake):
+            with self.assertRaises(ValueError):
+                release_signing.signing_key(missing)
+            with patch.object(release_signing, "CERTIFICATE", hashlib.sha256(fake[3]).hexdigest()):
+                self.assertEqual(release_signing.signing_key(missing), fake)
+                with self.assertRaises(ValueError):
+                    release_signing.signing_key(missing, preview=True)
 
     def test_build(self):
         self.assertEqual(bundle.validate(self.file, self.identity, bundle.CPUS[2]),
@@ -75,4 +92,4 @@ class Unified(unittest.TestCase):
         apk = ROOT / "RunnerRecompiled-shell.apk"
         if not apk.exists():
             self.skipTest("CI APK missing")
-        self.assertEqual(bundle.inspect_apk(apk), (self.identity, bundle.PREVIEW))
+        self.assertEqual(bundle.inspect_apk(apk), (self.identity, bundle.MOBILE))

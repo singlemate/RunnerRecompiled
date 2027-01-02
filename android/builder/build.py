@@ -7,6 +7,8 @@ import sys
 import tempfile
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 HERE = Path(__file__).resolve().parent
 ANDROID = HERE.parent
 APP = "org.mirrorsedge.research"
