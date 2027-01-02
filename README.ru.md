@@ -16,27 +16,23 @@
 
 <!-- downloads:start -->
 
-**Стабильная версия RunnerBuilder 0.5.4** · [Описание релиза](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.4)
+**Стабильная версия RunnerBuilder 0.6.0** · [Описание релиза](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.6.0)
 
 | Где собирать | Скачать | Установка |
 |---|---|---|
-| Android 10+ ARM64 | **[APK для Android](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4.apk)** | [Без компьютера](#на-android-без-компьютера) |
-| Windows x64 | **[RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder.exe)** | [Инструкция](#на-компьютере) |
-| macOS 12+ · Intel и Apple Silicon | **[DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg)** | [Перенос в «Программы»](pc/MACOS.md) |
-| Linux x86_64 | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-2_amd64.deb) · [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2.x86_64.rpm) · [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst) · [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.AppImage) · [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.tar.xz) | [Команды установки](#linux-x86_64) |
+| Android 10+ ARM64 | **[APK для Android](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/RunnerBuilder-0.6.0.apk)** | [Без компьютера](#на-android-без-компьютера) |
+| Windows x64 | **[RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/RunnerBuilder.exe)** | [Инструкция](#на-компьютере) |
+| macOS 12+ · Intel и Apple Silicon | **[DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/RunnerBuilder-0.6.0-1-macOS.dmg)** | [Перенос в «Программы»](pc/MACOS.md) |
+| Linux x86_64 | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/runnerbuilder_0.6.0-1_amd64.deb) · [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/runnerbuilder-0.6.0-1.x86_64.rpm) · [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/runnerbuilder-0.6.0-1-x86_64.pkg.tar.zst) · [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/RunnerBuilder-0.6.0-1-x86_64.AppImage) · [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/RunnerBuilder-0.6.0-1-x86_64.tar.xz) | [Команды установки](#linux-x86_64) |
 
 <details>
 <summary>Другие форматы для Mac и контрольные суммы SHA-256</summary>
 
-Для обновления macOS используется [установщик PKG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.pkg). Также доступен [ZIP с приложением](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.zip).
+Для обновления macOS используется [установщик PKG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/RunnerBuilder-0.6.0-1-macOS.pkg). Также доступен [ZIP с приложением](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/RunnerBuilder-0.6.0-1-macOS.zip).
 
-[Контрольные суммы релиза](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS.txt) · [macOS DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg.sha256) · [Дополнительные суммы для Linux](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt)
+[Контрольные суммы релиза](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/SHA256SUMS.txt) · [Дополнительные суммы для Linux](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/SHA256SUMS-linux-0.6.0-1.txt)
 
 </details>
-
-**[Тестовая сборка 0.6.0 №33](https://github.com/singlemate/RunnerRecompiled/actions/runs/53269587311)** · [Перенос сохранений](#переход-на-060)
-
-Войдите в GitHub. В разделе **Artifacts** скачайте и распакуйте архив для своей платформы и `test-checksums`. Срок хранения ограничен.
 
 <!-- downloads:end -->
 
@@ -94,23 +90,23 @@
 
 <!-- linux-install:start -->
 
-**RunnerBuilder 0.5.4** · [Дополнительные суммы для Linux](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt) · [Подробнее](pc/LINUX.md#установка)
+**RunnerBuilder 0.6.0** · [Дополнительные суммы для Linux](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/SHA256SUMS-linux-0.6.0-1.txt) · [Подробнее](pc/LINUX.md#установка)
 
 Выберите один формат. Выполните команды в папке загрузки. Новые ревизии пакета той же версии устанавливаются вручную.
 
 | Система | Скачать | Установить или запустить |
 |---|---|---|
-| Ubuntu / Debian | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-2_amd64.deb) | `sudo apt install ./runnerbuilder_0.5.4-2_amd64.deb` |
-| Fedora | [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2.x86_64.rpm) | `sudo dnf install ./runnerbuilder-0.5.4-2.x86_64.rpm` |
-| Arch Linux | [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst) | `sudo pacman -U ./runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst` |
-| Один файл | [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.AppImage) | `chmod +x RunnerBuilder-0.5.4-2-x86_64.AppImage` затем `./RunnerBuilder-0.5.4-2-x86_64.AppImage` |
-| Без установки и FUSE | [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.tar.xz) | `tar -xJf RunnerBuilder-0.5.4-2-x86_64.tar.xz` затем `./RunnerBuilder-0.5.4-2-x86_64/runnerbuilder` |
+| Ubuntu / Debian | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/runnerbuilder_0.6.0-1_amd64.deb) | `sudo apt install ./runnerbuilder_0.6.0-1_amd64.deb` |
+| Fedora | [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/runnerbuilder-0.6.0-1.x86_64.rpm) | `sudo dnf install ./runnerbuilder-0.6.0-1.x86_64.rpm` |
+| Arch Linux | [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/runnerbuilder-0.6.0-1-x86_64.pkg.tar.zst) | `sudo pacman -U ./runnerbuilder-0.6.0-1-x86_64.pkg.tar.zst` |
+| Один файл | [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/RunnerBuilder-0.6.0-1-x86_64.AppImage) | `chmod +x RunnerBuilder-0.6.0-1-x86_64.AppImage` затем `./RunnerBuilder-0.6.0-1-x86_64.AppImage` |
+| Без установки и FUSE | [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/RunnerBuilder-0.6.0-1-x86_64.tar.xz) | `tar -xJf RunnerBuilder-0.6.0-1-x86_64.tar.xz` затем `./RunnerBuilder-0.6.0-1-x86_64/runnerbuilder` |
 
 Перед установкой неподписанных пакетов RPM и Arch проверьте контрольные суммы.
 
 В переносные сборки входят Qt 6, Python и LLVM. Требуется glibc 2.36 или новее.
 
-Если FUSE недоступен, выполните `./RunnerBuilder-0.5.4-2-x86_64.AppImage --appimage-extract-and-run`.
+Если FUSE недоступен, выполните `./RunnerBuilder-0.6.0-1-x86_64.AppImage --appimage-extract-and-run`.
 
 <!-- linux-install:end -->
 
