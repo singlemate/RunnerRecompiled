@@ -44,8 +44,28 @@ def check(folder, test=False, channel=None):
         image.seek(-512, 2)
         if image.read(4) != b'koly':
             raise ValueError('Invalid macOS disk image')
+    # The Windows executable embeds payload.zip as a .NET resource.
+    import io
+    apk_name = "prebuilt/RunnerRecompiled-shell.apk"
+    apk_hash = digest(folder/names["android"])
+
+    def same_apk(stream, host):
+        if stream is None or hashlib.file_digest(stream, "sha256").hexdigest() != apk_hash:
+            raise ValueError(host + " embeds a different APK")
+        print(host, "APK SHA-256", apk_hash)
+
+    binary = (folder/names["windows"]).read_bytes()
+    end = binary.rfind(b"PK\x05\x06")
+    if end < 0:
+        raise ValueError("Missing Windows payload")
+    with zipfile.ZipFile(io.BytesIO(binary[:end + 22])) as payload:
+        with payload.open(apk_name) as stream:
+            same_apk(stream, "Windows")
+    del binary
     with zipfile.ZipFile(folder/(mac+'.zip')) as z:
         prefix = 'RunnerBuilder.app/Contents/Resources/RunnerBuilder/'
+        with z.open(prefix+apk_name) as stream:
+            same_apk(stream, "macOS")
         if json.loads(z.read(prefix+'version-builder.json')) != version:
             raise ValueError('macOS version mismatch')
         for f in ('updates/client.py','updates/update-public.pem','pc/tools/builder.py'):
@@ -63,6 +83,8 @@ def check(folder, test=False, channel=None):
         subprocess.run(["dpkg-deb", "--fsys-tarfile", str(deb)],stdout=binary,check=True)
         binary.seek(0)
         with tarfile.open(fileobj=binary) as archive:
+            with archive.extractfile("./usr/lib/runnerbuilder/"+apk_name) as stream:
+                same_apk(stream, "Linux")
             for name in ("version-builder.json", "updates/client.py", "updates/update-public.pem", "pc/tools/builder.py"):
                 stream = archive.extractfile("./usr/lib/runnerbuilder/"+name)
                 if stream is None or stream.read().replace(b"\r\n",b"\n") != (ROOT/name).read_bytes().replace(b"\r\n",b"\n"):

@@ -1,13 +1,13 @@
-"""Builds your own PC-version APK of RunnerRecompiled from your own GOG copy of Mirror's Edge.
+"""Builds a private RunnerRuntime.rr from your own GOG copy of Mirror's Edge.
 
 See pc/SELFBUILD.md for Windows, pc/LINUX.md for Linux and pc/MACOS.md for macOS.
 
-  python -I pc/tools/selfbuild.py --game "C:/GOG Games/Mirror's Edge" --dxvk libdxvk_d3d9.so \
-      --toolchain <llvm-mingw> --ndk <android-ndk> --sdk <android-sdk> --jdk <jdk> --workspace selfbuild
+  python -I pc/tools/selfbuild.py --game "C:/GOG Games/Mirror's Edge" --shell RunnerBuilder.apk \
+      --toolchain <llvm-mingw> --ndk <android-ndk> --workspace selfbuild
 
 Every input is checked by SHA-256 before anything is built: the lifted code only fits this exact
 build of the game and of the runtime libraries. Everything derived from the game goes into the
-workspace folder and into the APK, which are yours alone: never publish or share them.
+private workspace and RunnerRuntime.rr. The shared APK stays unchanged.
 """
 import argparse
 import glob
@@ -106,7 +106,7 @@ def require_dir(path, what):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Build a personal PC-version APK from your own GOG copy.")
+    ap = argparse.ArgumentParser(description="Build a private ARM64 runtime from your own GOG copy.")
     ap.add_argument("--game", required=True, help="GOG install folder (holds Binaries, Engine, TdGame)")
     ap.add_argument("--shell", required=True, help="RunnerRecompiled-shell.apk: the published app without game code")
     ap.add_argument("--toolchain", required=True, help="llvm-mingw, /usr on Linux or macOS LLVM prefix")

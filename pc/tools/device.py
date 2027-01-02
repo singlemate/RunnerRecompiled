@@ -1,8 +1,8 @@
-"""Installs the personal APK on an Android device and copies the game files to it, over USB or Wi-Fi.
+"""Installs the shared APK and private runtime on an Android device and copies the game files to it, over USB or Wi-Fi.
 
 RunnerBuilder runs this after a build, so that nothing has to be copied to the device by hand:
 
-  python -I -X utf8 -u pc/tools/device.py --apk ready/RunnerRecompiled-pc-personal.apk \
+  python -I -X utf8 -u pc/tools/device.py --apk ready/RunnerBuilder.apk \
       --game "C:/GOG Games/Mirror's Edge" --home C:/RunnerBuilder [--pair 192.168.1.5:37011 --code 123456] \
       [--connect 192.168.1.5:41061]
 
@@ -177,7 +177,7 @@ def install(adb, apk, home, phase="standalone"):
     hint = diagnostics.advice(code, t, out)
     print(f"{PREFIX}[install] {phase} {code}", flush=True)
     try:
-        name = diagnostics.report(home, adb, PACKAGE, apk, phase, code, status, out, hint)
+        name = diagnostics.report(home, adb, bundle.inspect_apk(apk)[1] if os.path.isfile(apk) and phase == "universal" else PACKAGE, apk, phase, code, status, out, hint)
         print(f"INSTALL_REPORT {name}", flush=True)
         print(PREFIX + "  " + os.path.join(home, name), flush=True)
     except Exception as e:  # diagnostics must not hide the original install failure
@@ -401,7 +401,7 @@ def open_device(home, adb_path=None, serial=None, pair=None, code=None, connect=
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--apk", required=True, help="личный APK")
+    ap.add_argument("--apk", required=True, help="RunnerBuilder.apk рядом с RunnerRuntime.rr")
     ap.add_argument("--game", required=True, help="папка установленной игры из GOG")
     ap.add_argument("--home", required=True, help="папка инструментов RunnerBuilder")
     ap.add_argument("--pair", help="адрес и порт сопряжения (отладка по Wi-Fi), вместе с --code")
@@ -426,7 +426,7 @@ def install_game(args, game):
     if not args.test_transfer:
         bundle.validate(path, bundle.inspect_apk(args.apk)[0], cpu_target(adb))
     if not args.skip_install:
-        install(adb, os.path.abspath(args.apk), os.path.abspath(args.home))
+        install(adb, os.path.abspath(args.apk), os.path.abspath(args.home), "universal")
     send_game(adb, game, args.home, args.test_transfer, None if args.test_transfer else lambda: path, args.apk)
     stage(t("Готово: откройте приложение на устройстве"))
     print("INSTALLED", flush=True)

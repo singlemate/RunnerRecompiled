@@ -1,4 +1,8 @@
-# RunnerBuilder 0.5.4-2 for Linux x86_64
+# RunnerBuilder 0.6.0 preview for Linux x86_64
+
+Download test-linux from the [preview build](../README.md#060-preview), then run `sudo apt install ./runnerbuilder_0.6.0-1_amd64.deb`. [Save migration](BUILDER.md#save-migration) works over ADB without a personal signing key.
+
+## Earlier 0.5.4-2 packages
 
 [Installation commands for all five formats](../README.md#linux-x86_64) · [Linux SHA-256](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt)
 

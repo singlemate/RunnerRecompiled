@@ -147,6 +147,11 @@ public class PcLauncherActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == IMPORT_SAVE || request == EXPORT_SAVE) {
+            if (result == RESULT_OK && data != null && data.getData() != null)
+                DesktopRuntime.document(this, data.getData(), request == EXPORT_SAVE);
+            return;
+        }
         if (request == PICK_DRIVER) {
             if (result == RESULT_OK && data != null && data.getData() != null) installDriver(data.getData());
             return;
@@ -203,7 +208,15 @@ public class PcLauncherActivity extends Activity {
         }
     }
 
-    private static final int PICK_DRIVER = 40;
+    private static final int PICK_DRIVER = 40, IMPORT_SAVE = 601, EXPORT_SAVE = 602;
+    private void savePicker(boolean export) {
+        if (storageBusy()) return;
+        Intent picker = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType(export ? "application/octet-stream" : "*/*");
+        if (export) picker.putExtra(Intent.EXTRA_TITLE, "Runner.dat");
+        startActivityForResult(picker, export ? EXPORT_SAVE : IMPORT_SAVE);
+    }
     private TextView driverInfo;
     private View driverReset;
 
@@ -763,6 +776,8 @@ public class PcLauncherActivity extends Activity {
         c.addView(panel, gap(10));
         c.addView(ghost(this, soloText("Выбрать папку или перенести игру…", "Choose folder or move game…"),
             v -> new StorageDialog(this, this::refresh).open()), gap(14));
+        c.addView(ghost(this, soloText("Импортировать Runner.dat", "Import Runner.dat"), v -> savePicker(false)), gap(14));
+        c.addView(ghost(this, soloText("Экспортировать Runner.dat", "Export Runner.dat"), v -> savePicker(true)), gap(14));
         c.addView(ghost(this, Tr.t("Установить или обновить файлы…"), v -> setup.showData()), gap(14));
         c.addView(text(this, Tr.t("Файлы игры берутся из вашей копии GOG. В приложение они не входят."), 12, MUTED, false), gap(12));
         return page(LauncherUi.Backdrop.HORIZON, c, true);

@@ -21,7 +21,7 @@ def build(a, temp, desktop=False):
     version = json.loads((ANDROID.parent/("version-builder.json" if desktop else "version-pc.json")).read_text(encoding="utf-8"))
     manifest = (ANDROID/"AndroidManifest.xml").read_text(encoding="utf-8")
     manifest = manifest.replace(APP+".logs", MOBILE+".logs")
-    manifest = manifest.replace("Mirror's Edge (PC)", "RunnerBuilder "+version["versionName"])
+    manifest = manifest.replace("Runner Recompiled", "RunnerBuilder "+version["versionName"]+(" Preview" if a.preview else ""))
     manifest = manifest.replace('android:debuggable="true"', 'android:debuggable="false"')
     manifest = manifest.replace('android:minSdkVersion="26"', 'android:minSdkVersion="29"')
     manifest = manifest.replace("<application ", """

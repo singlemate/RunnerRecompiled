@@ -21,7 +21,7 @@ final class DesktopRuntime {
         try {
             File base = c.getNoBackupFilesDir();
             String[] ref = new String(Files.readAllBytes(new File(base, "desktop").toPath()), "UTF-8").split(":");
-            if (ref.length != 2 || !ref[0].matches("runtime-[0-9]+") || !BuilderActivity.buildId(c).equals(ref[1])) return null;
+            if (ref.length != 2 || !ref[0].matches("runtime-[a-f0-9-]{36}") || !BuilderActivity.buildId(c).equals(ref[1])) return null;
             File dir = new File(base, ref[0]);
             for (String name : NAMES) if (!new File(dir, name).isFile()) return null;
             return new File(dir, NAMES[0]);
@@ -51,7 +51,7 @@ final class DesktopRuntime {
             throw new IOException("Incompatible runtime");
         File base = a.getNoBackupFilesDir();
         File old = active(a);
-        File stage = Files.createTempDirectory(base.toPath(), "runtime-").toFile();
+        File stage = Files.createDirectory(new File(base, "runtime-" + java.util.UUID.randomUUID()).toPath()).toFile();
         boolean committed = false;
         try {
             int pair = -1;
@@ -95,12 +95,7 @@ final class DesktopRuntime {
             }
             File target = new File(a.pcDir(), SAVE);
             if (confirm(a, PcSetup.hex(expected).substring(0,16), size > 0 && !target.exists())) {
-                Files.createDirectories(target.getParentFile().toPath());
-                Path tmp = Files.createTempFile(target.getParentFile().toPath(), "save", ".tmp");
-                try {
-                    Files.write(tmp, save);
-                    Files.move(tmp, target.toPath());
-                } finally { Files.deleteIfExists(tmp); }
+                restore(target, save);
             }
             Path ref = new File(base, "desktop.tmp").toPath();
             Files.write(ref, (stage.getName() + ":" + id).getBytes("UTF-8"));
@@ -108,9 +103,51 @@ final class DesktopRuntime {
             committed = true;
             File[] files = base.listFiles();
             if (files != null) for (File f : files)
-                if (f.getName().matches("runtime-[0-9]+") && !stage.equals(f) && (old == null || !old.getParentFile().equals(f)))
+                if (f.getName().matches("runtime-[a-f0-9-]{36}") && !stage.equals(f) && (old == null || !old.getParentFile().equals(f)))
                     PcSetup.deleteAll(f);
         } finally { if (!committed) PcSetup.deleteAll(stage); }
+    }
+
+    private static void restore(File target, byte[] save) throws IOException {
+        if (save.length == 0 || save.length > (16 << 20)) throw new IOException("Runner.dat size");
+        Files.createDirectories(target.getParentFile().toPath());
+        Path tmp = Files.createTempFile(target.getParentFile().toPath(), "save", ".tmp");
+        try {
+            Files.write(tmp, save);
+            Files.move(tmp, target.toPath()); // No REPLACE_EXISTING
+        } finally { Files.deleteIfExists(tmp); }
+    }
+
+    static void document(PcLauncherActivity a, android.net.Uri uri, boolean exporting) {
+        File target = new File(a.pcDir(), SAVE);
+        new Thread(() -> {
+            String message;
+            try {
+                if (exporting) {
+                    if (!target.isFile()) throw new FileNotFoundException("Runner.dat");
+                    try (OutputStream out = a.getContentResolver().openOutputStream(uri, "wt")) {
+                        Files.copy(target.toPath(), out);
+                    }
+                } else {
+                    try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+                        ByteArrayOutputStream data = new ByteArrayOutputStream();
+                        byte[] block = new byte[65536];
+                        for (int n; (n = in.read(block)) > 0;) {
+                            if (data.size() + n > (16 << 20)) throw new IOException("Runner.dat size");
+                            data.write(block, 0, n);
+                        }
+                        restore(target, data.toByteArray());
+                    }
+                }
+                message = BuilderActivity.tr(a, "Готово", "Done");
+            } catch (FileAlreadyExistsException e) {
+                message = BuilderActivity.tr(a, "Сохранение уже есть. Оно осталось без изменений.", "Existing save kept.");
+            } catch (Exception e) {
+                message = "Runner.dat · " + e.getMessage();
+            }
+            final String result = message;
+            a.runOnUiThread(() -> android.widget.Toast.makeText(a, result, android.widget.Toast.LENGTH_LONG).show());
+        }, "save-transfer").start();
     }
 
     private static boolean confirm(PcLauncherActivity a, String code, boolean offer) throws Exception {

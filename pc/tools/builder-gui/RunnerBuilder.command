@@ -127,7 +127,7 @@ Android SDK Terms: https://developer.android.com/studio/terms" "$cancel" "$(mess
     install_missing
 fi
 umask 077
-if [[ $mode == ADB && -f "$out/RunnerBuilder.apk" ]]; then
+if [[ $mode == ADB && -f "$out/RunnerBuilder.apk" && -f "$out/RunnerRuntime.rr" ]]; then
     action=$(dialog "$(message "В папке уже есть APK. Повторить установку с тем же источником?" "Existing APK found. Retry installation using the same game source?")" "$cancel" "Build" "Retry") || exit "$cancel_status"
     if [[ $action == Retry ]]; then
         python3 -I -X utf8 -u pc/tools/device.py --game "$game" --apk "$out/RunnerBuilder.apk" \

@@ -262,6 +262,7 @@ public:
         if (retry) {
             QString apk = target + "/RunnerBuilder.apk";
             if (!QFileInfo(apk).isFile()) return status.setText("APK_NOT_FOUND • " + apk);
+            if (!QFileInfo(target + "/RunnerRuntime.rr").isFile()) return status.setText("RunnerRuntime.rr missing");
             args << "--apk" << apk;
         } else {
             args << "--out" << target << "--accept-android-terms";

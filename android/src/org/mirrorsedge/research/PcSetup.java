@@ -661,6 +661,7 @@ final class PcSetup {
      * Only adbd may connect (shell uid); any other local client is turned away.
      * Protocol (big-endian): server and client "RRX3" (also "RRX2"/"RRX1"), then 'T' total, 'C' path size crc32 (reply
      * 0 = already there, 1 = send; after the bytes 1 = written), 'E' (reply 1).
+     * RRX4 replaces 'E' with 'R', a SHA-256, the RR06 runtime, a length-prefixed save and its SHA-256.
      * RRX3 'S' sends the CRC after the body for files without a cached checksum.
      * Legacy 'F' has no checksum and always sends the file again.
      * Any error is 3 + message, then the connection is closed.

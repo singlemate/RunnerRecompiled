@@ -368,7 +368,7 @@ sealed partial class BuilderForm : Form {
     void UpdateInstall() {
         bool can = running == null && start.Enabled;
         bool has = false;
-        try { has = File.Exists(Apk); } catch (Exception) { }
+        try { has = File.Exists(Apk) && File.Exists(Path.Combine(output.Text.Trim(), "RunnerRuntime.rr")); } catch (Exception) { }
         install.Visible = has;
         install.Enabled = can;
     }
