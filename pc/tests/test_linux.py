@@ -1,5 +1,7 @@
 """Linux package, native host and GUI tests. No network or game files needed."""
 import os
+import shutil
+import subprocess
 from pathlib import Path
 import sys
 import tarfile
@@ -22,6 +24,21 @@ class LinuxTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(prefix="Runner [Linux] ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+
+    def test_non_apt_update_mode(self):
+        qt = TOOLS / "builder-gui/linux_qt"
+        doc = self.root / "usr/share/doc/runnerbuilder"
+        updates = self.root / "usr/lib/runnerbuilder/updates"
+        doc.mkdir(parents=True)
+        updates.mkdir(parents=True)
+        for name in ("main.cpp", "test.cpp"):
+            shutil.copyfile(qt / name, doc / name)
+        shutil.copyfile(TOOLS.parents[1] / "updates/client.py", updates / "client.py")
+        subprocess.run([sys.executable, "-X", "utf8", qt / "packages/adapt.py", self.root], check=True)
+        source = (doc / "main.cpp").read_text(encoding="utf-8")
+        self.assertIn('updateMode.addItem(t("Уведомлять"))', source)
+        self.assertIn('updateMode.setEnabled(false)', source)
+        self.assertIn('choices=("notify",)', (updates / "client.py").read_text(encoding="utf-8"))
 
     def test_package(self):
         shell = self.root / "shell.apk"

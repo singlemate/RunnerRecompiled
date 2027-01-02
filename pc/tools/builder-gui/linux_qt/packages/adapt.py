@@ -18,8 +18,8 @@ replace(doc/'main.cpp', [
         const auto local = QCoreApplication::applicationDirPath() + "/bin/python3.11";
         return QFileInfo(local).isExecutable() ? local : "/usr/bin/python3";
     }'''),
-    ('updateMode.addItems({"Notify", "Auto-download", "Auto-install"});',
-     '''updateMode.addItem(lang == "ru" ? "Только уведомления" : "Notify only");
+    ('updateMode.addItems({t("Уведомлять"), t("Скачивать"), t("Устанавливать")});',
+     '''updateMode.addItem(t("Уведомлять"));
         updateMode.setEnabled(false);'''),
     ('QString action = QStringList{"notify","download","install"}.at(updateMode.currentIndex());',
      'const QString action = "notify";'),
