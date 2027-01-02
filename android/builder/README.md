@@ -39,6 +39,28 @@ This variant installs as org.mirrorsedge.research.mobile. It has separate saves
 and storage. The existing Windows builder and the desktop shell keep their own
 package, provider and transfer socket. Use build.py for the mobile variant.
 
+## Game storage (issue #10, development branch)
+
+Choose **Game folder** before importing, or use **Files → Choose folder or move game**
+after installation. Pick device storage or a writable card listed by Android and
+enter a folder name. The default `pc` preserves the old installation path.
+Other names use `Android/data/<package>/files/installs/<name>/MirrorsEdge` on
+the selected volume. The game needs direct file paths, so the list is limited
+to app-specific storage. Android can remove these files when the app is uninstalled.
+
+- The game content moves. Saves, settings, dependencies, logs, the compiler and
+  compiled modules remain on the device. A move alone needs no recompilation.
+- Allow space for a second copy, about 11 GiB, until verification finishes.
+  Keep the app open and both volumes mounted. Cancel before the final switch
+  to retain the original installation. Existing game folders are not overwritten.
+- For GOG installers on removable storage, allow 10 GiB of internal temporary
+  space and 12 GiB on the card, in addition to the original installers.
+  Compilation requires at least 3 GiB free internally.
+- If the card is missing, reconnect it before launching. Selecting another
+  folder while it is missing changes the location without moving the old data.
+- The standalone APK and personal APKs from Windows each have their own
+  storage. Select the destination in the Android launcher before USB transfer.
+
 ## Controls (issue #6)
 
 Open **Settings → Controls**

@@ -118,13 +118,29 @@ public class PcLauncherActivity extends Activity {
             // Started by RunnerBuilder (adb shell am start): take the game files from the computer.
             setup.showData();
             setup.receive(getIntent().getBooleanExtra("receiveTest", false));
-        } else if (!prefs().getBoolean("setupDone", false) && !(BuilderActivity.enabled(this) ? PcSetup.gameReady(pcDir()) : PcSetup.filesReady(pcDir()))) setup.show(0);
+        } else if (!prefs().getBoolean("setupDone", false) && !(BuilderActivity.enabled(this) ? PcSetup.gameReady(gameRoot(), pcDir()) : PcSetup.filesReady(gameRoot(), pcDir()))) setup.show(0);
         if (!BuilderActivity.enabled(this)) checkForUpdate();
         showPage(state == null ? 0 : state.getInt("page", 0));
     }
 
+    File gameRoot() { return GameStorage.selected(this); }
+    boolean storageOnline() { return GameStorage.available(this, gameRoot()); }
+    boolean storageBusy() { return setup.isBusy() || BuilderActivity.running; }
+    boolean storageReady() {
+        if (StorageDialog.moving.get()) return false;
+        if (storageOnline()) return true;
+        Toast.makeText(this, storageWarning(), Toast.LENGTH_LONG).show();
+        return false;
+    }
+    private String storageWarning() {
+        return soloText("Подключите накопитель с игрой или смените папку в разделе «Файлы».",
+            "Reconnect game storage or choose another folder in Files.");
+    }
+    String storageLabel() {
+        return soloText("Папка игры", "Game folder") + " · " + gameRoot().getName() + "…";
+    }
     private MobileUpdates updates;
-    boolean installAllowed() { return hasWindowFocus() && !setup.isBusy() && !BuilderActivity.running && !isFinishing(); }
+    boolean installAllowed() { return hasWindowFocus() && !StorageDialog.moving.get() && !setup.isBusy() && !BuilderActivity.running && !isFinishing(); }
     @Override protected void onPause() { if (updates != null) updates.pause(); super.onPause(); }
     private int currentPage;
     private PcSetup setup;
@@ -419,8 +435,9 @@ public class PcLauncherActivity extends Activity {
     }
 
     private void launch() {
+        if (!storageReady() || storageBusy()) return;
         PcSetup.refreshBundled(this, pcDir());
-        if (BuilderActivity.enabled(this) && (!BuilderActivity.library(this).isFile() || !PcSetup.filesReady(pcDir()))) {
+        if (BuilderActivity.enabled(this) && (!BuilderActivity.library(this).isFile() || !PcSetup.filesReady(gameRoot(), pcDir()))) {
             startActivity(new Intent(this, BuilderActivity.class));
             return;
         }
@@ -739,6 +756,8 @@ public class PcLauncherActivity extends Activity {
         panel.setPadding(dp(this, 16), dp(this, 12), dp(this, 16), dp(this, 12));
         panel.addView(filesText);
         c.addView(panel, gap(10));
+        c.addView(ghost(this, soloText("Выбрать папку или перенести игру…", "Choose folder or move game…"),
+            v -> new StorageDialog(this, this::refresh).open()), gap(14));
         c.addView(ghost(this, Tr.t("Установить или обновить файлы…"), v -> setup.showData()), gap(14));
         c.addView(text(this, Tr.t("Файлы игры берутся из вашей копии GOG. В приложение они не входят."), 12, MUTED, false), gap(12));
         return page(LauncherUi.Backdrop.HORIZON, c, true);
@@ -746,24 +765,24 @@ public class PcLauncherActivity extends Activity {
 
     private boolean ready() {
         File lib = new File(getApplicationInfo().nativeLibraryDir);
-        return BuilderActivity.library(this).isFile() && new File(lib, "libdxvk_d3d9.so").isFile() && PcSetup.filesReady(pcDir());
+        return BuilderActivity.library(this).isFile() && new File(lib, "libdxvk_d3d9.so").isFile() && PcSetup.filesReady(gameRoot(), pcDir());
     }
 
     private static String mark(boolean ok) { return ok ? "✓  " : "✗  "; }
 
     private String filesReport() {
         File pc = pcDir(), lib = new File(getApplicationInfo().nativeLibraryDir);
-        return Tr.t("Папка: ") + pc
+        return Tr.t("Папка: ") + gameRoot() + (storageOnline() ? "" : "\n" + storageWarning())
             + "\n" + mark(BuilderActivity.library(this).isFile()) + Tr.t("libmepc.so (только личная сборка)")
             + "\n" + mark(new File(lib, "libdxvk_d3d9.so").isFile()) + "libdxvk_d3d9.so"
-            + "\n" + mark(new File(pc, "MirrorsEdge/Binaries/MirrorsEdge.exe").isFile()) + "MirrorsEdge/Binaries/MirrorsEdge.exe"
-            + "\n" + mark(new File(pc, "MirrorsEdge/TdGame/CookedPC").isDirectory()) + "MirrorsEdge/TdGame/CookedPC"
-            + "\n" + mark(PcSetup.filesReady(pc)) + Tr.t("библиотеки и все файлы игры");
+            + "\n" + mark(new File(gameRoot(), "MirrorsEdge/Binaries/MirrorsEdge.exe").isFile()) + "MirrorsEdge/Binaries/MirrorsEdge.exe"
+            + "\n" + mark(new File(gameRoot(), "MirrorsEdge/TdGame/CookedPC").isDirectory()) + "MirrorsEdge/TdGame/CookedPC"
+            + "\n" + mark(PcSetup.filesReady(gameRoot(), pc)) + Tr.t("библиотеки и все файлы игры");
     }
 
     void refresh() {
         boolean ok = ready();
-        boolean build = !ok && BuilderActivity.enabled(this) && PcSetup.gameReady(pcDir());
+        boolean build = !ok && BuilderActivity.enabled(this) && PcSetup.gameReady(gameRoot(), pcDir());
         play.setText(build ? BuilderActivity.tr(this,"Собрать игру","Build game") : Tr.t("▶  Играть"));
         play.setEnabled(ok || build);
         play.setAlpha(ok || build ? 1f : 0.4f);
@@ -772,7 +791,7 @@ public class PcLauncherActivity extends Activity {
         String name = lang;
         for (String[] l : LANGUAGES) if (l[0].equals(lang)) name = l[1];
         playMeta.setText(ok ? name + Tr.t(" · до ") + prefs().getInt("fps", 62) + Tr.t(" кадров/с · ") + (fov > 0 ? Tr.t("поле зрения ") + fov + "°" : Tr.t("поле зрения как в игре"))
-            : !BuilderActivity.library(this).isFile() && PcSetup.filesReady(pcDir())
+            : !BuilderActivity.library(this).isFile() && PcSetup.filesReady(gameRoot(), pcDir())
             // RunnerBuilder copies the game files while it still builds the game's code, then installs
             // the finished app over this one.
             ? Tr.t("Файлы игры на месте. Код игры ещё собирается на компьютере: RunnerBuilder сам установит его, когда закончит.")
@@ -789,7 +808,9 @@ public class PcLauncherActivity extends Activity {
             "Первая сборка · нужен интернет · на слабых устройствах более 2 часов\nПодключите питание и оставьте приложение открытым.",
             "First build · internet required · can take over 2 hours on slower devices\nConnect power and keep the app open."));
         filesText.setText(filesReport());
-        if (setup.isBusy()) play.setEnabled(false);
+        boolean online = storageOnline();
+        if (!online) playMeta.setText(storageWarning());
+        if (setup.isBusy() || StorageDialog.moving.get() || !online) play.setEnabled(false);
         showAchievements();
     }
 }

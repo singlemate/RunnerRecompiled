@@ -35,7 +35,7 @@ import java.nio.file.Files;
  * libmepc.so with the runtime's Android host and DXVK Native (libdxvk_d3d9.so) for Direct3D 9.
  * Private builds only carry those two libraries (android/build.ps1 -PcRuntime -PcDxvk); the game
  * files are the user's own copy on the device, never in the APK:
- *   files/pc/MirrorsEdge   the GOG install (Binaries, Engine, TdGame)
+ *   <gameRoot>/MirrorsEdge   the GOG install (Binaries, Engine, TdGame)
  *   files/pc/deps          msvcr80.dll, msvcp80.dll, rebased/ (the DLLs the build lifted)
  *   files/pc/user          the guest's writable files (configs, saves)
  * Input: keyboard keys as Windows virtual keys, the pointer as a mouse, pads as XInput. Without a
@@ -574,6 +574,9 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
+    // Keep the lock for the lifetime of the game process, including pauses.
+    private static GameStorage.Lease gameLease;
+
     private void start() {
         if (started) {
             // Back to a game that is already running: its process keeps the settings it started with,
@@ -582,9 +585,28 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             if (fov > 0) nativeSetFov(fov);
             return;
         }
+        try {
+            gameLease = new GameStorage.Lease(this);
+        } catch (java.io.IOException e) { message(e.getMessage()); return; }
+        try {
+            startWithStorage();
+        } finally {
+            if (!started) {
+                try { gameLease.close(); } catch (java.io.IOException e) { Log.w(TAG, "Storage lock", e); }
+                gameLease = null;
+            }
+        }
+    }
+
+    private void startWithStorage() {
         File pc = pcDir();
+        File content = GameStorage.selected(this);
+        if (!GameStorage.available(this, content)) {
+            message(BuilderActivity.tr(this, "Подключите накопитель с игрой", "Reconnect game storage"));
+            return;
+        }
         logPreviousDxvk(new File(pc, "app_process64_d3d9.log"));  // before the new run truncates it
-        File game = new File(pc, "MirrorsEdge"), deps = new File(pc, "deps"), user = new File(pc, "user");
+        File game = new File(content, "MirrorsEdge"), deps = new File(pc, "deps"), user = new File(pc, "user");
         File library = BuilderActivity.library(this);
         if (!library.isFile()) { message(Tr.t("Это APK без ПК-версии (нет libmepc.so).")); return; }
         if (!new File(game, "Binaries").isDirectory()) { message(Tr.t("Нет копии игры: ") + game + "/Binaries"); return; }
@@ -619,7 +641,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 int w = Math.max(real.x, real.y), h = Math.min(real.x, real.y);
                 env.add(overrides + ";SystemSettings|ResX=" + ((w * sc[0] / sc[1]) & ~7) + ";SystemSettings|ResY=" + ((h * sc[0] / sc[1]) & ~7));
                 final int presetX = (w * sc[0] / sc[1]) & ~7, presetY = (h * sc[0] / sc[1]) & ~7;
-                watchFirstRun(ini, pc, presetX, presetY, null);
+                watchFirstRun(ini, content, presetX, presetY, null);
             } else {
                 env.add(overrides);
                 setIni(ini, "Engine.Engine", "Language", language);
@@ -641,9 +663,9 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 setIni(ini, "SystemSettings", "PhysXEnhanced", prefs.getBoolean("pendingPhysX", false) ? "True" : "False");
                 prefs.edit().remove("pendingPhysX").commit();
             }
-            if (ini.isFile() && !currentConfig(pc, PcLauncherActivity.iniSection(ini, "IniVersion"))) {
+            if (ini.isFile() && !currentConfig(content, PcLauncherActivity.iniSection(ini, "IniVersion"))) {
                 Map<String, String> saved = PcLauncherActivity.iniSection(ini, "SystemSettings");
-                if (!saved.isEmpty()) watchFirstRun(ini, pc, 0, 0, saved);
+                if (!saved.isEmpty()) watchFirstRun(ini, content, 0, 0, saved);
             }
             boolean fluid = prefs.getBoolean("shatterFluid", true);
             boolean cloth = prefs.getBoolean("shatterCloth", true);

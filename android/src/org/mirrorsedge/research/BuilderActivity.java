@@ -225,7 +225,7 @@ public final class BuilderActivity extends Activity {
         File dir=root(c), bin=new File(c.getApplicationInfo().nativeLibraryDir);
         File tmp=new File(dir,"tmp");
         tmp.mkdirs();
-        try {
+        try (GameStorage.Lease lease = new GameStorage.Lease(c)) {
             if (dir.getUsableSpace() < (test ? 512L : 3072L)*1024*1024)
                 throw new IOException(tr(c,"Для сборки нужно 3 ГиБ свободного места","Allow 3 GiB free for compilation"));
             prepare(c,dir,bin);
@@ -233,7 +233,8 @@ public final class BuilderActivity extends Activity {
                 "-s","-P","-u","runner.py"));
             if (!test) {
                 File pc = new File(c.getExternalFilesDir(null),"pc");
-                if (!PcSetup.gameReady(pc)) throw new IOException("Incomplete GOG import");
+                File content = GameStorage.selected(c);
+                if (!GameStorage.available(c, content) || !PcSetup.gameReady(content, pc)) throw new IOException("Incomplete GOG import");
                 download(c,dir,pc,"Microsoft");
                 download(c,dir,pc,"NVIDIA");
                 stage=tr(c,"Извлечение Visual C++ и PhysX","Extracting Visual C++ and PhysX");
@@ -242,6 +243,7 @@ public final class BuilderActivity extends Activity {
             }
             ProcessBuilder pb = new ProcessBuilder(args).directory(dir).redirectErrorStream(true);
             Map<String,String> env=pb.environment();
+            if (!test) env.put("RUNNER_GAME_ROOT", GameStorage.selected(c).getPath());
             env.put("HOME",dir.getPath());
             env.put("TMPDIR",tmp.getPath());
             env.put("PYTHONHOME",new File(dir,"usr").getPath());
