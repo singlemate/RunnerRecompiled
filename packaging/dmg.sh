@@ -18,6 +18,7 @@ trap 'hdiutil detach "$mount"' EXIT
 test "$(readlink "$mount/Applications")" = /Applications
 test -s "$mount/.DS_Store"
 test -x "$mount/$app/Contents/MacOS/RunnerBuilder"
+codesign --verify --strict "$mount/$app"
 ditto "$mount/$app" "$work/Applications/$app"
 hdiutil detach "$mount"
 trap - EXIT

@@ -4,7 +4,6 @@ filesystem = "HFS+"
 files = ["RunnerBuilder.app"]
 symlinks = {"Applications": "/Applications"}
 icon = "RunnerBuilder.app/Contents/Resources/runner.icns"
-hide_extensions = ["RunnerBuilder.app"]
 icon_locations = {"RunnerBuilder.app": (158, 162), "Applications": (482, 162)}
 window_rect = ((160, 140), (640, 320))
 default_view = "icon-view"
