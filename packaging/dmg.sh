@@ -25,7 +25,7 @@ trap - EXIT
 copy="$work/Applications/$app"
 diff -r "$app/Contents" "$copy/Contents"
 codesign --verify --strict "$copy"
-lipo -verify_arch arm64 x86_64 "$copy/Contents/MacOS/RunnerBuilder"
+lipo "$copy/Contents/MacOS/RunnerBuilder" -verify_arch arm64 x86_64
 "$copy/Contents/MacOS/RunnerBuilder" --self-test
 test -x "$copy/Contents/Resources/RunnerBuilder/RunnerBuilder.command"
 (cd dist && shasum -a 256 "$(basename "$dmg")" > "$(basename "$dmg").sha256")
