@@ -59,6 +59,10 @@ static void mouse_take(int32_t *dx, int32_t *dy, int32_t *dz, uint8_t b[3])
     uint8_t hb[3];
     if (host_mouse_poll(&hx, &hy, hb)) { rt_input_mouse[0] += hx; rt_input_mouse[1] += hy; memcpy(rt_input_buttons, hb, 3); }
     *dx = rt_input_mouse[0]; *dy = rt_input_mouse[1]; *dz = rt_input_mouse[2];
+#ifdef __ANDROID__
+    extern void rt_android_take_swipe(int32_t *, int32_t *);
+    rt_android_take_swipe(dx, dy);
+#endif
     rt_input_mouse[0] = rt_input_mouse[1] = rt_input_mouse[2] = 0;
     memcpy(b, rt_input_buttons, 3);
 }

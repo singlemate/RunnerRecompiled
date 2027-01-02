@@ -1,4 +1,4 @@
-# Android RunnerBuilder 0.5.2 (build 30)
+# Android RunnerBuilder 0.5.3 pre-release (build 31)
 
 [Download the stable APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.2/RunnerBuilder-0.5.2.apk) · [Tested devices](../../README.md#devices) · [0.5.3 preview](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.3)
 
@@ -20,6 +20,55 @@ You need your own supported GOG copy, a 64-bit ARM device running Android 10 or 
 5. After **Build complete**, select **Back** and **Play**. Subsequent launches
    reuse the verified library. No secondary APK installation, Termux, USB
    connection or online compiler is required.
+
+## Game storage (issue #10, development branch)
+
+Choose **Game folder** before importing, or use **Files → Choose folder or move game**
+after installation. Pick device storage or a writable card listed by Android and
+enter a folder name. The default `pc` preserves the old installation path.
+Other names use `Android/data/<package>/files/installs/<name>/MirrorsEdge` on
+the selected volume. The game needs direct file paths, so the list is limited
+to app-specific storage. Android can remove these files when the app is uninstalled.
+
+- The game content moves. Saves, settings, dependencies, logs, the compiler and
+  compiled modules remain on the device. A move alone needs no recompilation.
+- Allow space for a second copy, about 11 GiB, until verification finishes.
+  Keep the app open and both volumes mounted. Cancel before the final switch
+  to retain the original installation. Existing game folders are not overwritten.
+- For GOG installers on removable storage, allow 10 GiB of internal temporary
+  space and 12 GiB on the card, in addition to the original installers.
+  Compilation requires at least 3 GiB free internally.
+- If the card is missing, reconnect it before launching. Selecting another
+  folder while it is missing changes the location without moving the old data.
+- The standalone APK and personal APKs from Windows each have their own
+  storage. Select the destination in the Android launcher before USB transfer.
+
+## Controls (issue #6)
+
+Open **Settings → Controls**
+before launching the game. Both standalone and Windows-built APKs use the same settings.
+
+- Set **Controller dead zone** (10% by default) and **Touch stick dead zone**
+  (5%) independently. Increase the controller threshold if the camera drifts.
+  The remapping assumes the original GOG input bindings. Set both to 30% and
+  sensitivity to 100% to reproduce the original stick response.
+- Select **Swipe** to look around on the free right half of the screen.
+  Lifting a finger ends the swipe. The left stick and buttons stay available.
+  Camera sensitivity ranges from 25% to 200% and also affects the right stick.
+- **Edit touch layout** lets you drag controls and scale the selected item
+  from 60% to 170%. Save to apply, cancel to discard or reset to restore
+  defaults. Stick positions are resting positions. The active sticks still
+  follow the initial touch in their respective halves.
+- The optional **Performance monitor** measures up to 600 successful D3D
+  Present intervals. After 100 intervals it shows the reciprocal of the
+  average duration of the slowest 1%. It resets on pause. Chip readings
+  depend on device access to a labelled SoC sensor or the Android CPU
+  temperature API. A dash means unavailable. BAT is battery temperature.
+
+Rebuild the JNI shell from this branch before packaging either builder.
+Rebuild the game once after updating. To test, hold forward while swiping,
+jump, interrupt a gesture by leaving the app, resume and check for drift.
+Repeat with a DualSense and compare thresholds at 10% and 30%.
 
 ### First-build downloads
 
@@ -81,7 +130,7 @@ Android signing key. Keep the same key
 for updates. Run from the repository root, substituting your local paths.
 
     python -I android/builder/toolchain.py --cache debs --download --out tools.tar
-    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.5.2.apk
+    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.5.3.apk
 
 The first command verifies the pinned SHA-256 of every Termux ARM64 package.
 Omit --download to use only cached files named PACKAGE.deb. The upstream
@@ -94,9 +143,9 @@ Before publishing, run the following checks on the signed APK with Android
 SDK build tools on PATH. The Python check reads both ZIP layers and checks
 the vendor metadata, known input hashes and toolchain links.
 
-    python -I android/builder/check_apk.py RunnerBuilder-0.5.2.apk
-    apksigner verify --verbose RunnerBuilder-0.5.2.apk
-    zipalign -c -P 16 4 RunnerBuilder-0.5.2.apk
+    python -I android/builder/check_apk.py RunnerBuilder-0.5.3.apk
+    apksigner verify --verbose RunnerBuilder-0.5.3.apk
+    zipalign -c -P 16 4 RunnerBuilder-0.5.3.apk
 
 The installer supplies native executables via nativeLibraryDir. Java expands
 the compiler resources into no_backup, then launches the bundled Python.

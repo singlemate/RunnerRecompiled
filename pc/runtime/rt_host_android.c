@@ -309,7 +309,56 @@ void rt_android_set_window(ANativeWindow *w)
     if (dxvk_set_window) dxvk_set_window(w);
 }
 ANativeWindow *rt_android_window(void) { return surface; }
-void rt_android_set_foreground(int in_front) { app_in_front = in_front; }
+static _Atomic int swipe_x, swipe_y;
+void rt_android_swipe(int x, int y)
+{
+    atomic_fetch_add(&swipe_x, x);
+    atomic_fetch_add(&swipe_y, y);
+}
+void rt_android_take_swipe(int32_t *dx, int32_t *dy)
+{
+    *dx += atomic_exchange(&swipe_x, 0);
+    *dy += atomic_exchange(&swipe_y, 0);
+}
+void rt_android_set_foreground(int in_front)
+{
+    app_in_front = in_front;
+    if (!in_front) swipe_x = swipe_y = 0;
+}
+
+/* Successful D3D presents, not Android UI redraws. Disabled until the HUD polls. */
+static pthread_mutex_t frame_lock = PTHREAD_MUTEX_INITIALIZER;
+static _Atomic int tracking;
+static int64_t durations[600];
+static int used_frames, next_frame;
+static uint64_t previous_frame;
+void rt_android_presented(void)
+{
+    if (!atomic_load_explicit(&tracking, memory_order_relaxed)) return;
+    pthread_mutex_lock(&frame_lock);
+    uint64_t now = host_ticks_ns();
+    if (tracking && previous_frame && now > previous_frame) {
+        durations[next_frame] = now - previous_frame;
+        next_frame = (next_frame + 1) % 600;
+        if (used_frames < 600) ++used_frames;
+    }
+    previous_frame = tracking ? now : 0;
+    pthread_mutex_unlock(&frame_lock);
+}
+
+int rt_android_frames(int enabled, int64_t *dst, int capacity)
+{
+    pthread_mutex_lock(&frame_lock);
+    tracking = enabled;
+    if (!enabled) {
+        previous_frame = 0;
+        used_frames = next_frame = 0;
+    }
+    int n = used_frames < capacity ? used_frames : capacity;
+    memcpy(dst, durations, n * sizeof(*dst));
+    pthread_mutex_unlock(&frame_lock);
+    return n;
+}
 void rt_ue_request_turn(int degrees); /* rt_ue3.c */
 void rt_android_turn(int degrees) { rt_ue_request_turn(degrees); }
 

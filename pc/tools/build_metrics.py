@@ -1,11 +1,27 @@
 """Resource limits and phase timings shared by RunnerBuilder's isolated processes."""
 import ctypes
 import os
+import sys
 import time
 
 
 def worker_count():
     cpus = min(61, os.cpu_count() or 1)  # Windows ProcessPoolExecutor limit.
+    if sys.platform == "linux":
+        try:
+            cpus = min(cpus, len(os.sched_getaffinity(0)))
+            with open("/proc/meminfo") as info:
+                available = next(int(line.split()[1]) for line in info if line.startswith("MemAvailable:"))
+            return max(1, min(cpus, available // (1 << 20) - 2))
+        except (OSError, StopIteration, ValueError):
+            return min(cpus, 4)
+    if sys.platform == "darwin":
+        import subprocess
+        try:
+            ram = int(subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.memsize"]))
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            return min(cpus, 4)
+        return max(1, min(cpus, ram // (1 << 30) - 3))
     if os.name != "nt":
         return cpus
 

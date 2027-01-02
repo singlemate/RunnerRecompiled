@@ -53,9 +53,21 @@ def say(text):
 def ensure_adb(home, override=None):
     if override:
         return override
+    if sys.platform == "darwin":
+        adb = builder.shutil.which("adb")
+        if not adb:
+            stop("adb missing from PATH (brew install --cask android-platform-tools)")
+        return adb
     folder = os.path.join(home, "tools", "platform-tools")
-    adb = os.path.join(folder, "adb.exe")
-    url, listing, inside = PLATFORM_TOOLS
+    if sys.platform == "linux":
+        adb = os.path.join(folder, "adb")
+        url = builder.GOOGLE + "platform-tools_r37.0.1-linux.zip"
+        listing = "3b99a3f2867c26f81dac5abd95258356b0e931748ce780ef758caac1f811d6bd"
+        inside, pattern = "platform-tools/", "adb"
+    else:
+        adb = os.path.join(folder, "adb.exe")
+        url, listing, inside = PLATFORM_TOOLS
+        pattern = ADB_FILES
     mark = os.path.join(folder, ".listing-" + (listing or "")[:16])
     if os.path.isfile(adb) and os.path.isfile(mark):
         return adb
@@ -67,9 +79,11 @@ def ensure_adb(home, override=None):
 
     def choose(path):
         rest = path[len(inside):] if path.startswith(inside) else ""
-        return rest if rest and re.fullmatch(ADB_FILES, rest) else None
+        return rest if rest and re.fullmatch(pattern, rest) else None
 
     remotezip.fetch(url, choose, partial, listing)
+    if sys.platform == "linux":
+        os.chmod(os.path.join(partial, "adb"), 0o755)
     open(os.path.join(partial, os.path.basename(mark)), "w").close()
     builder.shutil.rmtree(folder, ignore_errors=True)
     os.replace(partial, folder)

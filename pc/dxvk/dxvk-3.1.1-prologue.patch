@@ -1,0 +1,62 @@
+diff --git a/src/dxvk/runner_warmup.h b/src/dxvk/runner_warmup.h
+--- a/src/dxvk/runner_warmup.h
++++ b/src/dxvk/runner_warmup.h
+@@ -31,9 +31,16 @@
+   public:
+     RunnerWarmup(const char* file, const VkPhysicalDeviceProperties& props) : path(file) {
+       header.driver = props.driverVersion;
+       std::memcpy(header.uuid, props.pipelineCacheUUID, VK_UUID_SIZE);
++      // Use the verified import profile only when no learned states exist.
+       FILE* f = std::fopen(file, "rb");
++      if (!f) {
++        if (auto seed = std::getenv("ME_PC_PROLOGUE")) {
++          f = std::fopen(seed, "rb");
++          dirty = f != nullptr;
++        }
++      }
+       if (!f) return;
+       Header h;
+       if (std::fread(&h, sizeof(h), 1, f) == 1 && h.count && h.count <= limit
+        && h.version == header.version && h.stride == sizeof(Entry)
+diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -152,8 +152,38 @@
+     BindFFUbershader<D3D9ShaderType::VertexShader>();
+     BindFFUbershader<D3D9ShaderType::PixelShader>();
+ 
+     m_unlockAdditionalFormats = m_parent->HasFormatsUnlocked();
++
++    // The launcher verifies all extracted SM3 bytes before exposing this private file.
++    // Compile through the regular D3D9 module set, so game requests reuse the modules.
++    const char* seed = std::getenv("ME_PC_PROLOGUE");
++    if (seed && !m_dxvkDevice->canUseGraphicsPipelineLibrary()) {
++      if (FILE* f = std::fopen(seed, "rb")) {
++        const auto& props = m_dxvkDevice->properties().core.properties;
++        struct SeedHeader { uint32_t version, stride, count, driver; uint8_t uuid[16]; uint64_t hash; } h;
++        uint32_t count = 0;
++        if (std::fread(&h, sizeof(h), 1, f) == 1 && h.version == 1 && h.stride == 544 && h.count == 435
++         && h.driver == props.driverVersion && !std::memcmp(h.uuid, props.pipelineCacheUUID, VK_UUID_SIZE)
++         && !std::fseek(f, h.count * h.stride, SEEK_CUR) && std::fread(&count, 4, 1, f) == 1 && count == 460) {
++          auto start = rr::ns();
++          uint32_t ready = 0;
++          for (uint32_t i = 0; i < count; ++i) {
++            uint32_t size = 0;
++            DWORD code[1024];
++            if (std::fread(&size, 4, 1, f) != 1 || size < 12 || size > sizeof(code) || size % 4
++             || std::fread(code, size, 1, f) != 1 || code[size/4-1] != 0xffff
++             || (code[0] != 0xfffe0300 && code[0] != 0xffff0300)) break;
++            auto stage = code[0] == 0xfffe0300 ? D3D9ShaderType::VertexShader : D3D9ShaderType::PixelShader;
++            D3D9CommonShader module;
++            size_t length = 0;
++            if (SUCCEEDED(CreateShaderModule(&module, &length, stage, code)) && length == size) ++ready;
++          }
++          Logger::info(str::format("Prologue seed: ", ready, " modules in ", (rr::ns()-start)/1000000, " ms"));
++        } else Logger::info("Prologue seed: incompatible driver or profile");
++        std::fclose(f);
++      }
++    }
+   }
+ 
+ 
+   D3D9DeviceEx::~D3D9DeviceEx() {

@@ -23,6 +23,10 @@ patch -p1 < dxvk-3.1.1-adreno750-loadop.patch  # optional load_store_op_none, cu
 patch -p1 < dxvk-3.1.1-maintenance-compat.patch
 patch -p1 < dxvk-3.1.1-mobile.patch
 patch -p1 < dxvk-3.1.1-g57.patch  # Android D3D9 only, includes dxbc-spirv SM3 sources
+patch -p1 < dxvk-3.1.1-profile.patch  # Android only
+patch -p1 < dxvk-3.1.1-warmup.patch  # Android only
+patch -p1 < dxvk-3.1.1-prologue.patch  # Android only
+patch -p1 < dxvk-3.1.1-draw.patch  # Android only
 meson setup build-android --cross-file android-arm64.cross.txt --buildtype=release \
   -Denable_dxgi=false -Denable_d3d8=false -Denable_d3d10=false -Denable_d3d11=false \
   -Dnative_sdl2=disabled -Dnative_sdl3=disabled -Dnative_glfw=disabled
@@ -204,3 +208,109 @@ We repeated forward and backward movement and camera turns on the Training Area 
 | 936×432 (2/5) | 62 | 3 min | 39.63 | 33.43 ms | 0 |
 
 The 20-minute run completed without a crash. Battery temperature rose from 28.4 to 30.5 °C and the skin sensor from 36.1 to 39.0 °C. On the next launch DXVK read 4,878,493 bytes of pipeline cache and loaded 423 pipeline states. Background workers created 420 pipelines. Combat and other chapters were outside this test.
+## D3D9 and Vulkan profiling on Android
+
+Enable **Settings → Controls → D3D9 and Vulkan profiling** before starting
+the game. This also displays the HUD. Profiling defaults to off and adds
+overhead. The ordinary FPS monitor does not turn it on. Export logs to get
+the last profiled run as `graphics-profile.log` (CSV). Starting another
+profiled run replaces it. Unprofiled runs leave the last capture intact.
+
+Each row ends at a successful Present after at least one second. Use
+`1000 * sum(frames) / sum(window_ms)` for FPS. Separate level loads and menus
+from play. The first interval includes startup counters. The HUD reads
+the latest sample on a worker and shows counts and waits per frame.
+
+- `frame_ms` and `worst_ms` measure mean and longest gaps between Presents.
+  `cpu_ms` sums process CPU time per frame across cores. `thread_ms` covers
+  the presenting thread (-1 across thread changes). `present_ms` measures
+  wall time per frame in PresentImage, including any waits inside it.
+- `gpu_ms` sums top-to-bottom timestamp spans of completed graphics execution
+  buffers per frame. Results arrive asynchronously, can overlap and omit
+  transfer-only work. This is neither utilization nor exclusive frame time.
+  Do not add CPU and GPU values. Ignore intervals with zero `gpu_samples`,
+  negative time or any `gpu_missed` (unsupported, exhausted or unreadable
+  timestamps). Reads do not request VK_QUERY_RESULT_WAIT_BIT.
+- Counts are interval totals. `d3d_draws` counts primitive draw calls including
+  indexed and UP variants. `vk_draws` counts DXVK draw commands. These can
+  differ after batching or internal passes. State counts track changes to
+  render states, samplers and textures. `vk_binds` tracks graphics pipeline
+  binds. Submissions and barriers use DXVK counters.
+- Shader and pipeline times sum elapsed milliseconds across workers for
+  uncached D3D9 shader construction and Vulkan pipeline creation. They may
+  overlap. Uploads count dirty bytes in the D3D9 buffer-to-texture path,
+  not total memory traffic. Worker counters may cross interval boundaries.
+- `gpu_waits` and `gpu_wait_ms` total explicit DXVK fence/resource waits only.
+  Zero does not exclude other blocking. Used and allocated bytes are DXVK
+  heap snapshots, not total device memory consumption.
+
+## Android pipeline warmup
+
+On drivers without graphics pipeline libraries, DXVK records successful
+vertex/fragment pairs and their packed graphics state in the app-private
+cache directory (`ME_PC_WARMUP`). On later launches, registration of the
+second shader schedules the combination on DXVK's existing compiler workers.
+This uses the actual shaders registered by the game and DXVK's normal
+untrusted-state validation. The normal draw path remains available on misses.
+No shaders from other installations are distributed. A new scene still pays
+for first use. Drivers with GPL retain their native library path.
+
+The record file holds up to 1024 combinations per driver. A mismatched
+schema, stride, driver version, pipeline UUID or checksum discards the list.
+Increment the record version whenever DXVK's packed state ABI changes,
+including changes that preserve its size. Omit `ME_PC_WARMUP` to disable
+replay independently of the Vulkan cache and DXVK shader IR cache.
+
+The Vulkan cache is capped at 64 MiB. Check the Vulkan header, vendor,
+device and pipeline UUID before passing data to the driver. A joinable
+background writer checkpoints after 750 ms of quiet or roughly four seconds
+of continuous compilation. It replaces files via temporary siblings and
+skips unchanged Vulkan data. Android can kill the game before a checkpoint.
+The DXVK log reports loaded bytes, queued jobs and pipeline instances
+successfully created on workers. Worker creation does not guarantee that a
+draw never waited. Compare Present gaps as well as cumulative compiler time.
+
+## First launch of the prologue on Adreno 830
+
+The optional prologue profile was measured on Lenovo TB322FC with the
+system Vulkan driver 0.800.72, GOG 41238, and 2/3 resolution. It covers the
+menu and first rooftop view only. It is not a portable Vulkan cache.
+
+`android/assets/prologue-v1.idx` starts with a warmup v1 header (40 bytes)
+and 435 DXVK pipeline descriptors (544 bytes each) captured from the test
+scene. It ends with a little-endian count and 460 offset/length pairs into
+the user's SM3 UPK. The index contains neither shader bytecode nor driver
+binaries. The offsets were matched by comparing shader bytecode at module
+creation against length-prefixed SM3 records in the installed game.
+
+During import PrologueSeed reads those ranges, checks the SHA-256 of the
+complete result and atomically writes it into private cache storage. A
+first launch without a prior import step can prepare the same data. The
+system-driver path uses it only when both the pipeline and warmup files
+are absent. DXVK requires a matching driver version and pipeline UUID.
+D3D9 registers the selected modules at device creation. Normal pipeline
+workers handle the matching states. Other configurations retain normal
+compilation. The work moves earlier in startup and may increase CPU load.
+Do not use the index with a different packed state ABI. Refresh the
+capture, offsets and expected digest together if the ABI changes.
+
+For a local test, compile PrologueSeed.java and android/tests/PrologueSeedTest.java
+together. Run org.mirrorsedge.research.PrologueSeedTest from the repository
+root with the path to the GOG game directory containing TdGame. Without
+game data the test only checks the index size and the missing-file path.
+
+## Android draw and texture batching
+
+The draw patch joins adjacent, single-instance D3D9 triangle lists only
+inside an existing unchanged command block. Indexed ranges must have the
+same vertex offset. It does not reorder geometry. Each newly created sample
+view gets a serial, with a separate bit for sRGB. Device reset clears the
+slot cache. A single CS command owns references to all changed views for
+a draw, including explicit null bindings.
+
+With profiling on, each DXVK log line starting with `Draw stats` lists
+elapsed ms, frames, dirty view slots, redundant slots skipped, texture CS
+commands emitted and draws joined. The CSV texture_binds column still
+counts D3D9 state changes. A CS command may carry several textures.
+On devices without direct multi-draw, vk_draws now counts each fallback
+draw instead of one per batch. Recollect older baselines for comparison.

@@ -1,4 +1,4 @@
-"""Windows import of the same offline GOG release as GogInstaller.java."""
+"""Desktop import of the same offline GOG release as GogInstaller.java."""
 from contextlib import contextmanager
 import hashlib
 from pathlib import Path
@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import zipfile
 import ntpath
+import sys
 
 BASE = "setup_mirrors_edge_1.01_jpfix_(41238)"
 PARTS = (
@@ -22,6 +23,11 @@ DIGEST = "55e81ef845bdfe5bf15117528b22a382d4eea35260bddd39f1f29d38e1559c37"
 
 
 def ensure_tool(home, download):
+    if sys.platform in ("linux", "darwin"):
+        tool = shutil.which("innoextract")
+        if not tool:
+            raise OSError("Install innoextract (apt install innoextract / brew install innoextract)")
+        return Path(tool)
     tools = Path(home) / "tools"
     tools.mkdir(parents=True, exist_ok=True)
     tool = tools / TOOL

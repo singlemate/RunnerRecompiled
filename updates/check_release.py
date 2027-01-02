@@ -1,0 +1,73 @@
+"""Verify the coordinated desktop/mobile candidate before publication."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import zipfile
+
+from publish import metadata
+from client import filename
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'pc/tools'))
+import update_identity
+
+
+def assets(version):
+    return {'android': f'RunnerBuilder-{version}.apk', 'windows': 'RunnerBuilder.exe',
+            'linux': filename('linux', version), 'macos': filename('macos', version)}
+
+
+def digest(path):
+    with path.open('rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
+
+def check(folder, test=False, channel=None):
+    version = json.loads((ROOT/'version-builder.json').read_text(encoding='utf8'))
+    names = assets(version['versionName'])
+    files = list(names.values()) + [names['macos'][:-4]+'.zip']
+    for name in files:
+        p = folder/name
+        if not p.is_file() or p.is_symlink() or not 0 < p.stat().st_size <= 1024**3:
+            raise ValueError(f'Missing or invalid package: {name}')
+    for platform in ('android','windows'):
+        info = metadata(folder/names[platform], platform)
+        if any(info[k] != version[k] for k in ('versionCode','versionName')) or info['buildId'] != update_identity.identity():
+            raise ValueError(f'Inconsistent runtime: {platform}')
+    with zipfile.ZipFile(folder/files[-1]) as z:
+        prefix = 'RunnerBuilder.app/Contents/Resources/RunnerBuilder/'
+        if json.loads(z.read(prefix+'version-builder.json')) != version:
+            raise ValueError('macOS version mismatch')
+        for f in ('updates/client.py','updates/update-public.pem','pc/tools/builder.py'):
+            if z.read(prefix+f).replace(b'\r\n',b'\n') != (ROOT/f).read_bytes().replace(b'\r\n',b'\n'):
+                raise ValueError('macOS payload mismatch: '+f)
+    if (folder/names['macos']).read_bytes()[:4] != b'xar!':
+        raise ValueError('Invalid macOS installer')
+    deb = folder/names['linux']
+    value = subprocess.check_output(['dpkg-deb','-f',str(deb),'Version'],text=True).strip()
+    if value != version['versionName']+'-1':
+        raise ValueError('Debian version mismatch')
+    if not test:
+        from client import decode
+        for platform, name in names.items():
+            feed = folder/f'{platform}-{channel}.json'
+            item = decode(feed.read_bytes(), platform, channel, ROOT/'updates/update-public.pem')
+            if (item['file'] != name or item['sha256'] != digest(folder/name)
+                    or item['size'] != (folder/name).stat().st_size or item['versionCode'] != version['versionCode']
+                    or item['buildId'] != update_identity.identity()):
+                raise ValueError('Feed mismatch: '+platform)
+    (folder/'SHA256SUMS.txt').write_text(''.join(f'{digest(folder/n)}  {n}\n' for n in files),encoding='ascii')
+    print('Verified all four platforms', 'TEST ONLY' if test else 'with signed feeds')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('folder',type=Path)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument('--test-build',action='store_true')
+    group.add_argument('--channel',choices=('stable','prerelease'))
+    args = parser.parse_args()
+    check(args.folder,args.test_build,args.channel)

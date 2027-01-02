@@ -8,6 +8,7 @@ import ctypes
 import glob
 import os
 import struct
+import sys
 
 PREFIXES = {0x66, 0x67, 0xF0, 0xF2, 0xF3, 0x2E, 0x36, 0x3E, 0x26, 0x64, 0x65}
 
@@ -15,17 +16,37 @@ PREFIXES = {0x66, 0x67, 0xF0, 0xF2, 0xF3, 0x2E, 0x36, 0x3E, 0x26, 0x64, 0x65}
 K_NONE, K_CALL, K_CALL_IND, K_CALL_IAT, K_JMP, K_JCC, K_JMP_IND, K_JMP_TABLE, K_JMP_IAT, K_RET, K_STOP = range(11)
 
 
+def llvm_library(llvm_bin_dir):
+    if sys.platform == "linux":
+        from ctypes.util import find_library
+        for name in ["LLVM"] + [f"LLVM-{v}" for v in range(23, 14, -1)]:
+            path = find_library(name)
+            if path:
+                return path
+        raise FileNotFoundError("Install libLLVM (Ubuntu 24.04: sudo apt install libllvm18)")
+    folder = os.path.abspath(llvm_bin_dir)
+    if sys.platform == "darwin":
+        folder = os.path.join(os.path.dirname(folder), "lib")
+        patterns = ("libLLVM.dylib", "libLLVM-*.dylib", "libLLVM.*.dylib")
+    else:
+        patterns = ("libLLVM-*.dll",)
+    for pattern in patterns:
+        paths = sorted(glob.glob(os.path.join(glob.escape(folder), pattern)))
+        if paths:
+            return paths[-1]
+    raise FileNotFoundError(f"libLLVM not found in {folder}")
+
+
 class LLVMDisasm:
     def __init__(self, llvm_bin_dir):
         llvm_bin_dir = os.path.abspath(llvm_bin_dir)
         if os.environ.get("RUNNER_APK_NATIVE"):
-            lib = ctypes.CDLL(os.path.join(llvm_bin_dir, "libLLVM.so"))
+            path = os.path.join(llvm_bin_dir, "libLLVM.so")
         else:
-            dlls = sorted(glob.glob(os.path.join(llvm_bin_dir, "libLLVM-*.dll")))
-            if not dlls:
-                raise FileNotFoundError(f"libLLVM-*.dll not found in {llvm_bin_dir}")
-            os.add_dll_directory(llvm_bin_dir)
-            lib = ctypes.CDLL(dlls[-1])
+            path = llvm_library(llvm_bin_dir)
+        if sys.platform == "win32":
+            self.dll_dir = os.add_dll_directory(llvm_bin_dir)
+        lib = ctypes.CDLL(path)
         for name in ("LLVMInitializeX86TargetInfo", "LLVMInitializeX86TargetMC", "LLVMInitializeX86Disassembler"):
             getattr(lib, name)()
         lib.LLVMCreateDisasm.restype = ctypes.c_void_p

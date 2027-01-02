@@ -35,7 +35,7 @@ import java.nio.file.Files;
  * libmepc.so with the runtime's Android host and DXVK Native (libdxvk_d3d9.so) for Direct3D 9.
  * Private builds only carry those two libraries (android/build.ps1 -PcRuntime -PcDxvk); the game
  * files are the user's own copy on the device, never in the APK:
- *   files/pc/MirrorsEdge   the GOG install (Binaries, Engine, TdGame)
+ *   <gameRoot>/MirrorsEdge   the GOG install (Binaries, Engine, TdGame)
  *   files/pc/deps          msvcr80.dll, msvcp80.dll, rebased/ (the DLLs the build lifted)
  *   files/pc/user          the guest's writable files (configs, saves)
  * Input: keyboard keys as Windows virtual keys, the pointer as a mouse, pads as XInput. Without a
@@ -52,6 +52,11 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
     private static native void nativeKey(int vk, int scan, boolean extended, boolean down);
     private static native void nativeMouseMove(int x, int y);
     private static native void nativeTurn(int degrees);
+    private static native void nativeSwipe(int dx, int dy);
+    static native long[] nativeFrames(boolean enabled);
+    private int padDead, cameraGain;
+    private PerformanceHud hud;
+    private boolean graphicsProfile;
     private static native int nativeRumble(int index);
     private static native void nativeSetFov(int degrees);
     private static native int nativeCpuMask(int cpus);
@@ -159,7 +164,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
     private static native void nativeMouseButton(int button, boolean down, int x, int y);
     private static native void nativePad(int index, boolean connected, int buttons, int lt, int rt, int lx, int ly, int rx, int ry);
 
-    private static boolean started;
+    private static volatile boolean started;
     private TextView status;
     private SurfaceView view;
     private final SparseIntArray padIndex = new SparseIntArray();
@@ -262,6 +267,10 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         if (getSharedPreferences("pc", MODE_PRIVATE).getInt("scale", 0) == 4)
             touchPad.setDragInterval(66);
         touchPad.enableTurn(PcGameActivity::nativeTurn);
+        android.content.SharedPreferences controls = getSharedPreferences("controls", MODE_PRIVATE);
+        padDead = controls.getInt("padDead", 10);
+        cameraGain = controls.getInt("gain", 100);
+        touchPad.configure(controls, PcGameActivity::nativeSwipe);
         touchPad.setVisibility(View.GONE);  // updateDevices() shows it when no pad or keyboard is connected
         root.addView(touchPad, new FrameLayout.LayoutParams(-1, -1));
         status = new TextView(this);
@@ -270,6 +279,12 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         status.setPadding(24, 24, 24, 24);
         status.setVisibility(View.GONE);
         root.addView(status, new FrameLayout.LayoutParams(-2, -2));
+        graphicsProfile = controls.getBoolean("graphicsProfile", false);
+        if (graphicsProfile || controls.getBoolean("hud", false)) {
+            hud = new PerformanceHud(this, graphicsProfile ? new File(pcDir(), "graphics-profile.log") : null);
+            root.addView(hud, new FrameLayout.LayoutParams(-2, -2,
+                android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL));
+        }
         setContentView(root);
         hideSystemBars();
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -561,6 +576,9 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
+    // Keep the lock for the lifetime of the game process, including pauses.
+    private static GameStorage.Lease gameLease;
+
     private void start() {
         if (started) {
             // Back to a game that is already running: its process keeps the settings it started with,
@@ -569,9 +587,28 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             if (fov > 0) nativeSetFov(fov);
             return;
         }
+        try {
+            gameLease = new GameStorage.Lease(this);
+        } catch (java.io.IOException e) { message(e.getMessage()); return; }
+        try {
+            startWithStorage();
+        } finally {
+            if (!started) {
+                try { gameLease.close(); } catch (java.io.IOException e) { Log.w(TAG, "Storage lock", e); }
+                gameLease = null;
+            }
+        }
+    }
+
+    private void startWithStorage() {
         File pc = pcDir();
+        File content = GameStorage.selected(this);
+        if (!GameStorage.available(this, content)) {
+            message(BuilderActivity.tr(this, "Подключите накопитель с игрой", "Reconnect game storage"));
+            return;
+        }
         logPreviousDxvk(new File(pc, "app_process64_d3d9.log"));  // before the new run truncates it
-        File game = new File(pc, "MirrorsEdge"), deps = new File(pc, "deps"), user = new File(pc, "user");
+        File game = new File(content, "MirrorsEdge"), deps = new File(pc, "deps"), user = new File(pc, "user");
         File library = BuilderActivity.library(this);
         if (!library.isFile()) { message(Tr.t("Это APK без ПК-версии (нет libmepc.so).")); return; }
         if (!new File(game, "Binaries").isDirectory()) { message(Tr.t("Нет копии игры: ") + game + "/Binaries"); return; }
@@ -579,6 +616,10 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         user.mkdirs();
         List<String> env = new ArrayList<>();
         env.add("ME_PC_LOG_PATH=" + new File(pc, "pc-runtime.log"));
+        if (graphicsProfile) {
+            env.add("ME_PC_PROFILE=1");
+            new File(pc, "graphics-profile.log").delete();
+        }
         env.add("DXVK_SHADER_CACHE_PATH=" + new File(getCacheDir(), "dxvk"));
         int solo = getIntent().getIntExtra("soloMask", 0) & 15;
         if (solo != 0) env.add("ME_PC_SOLO=" + solo);
@@ -606,7 +647,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 int w = Math.max(real.x, real.y), h = Math.min(real.x, real.y);
                 env.add(overrides + ";SystemSettings|ResX=" + ((w * sc[0] / sc[1]) & ~7) + ";SystemSettings|ResY=" + ((h * sc[0] / sc[1]) & ~7));
                 final int presetX = (w * sc[0] / sc[1]) & ~7, presetY = (h * sc[0] / sc[1]) & ~7;
-                watchFirstRun(ini, pc, presetX, presetY, null);
+                watchFirstRun(ini, content, presetX, presetY, null);
             } else {
                 env.add(overrides);
                 setIni(ini, "Engine.Engine", "Language", language);
@@ -628,9 +669,9 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 setIni(ini, "SystemSettings", "PhysXEnhanced", prefs.getBoolean("pendingPhysX", false) ? "True" : "False");
                 prefs.edit().remove("pendingPhysX").commit();
             }
-            if (ini.isFile() && !currentConfig(pc, PcLauncherActivity.iniSection(ini, "IniVersion"))) {
+            if (ini.isFile() && !currentConfig(content, PcLauncherActivity.iniSection(ini, "IniVersion"))) {
                 Map<String, String> saved = PcLauncherActivity.iniSection(ini, "SystemSettings");
-                if (!saved.isEmpty()) watchFirstRun(ini, pc, 0, 0, saved);
+                if (!saved.isEmpty()) watchFirstRun(ini, content, 0, 0, saved);
             }
             boolean fluid = prefs.getBoolean("shatterFluid", true);
             boolean cloth = prefs.getBoolean("shatterCloth", true);
@@ -650,7 +691,14 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             int upscaler = prefs.getInt("upscaler", 0);
             if (upscaler > 0) env.add("ME_PC_UPSCALER=" + (upscaler == 1 ? "fsr" : "sgsr"));
             GpuDriver.Info gpu = GpuDriver.current(this, prefs);
-            env.add("ME_PC_PIPELINE_CACHE=" + new File(pc, "pipeline-" + (gpu == null ? "system" : gpu.folder) + ".cache"));
+            String driver = gpu == null ? "system" : gpu.folder;
+            env.add("ME_PC_PIPELINE_CACHE=" + new File(pc, "pipeline-" + driver + ".cache"));
+            File warmup = new File(getCacheDir(), "warmup-v1-" + driver + ".bin");
+            env.add("ME_PC_WARMUP=" + warmup);
+            if (gpu == null && !warmup.exists() && !new File(pc, "pipeline-system.cache").exists()) {
+                File seed = PcSetup.preparePrologue(this, game);
+                if (seed != null) env.add("ME_PC_PROLOGUE=" + seed);
+            }
             if (prefs.getInt("intro", 0) == 1) env.add("ME_PC_NO_INTRO=1");
             // Button strings are read at start: the pad connected now decides them.
             for (int id : InputDevice.getDeviceIds()) {
@@ -705,9 +753,11 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         handler.post(rumblePoll);
         updateDevices();
         if (started) nativeSetForeground(true);
+        if (hud != null) hud.start(() -> started);
     }
     @Override protected void onPause() {
         resumed = false;
+        if (hud != null) hud.stop();
         super.onPause();
         ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(inputListener);
         ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).unregisterAudioDeviceCallback(audioDevices);
@@ -916,10 +966,10 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 float rt = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
                 a[0] = Math.round(lt * 255); a[1] = Math.round(rt * 255);
             }
-            a[2] = Math.round(e.getAxisValue(MotionEvent.AXIS_X) * 32767);
-            a[3] = Math.round(-e.getAxisValue(MotionEvent.AXIS_Y) * 32767);  // XInput: up is positive
-            a[4] = Math.round(e.getAxisValue(c.rightX) * 32767);
-            a[5] = Math.round(-e.getAxisValue(c.rightY) * 32767);
+            a[2] = Math.round(ControlMath.axis(e.getAxisValue(MotionEvent.AXIS_X), padDead, 100) * 32767);
+            a[3] = Math.round(ControlMath.axis(-e.getAxisValue(MotionEvent.AXIS_Y), padDead, 100) * 32767);  // XInput: up is positive
+            a[4] = Math.round(ControlMath.axis(e.getAxisValue(c.rightX), padDead, cameraGain) * 32767);
+            a[5] = Math.round(ControlMath.axis(-e.getAxisValue(c.rightY), padDead, cameraGain) * 32767);
             float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
             int dpad = (hy < -0.5f ? 0x1 : 0) | (hy > 0.5f ? 0x2 : 0) | (hx < -0.5f ? 0x4 : 0) | (hx > 0.5f ? 0x8 : 0);
             // D-pad left and right, free in play: the quick turn (they still reach the menus).

@@ -69,6 +69,11 @@ def build(a, temp, desktop=False):
         entries += [e for e in apk_pack._entries(a.shell) if e[0].startswith("lib/") and not e[0].endswith("/libmepc.so")]
         a.desktop_shell_out.write_bytes(b"".join(apk_pack._write_zip(entries)))
         return
+    if a.compiler_apk:
+        sys.path.insert(0, str(ANDROID.parent/"packaging"))
+        import bootstrap
+        bootstrap.package(a, temp)
+        return
     run(sys.executable, "-I", HERE/"package.py", "--tools", a.tools, "--ndk", a.ndk,
         "--shell", a.shell, "--base", temp/"base.apk", "--dex", temp/"dex.zip",
         "--key", a.key, "--out", a.out)
@@ -83,11 +88,20 @@ if __name__ == "__main__":
         parser.add_argument("--"+option, type=Path)
     parser.add_argument("--desktop-only", action="store_true", help="Build just the Windows template without mobile signing keys")
     parser.add_argument("--desktop-shell-out", type=Path)
+    parser.add_argument("--compiler-apk", type=Path, help="Reuse pinned public toolchain instead of local tools and NDK")
     args = parser.parse_args()
     if args.desktop_only and not args.desktop_shell_out:
         parser.error("--desktop-only needs --desktop-shell-out")
-    if not args.desktop_only and not all((args.tools, args.ndk, args.key, args.out)):
+    if not args.desktop_only and not (args.key and args.out and (args.compiler_apk or (args.tools and args.ndk))):
         parser.error("mobile builds need --tools, --ndk, --key, --out")
+    with zipfile.ZipFile(args.shell) as shell:
+        dxvk = shell.read("lib/arm64-v8a/libdxvk_d3d9.so")
+        if not all(marker in dxvk for marker in (b"graphics-profile.log", b"ME_PC_WARMUP", b"ME_PC_PROLOGUE", b"Draw stats ")):
+            parser.error("Rebuild DXVK with the profile, warmup, prologue and draw patches")
+        glue = shell.read("lib/arm64-v8a/libmepcjni.so")
+        for method in ("nativeSwipe", "nativeFrames"):
+            if ("Java_org_mirrorsedge_research_PcGameActivity_" + method).encode() not in glue:
+                parser.error("Rebuild the Android JNI shell first (missing " + method + ")")
     if args.desktop_shell_out:
         with tempfile.TemporaryDirectory() as directory:
             build(args, Path(directory), desktop=True)

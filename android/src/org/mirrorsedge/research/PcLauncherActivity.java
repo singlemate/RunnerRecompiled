@@ -118,13 +118,29 @@ public class PcLauncherActivity extends Activity {
             // Started by RunnerBuilder (adb shell am start): take the game files from the computer.
             setup.showData();
             setup.receive(getIntent().getBooleanExtra("receiveTest", false));
-        } else if (!prefs().getBoolean("setupDone", false) && !(BuilderActivity.enabled(this) ? PcSetup.gameReady(pcDir()) : PcSetup.filesReady(pcDir()))) setup.show(0);
+        } else if (!prefs().getBoolean("setupDone", false) && !(BuilderActivity.enabled(this) ? PcSetup.gameReady(gameRoot(), pcDir()) : PcSetup.filesReady(gameRoot(), pcDir()))) setup.show(0);
         if (!BuilderActivity.enabled(this)) checkForUpdate();
         showPage(state == null ? 0 : state.getInt("page", 0));
     }
 
+    File gameRoot() { return GameStorage.selected(this); }
+    boolean storageOnline() { return GameStorage.available(this, gameRoot()); }
+    boolean storageBusy() { return setup.isBusy() || BuilderActivity.running; }
+    boolean storageReady() {
+        if (StorageDialog.moving.get()) return false;
+        if (storageOnline()) return true;
+        Toast.makeText(this, storageWarning(), Toast.LENGTH_LONG).show();
+        return false;
+    }
+    private String storageWarning() {
+        return soloText("Подключите накопитель с игрой или смените папку в разделе «Файлы».",
+            "Reconnect game storage or choose another folder in Files.");
+    }
+    String storageLabel() {
+        return soloText("Папка игры", "Game folder") + " · " + gameRoot().getName() + "…";
+    }
     private MobileUpdates updates;
-    boolean installAllowed() { return hasWindowFocus() && !setup.isBusy() && !BuilderActivity.running && !isFinishing(); }
+    boolean installAllowed() { return hasWindowFocus() && !StorageDialog.moving.get() && !setup.isBusy() && !BuilderActivity.running && !isFinishing(); }
     @Override protected void onPause() { if (updates != null) updates.pause(); super.onPause(); }
     private int currentPage;
     private PcSetup setup;
@@ -419,8 +435,9 @@ public class PcLauncherActivity extends Activity {
     }
 
     private void launch() {
+        if (!storageReady() || storageBusy()) return;
         PcSetup.refreshBundled(this, pcDir());
-        if (BuilderActivity.enabled(this) && (!BuilderActivity.library(this).isFile() || !PcSetup.filesReady(pcDir()))) {
+        if (BuilderActivity.enabled(this) && (!BuilderActivity.library(this).isFile() || !PcSetup.filesReady(gameRoot(), pcDir()))) {
             startActivity(new Intent(this, BuilderActivity.class));
             return;
         }
@@ -458,6 +475,88 @@ public class PcLauncherActivity extends Activity {
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
         return language;
+    }
+
+    private android.content.SharedPreferences controls() {
+        return getSharedPreferences("controls", MODE_PRIVATE);
+    }
+
+    private void controlOptions(LinearLayout c) {
+        android.content.SharedPreferences p = controls();
+        c.addView(row(this, label(soloText("Камера", "Camera"),
+            soloText("Свайп по свободной правой половине", "Swipe on the free right half")),
+            segments(this, new String[]{soloText("Стик", "Stick"), soloText("Свайп", "Swipe")},
+                p.getBoolean("swipe", false) ? 1 : 0, i -> p.edit().putBoolean("swipe", i == 1).apply())));
+        controlSlider(c, "gain", soloText("Чувствительность камеры", "Camera sensitivity"), 25, 200, 100);
+        controlSlider(c, "padDead", soloText("Мёртвая зона геймпада", "Controller dead zone"), 0, 40, 10);
+        controlSlider(c, "touchDead", soloText("Мёртвая зона экранных стиков", "Touch stick dead zone"), 0, 40, 5);
+        c.addView(ghost(this, soloText("Изменить раскладку", "Edit touch layout"), v -> editControls()));
+        c.addView(row(this, label(soloText("Монитор производительности", "Performance monitor"),
+            soloText("FPS, 1% Low, нагрев чипа и батареи", "FPS, 1% low, chip and battery temperatures")),
+            segments(this, new String[]{Tr.t("Выкл"), Tr.t("Вкл")}, p.getBoolean("hud", false) ? 1 : 0,
+                i -> p.edit().putBoolean("hud", i == 1).apply())));
+        c.addView(row(this, label(soloText("Профилирование D3D9 и Vulkan", "D3D9 and Vulkan profiling"),
+            soloText("Подробный монитор и graphics-profile.log в отчёте. Может снизить FPS.",
+                "Detailed HUD and graphics-profile.log in exported logs. May affect FPS.")),
+            segments(this, new String[]{Tr.t("Выкл"), Tr.t("Вкл")}, p.getBoolean("graphicsProfile", false) ? 1 : 0,
+                i -> p.edit().putBoolean("graphicsProfile", i == 1).apply())));
+    }
+
+    private void controlSlider(LinearLayout c, String key, String title, int min, int max, int fallback) {
+        int value = controls().getInt(key, fallback);
+        android.widget.TextView caption = text(this, title + "   " + value + "%", 15, INK, false);
+        c.addView(caption, gap(10));
+        android.widget.SeekBar bar = new android.widget.SeekBar(this);
+        bar.setMax(max - min);
+        bar.setProgress(value - min);
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            public void onStopTrackingTouch(android.widget.SeekBar b) {}
+            public void onProgressChanged(android.widget.SeekBar b, int i, boolean user) {
+                caption.setText(title + "   " + (i + min) + "%");
+                if (user) controls().edit().putInt(key, i + min).apply();
+            }
+        });
+        c.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void editControls() {
+        android.app.Dialog dialog = new android.app.Dialog(this, android.R.style.Theme_Material_NoActionBar_Fullscreen);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundColor(0xff27313b);
+        LinearLayout tools = new LinearLayout(this);
+        tools.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        tools.setBackgroundColor(0xfff4f6f7);
+        box.addView(tools);
+        TouchPad preview = new TouchPad(this, new GuestInput());
+        preview.enableTurn(degrees -> {});
+        preview.configure(controls(), null);
+        android.widget.TextView caption = text(this, "", 13, INK, true);
+        tools.addView(caption);
+        android.widget.SeekBar size = new android.widget.SeekBar(this);
+        size.setMax(110);
+        tools.addView(size, new LinearLayout.LayoutParams(0, -2, 1));
+        size.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            public void onStopTrackingTouch(android.widget.SeekBar b) {}
+            public void onProgressChanged(android.widget.SeekBar b, int n, boolean user) {
+                caption.setText("   " + (n + 60) + "%");
+                if (user) preview.resizeSelected(n + 60);
+            }
+        });
+        preview.editLayout(n -> size.setProgress(n - 60));
+        tools.addView(ghost(this, soloText("Сброс", "Reset"), v -> preview.resetLayout()));
+        tools.addView(ghost(this, soloText("Отмена", "Cancel"), v -> dialog.dismiss()));
+        tools.addView(ghost(this, soloText("Сохранить", "Save"), v -> {
+            preview.saveLayout(controls());
+            dialog.dismiss();
+        }));
+        box.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1));
+        dialog.setContentView(box);
+        dialog.show();
+        android.widget.Toast.makeText(this, soloText("Перетащите кнопку или стик. Размер меняется ползунком.",
+            "Drag a button or stick. Use the slider to resize it."), android.widget.Toast.LENGTH_LONG).show();
     }
 
     private String soloText(String ru, String en) { return BuilderActivity.tr(this,ru,en); }
@@ -538,6 +637,8 @@ public class PcLauncherActivity extends Activity {
                 i -> pads.edit().putBoolean("swapFaceAll", i == 1).apply())));
         c.addView(row(this, label(Tr.t("Экранный геймпад"), Tr.t("Авто — только без геймпада и клавиатуры")),
             segments(this, TOUCH, prefs().getInt("touch", 0), i -> prefs().edit().putInt("touch", i).apply())));
+
+        controlOptions(c);
 
         c.addView(kicker(this, Tr.t("ПРОИЗВОДИТЕЛЬНОСТЬ")), gap(22));
         c.addView(row(this, label(Tr.t("Начальное разрешение"), Tr.t("Доля экрана. Потом его можно менять в игре")),
@@ -660,6 +761,8 @@ public class PcLauncherActivity extends Activity {
         panel.setPadding(dp(this, 16), dp(this, 12), dp(this, 16), dp(this, 12));
         panel.addView(filesText);
         c.addView(panel, gap(10));
+        c.addView(ghost(this, soloText("Выбрать папку или перенести игру…", "Choose folder or move game…"),
+            v -> new StorageDialog(this, this::refresh).open()), gap(14));
         c.addView(ghost(this, Tr.t("Установить или обновить файлы…"), v -> setup.showData()), gap(14));
         c.addView(text(this, Tr.t("Файлы игры берутся из вашей копии GOG. В приложение они не входят."), 12, MUTED, false), gap(12));
         return page(LauncherUi.Backdrop.HORIZON, c, true);
@@ -667,24 +770,24 @@ public class PcLauncherActivity extends Activity {
 
     private boolean ready() {
         File lib = new File(getApplicationInfo().nativeLibraryDir);
-        return BuilderActivity.library(this).isFile() && new File(lib, "libdxvk_d3d9.so").isFile() && PcSetup.filesReady(pcDir());
+        return BuilderActivity.library(this).isFile() && new File(lib, "libdxvk_d3d9.so").isFile() && PcSetup.filesReady(gameRoot(), pcDir());
     }
 
     private static String mark(boolean ok) { return ok ? "✓  " : "✗  "; }
 
     private String filesReport() {
         File pc = pcDir(), lib = new File(getApplicationInfo().nativeLibraryDir);
-        return Tr.t("Папка: ") + pc
+        return Tr.t("Папка: ") + gameRoot() + (storageOnline() ? "" : "\n" + storageWarning())
             + "\n" + mark(BuilderActivity.library(this).isFile()) + Tr.t("libmepc.so (только личная сборка)")
             + "\n" + mark(new File(lib, "libdxvk_d3d9.so").isFile()) + "libdxvk_d3d9.so"
-            + "\n" + mark(new File(pc, "MirrorsEdge/Binaries/MirrorsEdge.exe").isFile()) + "MirrorsEdge/Binaries/MirrorsEdge.exe"
-            + "\n" + mark(new File(pc, "MirrorsEdge/TdGame/CookedPC").isDirectory()) + "MirrorsEdge/TdGame/CookedPC"
-            + "\n" + mark(PcSetup.filesReady(pc)) + Tr.t("библиотеки и все файлы игры");
+            + "\n" + mark(new File(gameRoot(), "MirrorsEdge/Binaries/MirrorsEdge.exe").isFile()) + "MirrorsEdge/Binaries/MirrorsEdge.exe"
+            + "\n" + mark(new File(gameRoot(), "MirrorsEdge/TdGame/CookedPC").isDirectory()) + "MirrorsEdge/TdGame/CookedPC"
+            + "\n" + mark(PcSetup.filesReady(gameRoot(), pc)) + Tr.t("библиотеки и все файлы игры");
     }
 
     void refresh() {
         boolean ok = ready();
-        boolean build = !ok && BuilderActivity.enabled(this) && PcSetup.gameReady(pcDir());
+        boolean build = !ok && BuilderActivity.enabled(this) && PcSetup.gameReady(gameRoot(), pcDir());
         play.setText(build ? BuilderActivity.tr(this,"Собрать игру","Build game") : Tr.t("▶  Играть"));
         play.setEnabled(ok || build);
         play.setAlpha(ok || build ? 1f : 0.4f);
@@ -693,7 +796,7 @@ public class PcLauncherActivity extends Activity {
         String name = lang;
         for (String[] l : LANGUAGES) if (l[0].equals(lang)) name = l[1];
         playMeta.setText(ok ? name + Tr.t(" · до ") + prefs().getInt("fps", 62) + Tr.t(" кадров/с · ") + (fov > 0 ? Tr.t("поле зрения ") + fov + "°" : Tr.t("поле зрения как в игре"))
-            : !BuilderActivity.library(this).isFile() && PcSetup.filesReady(pcDir())
+            : !BuilderActivity.library(this).isFile() && PcSetup.filesReady(gameRoot(), pcDir())
             // RunnerBuilder copies the game files while it still builds the game's code, then installs
             // the finished app over this one.
             ? Tr.t("Файлы игры на месте. Код игры ещё собирается на компьютере: RunnerBuilder сам установит его, когда закончит.")
@@ -710,7 +813,9 @@ public class PcLauncherActivity extends Activity {
             "Первая сборка · нужен интернет · на слабых устройствах более 2 часов\nПодключите питание и оставьте приложение открытым.",
             "First build · internet required · can take over 2 hours on slower devices\nConnect power and keep the app open."));
         filesText.setText(filesReport());
-        if (setup.isBusy()) play.setEnabled(false);
+        boolean online = storageOnline();
+        if (!online) playMeta.setText(storageWarning());
+        if (setup.isBusy() || StorageDialog.moving.get() || !online) play.setEnabled(false);
         showAchievements();
     }
 }

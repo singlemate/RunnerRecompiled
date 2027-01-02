@@ -1,6 +1,6 @@
 {
-  "versionCode": 30,
-  "versionName": "0.5.2",
-  "notes": "Touch sticks keep tracking across resizes and reset after interrupted gestures. Updated Shatter switches. Rebuild your personal APK with the same signing key.",
-  "notesRu": "Стики сохраняют касания при изменении размера окна и сбрасываются при прерывании жестов. Обновлены настройки Shatter. Пересоберите личный APK с прежним ключом."
+  "versionCode": 32,
+  "versionName": "0.5.4",
+  "notes": "Shared Android runtime, storage selection and graphics improvements. Rebuild the game once.",
+  "notesRu": "Выбор хранилища и улучшения графики. Пересоберите игру один раз."
 }

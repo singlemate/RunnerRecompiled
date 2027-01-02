@@ -50,15 +50,15 @@ final class PcSetup {
     private static final String[] GAME_DIRS = {"Binaries", "Engine", "TdGame"};
 
     /** True when everything the runtime opens at the start is in place. */
-    static boolean filesReady(File pc) {
+    static boolean filesReady(File root, File pc) {
         for (String[] b : BUNDLED) if (!new File(pc, b[1]).isFile()) return false;
-        return gameReady(pc);
+        return gameReady(root, pc);
     }
 
-    static boolean gameReady(File pc) {
+    static boolean gameReady(File pc, File internal) {
         if (!new File(pc, "MirrorsEdge/Binaries/MirrorsEdge.exe").isFile() || !new File(pc, "MirrorsEdge/Engine").isDirectory()
             || !new File(pc, "MirrorsEdge/TdGame/CookedPC").isDirectory()) return false;
-        for (String[] r : REBASE) if (!new File(pc, "deps/rebased/" + r[0]).isFile()) return false;
+        for (String[] r : REBASE) if (!new File(internal, "deps/rebased/" + r[0]).isFile()) return false;
         return true;
     }
 
@@ -135,7 +135,7 @@ final class PcSetup {
     PcSetup(PcLauncherActivity a) {
         this.a = a;
         if (BuilderActivity.enabled(a)) {
-            try { if (!importingGog.get()) GogInstaller.recover(a.pcDir()); }
+            try { if (!importingGog.get() && !StorageDialog.moving.get() && a.storageOnline()) GogInstaller.recover(a.gameRoot()); }
             catch (IOException e) { lastStatus = e.toString(); }
         }
         overlay = new FrameLayout(a);
@@ -200,23 +200,29 @@ final class PcSetup {
         overlay.addView(new LauncherUi.Backdrop(a, step == WELCOME ? LauncherUi.Backdrop.CITY : LauncherUi.Backdrop.HORIZON, 0), new FrameLayout.LayoutParams(-1, -1));
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(Color.WHITE);
-        card.setPadding(dp(a, 32), dp(a, 28), dp(a, 32), dp(a, 24));
+        boolean compact = a.getResources().getConfiguration().screenHeightDp < 480;
+        int inset = dp(a, compact ? 20 : 32);
+        LinearLayout panel = new LinearLayout(a);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(Color.WHITE);
+        panel.setPadding(0, 0, 0, dp(a, compact ? 12 : 24));
+        card.setPadding(inset, dp(a, compact ? 12 : 28), inset, 0);
         ScrollView scroll = new ScrollView(a);
         scroll.addView(card);
+        // Only the content shrinks when the window is short or the font is large.
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1f));
         int width = a.getResources().getDisplayMetrics().widthPixels;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.min(dp(a, 620), width - dp(a, 32)), -2);
         lp.leftMargin = dp(a, 16) + Math.max(0, (width - dp(a, 620)) / 8);
-        lp.topMargin = dp(a, 24);
-        lp.bottomMargin = dp(a, 24);
-        overlay.addView(scroll, lp);
+        lp.topMargin = lp.bottomMargin = dp(a, compact ? 10 : 24);
+        overlay.addView(panel, lp);
         card.addView(wordmark(a, 15));
         switch (step) {
             case WELCOME:
-                card.addView(kicker(a, Tr.t("MIRROR'S EDGE · ПК-ВЕРСИЯ")), gap(22));
+                card.addView(kicker(a, Tr.t("MIRROR'S EDGE · ПК-ВЕРСИЯ")), gap(compact ? 10 : 22));
                 card.addView(text(a, BuilderActivity.enabled(a) ? BuilderActivity.tr(a,"Сборка на этом устройстве","Build on this device") : Tr.t("Настроим за пару минут"), 26, INK, true), gap(6));
                 card.addView(body(Tr.t("Приложение запускает ПК-версию игры на Android. Файлы игры берутся из вашей копии GOG, в приложении их нет.")), gap(8));
-                card.addView(row(a, text(a, Tr.t("Язык игры"), 15, INK, false), a.languageBox()), wide(16));
+                card.addView(row(a, text(a, Tr.t("Язык игры"), 15, INK, false), a.languageBox()), wide(compact ? 6 : 16));
                 if (BuilderActivity.enabled(a)) {
                     card.addView(body(BuilderActivity.tr(a,
                         "При первой сборке нужен интернет для загрузки Visual C++ и PhysX с сайтов Microsoft и NVIDIA. После сохранения ZIP или папки игры оставьте ещё 16 ГиБ (21 ГиБ для установщика GOG) для копии игры, компилятора и кеша. Подключите питание.",
@@ -227,7 +233,8 @@ final class PcSetup {
                 next = cta(a, Tr.t("Далее"), v -> go(DATA));
                 break;
             case DATA:
-                card.addView(kicker(a, Tr.t("ФАЙЛЫ ИГРЫ")), gap(22));
+                card.addView(ghost(a, a.storageLabel(), v -> new StorageDialog(a, this::render).open()), gap(14));
+                card.addView(kicker(a, Tr.t("ФАЙЛЫ ИГРЫ")), gap(compact ? 10 : 22));
                 card.addView(text(a, Tr.t("Подключите свою копию"), 26, INK, true), gap(6));
                 if (BuilderActivity.enabled(a)) {
                     card.addView(body(BuilderActivity.tr(a,
@@ -239,7 +246,7 @@ final class PcSetup {
                             updateData();
                         } else if (!busy) {
                             Intent choose = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-                            if (new File(a.pcDir(), "MirrorsEdge").exists()) {
+                            if (new File(a.gameRoot(), "MirrorsEdge").exists()) {
                                 new android.app.AlertDialog.Builder(a)
                                     .setMessage(BuilderActivity.tr(a,
                                         "После проверки папка игры будет заменена, включая моды. Сохранения в папке user останутся.",
@@ -274,7 +281,7 @@ final class PcSetup {
                 updateData();
                 break;
             default:
-                card.addView(kicker(a, Tr.t("НАСТРОЙКИ")), gap(22));
+                card.addView(kicker(a, Tr.t("НАСТРОЙКИ")), gap(compact ? 10 : 22));
                 card.addView(text(a, Tr.t("Почти готово"), 26, INK, true), gap(6));
                 card.addView(body(Tr.t("Это можно изменить позже в разделе «Настройки».")), gap(8));
                 String[] fps = new String[PcLauncherActivity.FPS.length];
@@ -288,12 +295,14 @@ final class PcSetup {
                 next = cta(a, Tr.t("Готово"), v -> go(STEPS));
                 break;
         }
-        card.addView(next, gap(20));
+        LinearLayout.LayoutParams action = gap(compact ? 10 : 20);
+        action.leftMargin = action.rightMargin = inset;
+        panel.addView(next, action);
         if (step == DATA) next.setVisibility(imported() ? View.VISIBLE : View.GONE);
     }
 
     private boolean imported() {
-        return BuilderActivity.enabled(a) ? gameReady(a.pcDir()) : filesReady(a.pcDir());
+        return BuilderActivity.enabled(a) ? gameReady(a.gameRoot(), a.pcDir()) : filesReady(a.gameRoot(), a.pcDir());
     }
 
     private String gogLabel() {
@@ -326,7 +335,7 @@ final class PcSetup {
     }
 
     void picked(Uri uri, boolean zip, boolean gog) {
-        if (busy || importingGog.get() || (gog && !BuilderActivity.enabled(a))) return;
+        if (!a.storageReady() || busy || importingGog.get() || (gog && !BuilderActivity.enabled(a))) return;
         cancelGog = false;
         gogActive = gog;
         busy = true;
@@ -657,7 +666,7 @@ final class PcSetup {
      * Any error is 3 + message, then the connection is closed.
      */
     void receive(boolean test) {
-        if (busy) return;
+        if (busy || !a.storageReady()) return;
         testing = test;
         busy = true;
         a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -673,7 +682,7 @@ final class PcSetup {
         String error = null;
         android.net.LocalServerSocket server = null;
         connected = false;
-        try {
+        try (GameStorage.Lease lease = new GameStorage.Lease(a)) {
             server = new android.net.LocalServerSocket(RECEIVE_SOCKET);
             final android.net.LocalServerSocket listening = server;
             Thread timer = new Thread(() -> {
@@ -715,7 +724,8 @@ final class PcSetup {
 
     /** One connection; true when the files are complete and checked. */
     private boolean serve(DataInputStream in, DataOutputStream out) throws IOException {
-        File pc = a.pcDir();
+        File pc = a.gameRoot();
+        if (!GameStorage.available(a, pc)) throw new IOException("Storage unavailable");
         File test = new File(pc, "transfer-test");
         File root = testing ? new File(test, "MirrorsEdge") : new File(pc, "MirrorsEdge");
         byte[] buf = new byte[1 << 20];
@@ -784,7 +794,7 @@ final class PcSetup {
                     File exe = new File(root, "Binaries/MirrorsEdge.exe");
                     if (!exe.isFile()) throw new IOException(Tr.t("в Binaries нет MirrorsEdge.exe"));
                     checkExe(exe);
-                    finish(pc, buf);
+                    finish(pc, a.pcDir(), buf);
                     out.write(1);
                     out.flush();
                     return true;
@@ -857,6 +867,7 @@ final class PcSetup {
         };
         File inputs = new File(a.getNoBackupFilesDir(), "gog-input");
         File stage = new File(pc, ".gog-stage");
+        File libs = new File(a.pcDir(), ".gog-libs");
         File game = new File(stage, "MirrorsEdge");
         File bin = new File(a.getApplicationInfo().nativeLibraryDir);
         File links = new File(inputs, "lib");
@@ -866,7 +877,12 @@ final class PcSetup {
             GogInstaller.remove(stage);
             mkdirs(links);
             mkdirs(game);
-            if (Math.min(inputs.getUsableSpace(), pc.getUsableSpace()) < GogInstaller.required())
+            boolean separate = android.os.Environment.isExternalStorageRemovable(pc);
+            if (separate && (inputs.getUsableSpace() < GogInstaller.required() - GogInstaller.OUTPUT
+                    || pc.getUsableSpace() < GogInstaller.OUTPUT + GogInstaller.RESERVE))
+                throw new IOException(BuilderActivity.tr(a,"Нужно 10 ГиБ на устройстве и 12 ГиБ на карте",
+                    "Allow 10 GiB on the device and 12 GiB on the card"));
+            if (!separate && Math.min(inputs.getUsableSpace(), pc.getUsableSpace()) < GogInstaller.required())
                 throw new IOException(BuilderActivity.tr(a,"Освободите 21 ГиБ для GOG","Allow 21 GiB free for GOG"));
             for (int i = 0; i < parts.length; i++) {
                 report.update(i, 0, GogInstaller.SIZES[i]);
@@ -881,22 +897,22 @@ final class PcSetup {
             report.update(4, 0, GogInstaller.OUTPUT);
             GogInstaller.extract(new File(bin,"librrinnoextract.so"), inputs, game, bin + ":" + links, report);
             checkExe(new File(game,"Binaries/MirrorsEdge.exe"));
-            finish(stage, buf);
-            if (!gameReady(stage)) throw new IOException("GOG 41238");
+            finish(stage, libs, buf);
+            if (!gameReady(stage, libs)) throw new IOException("GOG 41238");
             if (cancelGog) throw new InterruptedIOException();
             gogActive = false;
             a.runOnUiThread(this::updateData);
-            mkdirs(new File(pc,"user"));
-            mkdirs(new File(pc,"deps/rebased"));
+            mkdirs(new File(a.pcDir(),"user"));
+            mkdirs(new File(a.pcDir(),"deps/rebased"));
             // These DLLs have the same fixed hashes for every supported import.
             for (String[] row : REBASE) {
                 String path = "deps/rebased/" + row[0];
-                Files.move(new File(stage,path).toPath(), new File(pc,path).toPath(),
+                Files.move(new File(libs,path).toPath(), new File(a.pcDir(),path).toPath(),
                     java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
             GogInstaller.publish(pc, game);
         } finally {
-            for (File temp : new File[]{inputs, stage}) {
+            for (File temp : new File[]{inputs, stage, libs}) {
                 try { GogInstaller.remove(temp); }
                 catch (IOException e) { android.util.Log.w("PcSetup","GOG cleanup",e); }
             }
@@ -905,8 +921,9 @@ final class PcSetup {
 
     private void install(Uri tree, boolean zip, boolean gog) {
         String error = null;
-        try {
-            File pc = a.pcDir();
+        try (GameStorage.Lease lease = new GameStorage.Lease(a)) {
+            File pc = a.gameRoot();
+            if (!GameStorage.available(a, pc)) throw new IOException("Storage unavailable");
             mkdirs(pc);
             if (!BuilderActivity.enabled(a)) for (String[] b : BUNDLED) {
                 try (InputStream in = a.getAssets().open("pcdeps/" + b[0])) { /* present */ }
@@ -918,7 +935,7 @@ final class PcSetup {
                 imports = files;
                 if (zip) unzip(tree, pc);
                 else copyFolder(tree, pc, buf);
-                finish(pc, buf);
+                finish(pc, a.pcDir(), buf);
             } finally {
                 imports = null;
             }
@@ -992,7 +1009,20 @@ final class PcSetup {
             }
     }
 
-    private void finish(File pc, byte[] buf) throws Exception {
+    static File preparePrologue(android.content.Context context, File game) {
+        long start = android.os.SystemClock.elapsedRealtime();
+        try (InputStream index = context.getAssets().open("prologue-v1.idx")) {
+            File seed = PrologueSeed.prepare(game, context.getCacheDir(), index);
+            android.util.Log.i("RunnerSeed", (seed == null ? "Skipped" : "Ready") + " in "
+                + (android.os.SystemClock.elapsedRealtime() - start) + " ms");
+            return seed;
+        } catch (Exception e) {
+            android.util.Log.w("RunnerSeed", "Using normal shader compilation", e);
+            return null;
+        }
+    }
+
+    private void finish(File content, File pc, byte[] buf) throws Exception {
             say(Tr.t("Подготавливаю библиотеки…"), "", 1);
             mkdirs(new File(pc, "deps/rebased"));
             mkdirs(new File(pc, "user"));
@@ -1002,10 +1032,11 @@ final class PcSetup {
                 }
             }
             for (String[] r : REBASE) {
-                byte[] copy = rebase(Files.readAllBytes(new File(pc, "MirrorsEdge/Binaries/" + r[0]).toPath()), (int) Long.parseLong(r[1], 16));
+                byte[] copy = rebase(Files.readAllBytes(new File(content, "MirrorsEdge/Binaries/" + r[0]).toPath()), (int) Long.parseLong(r[1], 16));
                 if (!r[2].equals(hex(MessageDigest.getInstance("SHA-256").digest(copy)))) throw new IOException(r[0] + Tr.t(" не совпадает с поддерживаемой сборкой"));
                 Files.write(new File(pc, "deps/rebased/" + r[0]).toPath(), copy);
             }
+            preparePrologue(a, new File(content, "MirrorsEdge"));
     }
 
     /**

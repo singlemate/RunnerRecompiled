@@ -13,4 +13,13 @@ pc/runtime/rt_d3d9_idx.h text eol=lf
 pc/dxvk/dxvk-3.1.1-maintenance-compat.patch text eol=lf whitespace=-blank-at-eol
 pc/dxvk/dxvk-3.1.1-mobile.patch text eol=lf whitespace=-blank-at-eol
 pc/dxvk/dxvk-3.1.1-g57.patch text eol=lf whitespace=-blank-at-eol
+pc/dxvk/dxvk-3.1.1-profile.patch text eol=lf whitespace=-blank-at-eol
+pc/dxvk/dxvk-3.1.1-warmup.patch text eol=lf whitespace=-blank-at-eol
+pc/dxvk/dxvk-3.1.1-prologue.patch text eol=lf whitespace=-blank-at-eol
+pc/dxvk/dxvk-3.1.1-draw.patch text eol=lf whitespace=-blank-at-eol
 pc/shatter/** text eol=lf
+
+*.sh text eol=lf
+*.command text eol=lf
+**/linux_qt/runnerbuilder text eol=lf
+*.swift text eol=lf

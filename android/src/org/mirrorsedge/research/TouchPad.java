@@ -66,6 +66,77 @@ final class TouchPad extends View {
     private final SparseArray<Key> owners = new SparseArray<>();  // pointer id -> button
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float scale = 1, density;
+    private ControlMath.Motion swipe;
+    private final ControlMath.Swipe finger = new ControlMath.Swipe();
+    private int dead = 30, gain = 100;
+    private PadLayout layout;
+    private int selected = -1, dragging = -1;
+    private float grabX, grabY;
+    private java.util.function.IntConsumer editor;
+
+    void configure(android.content.SharedPreferences prefs, ControlMath.Motion motion) {
+        dead = prefs.getInt("touchDead", 5);
+        gain = prefs.getInt("gain", 100);
+        swipe = prefs.getBoolean("swipe", false) ? motion : null;
+        layout = new PadLayout(keys.length + 2, prefs);
+    }
+
+    void editLayout(java.util.function.IntConsumer change) {
+        editor = change;
+        select(0);
+    }
+    void saveLayout(android.content.SharedPreferences prefs) { layout.save(prefs); }
+    void resetLayout() {
+        layout.reset();
+        select(0);
+        refreshLayout();
+    }
+    void resizeSelected(int percent) {
+        layout.size[selected] = percent;
+        refreshLayout();
+    }
+    private void select(int item) {
+        selected = item;
+        editor.accept(layout.size[item]);
+    }
+    private void refreshLayout() {
+        if (getWidth() > 0 && getHeight() > 0) position(getWidth(), getHeight());
+        invalidate();
+    }
+    private boolean editTouch(MotionEvent e) {
+        int i = e.getActionIndex();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                float x = e.getX(), y = e.getY();
+                int item = -1;
+                for (int k = keys.length - 1; k >= 0; --k)
+                    if (keys[k].rect.contains(x, y)) { item = k; break; }
+                if (item < 0 && Math.hypot(x - run.restX, y - run.restY) <= run.radius) item = keys.length;
+                if (item < 0 && Math.hypot(x - look.restX, y - look.restY) <= look.radius) item = keys.length + 1;
+                if (item < 0) return true;
+                select(item);
+                dragging = e.getPointerId(0);
+                grabX = x - layout.bounds[item].centerX();
+                grabY = y - layout.bounds[item].centerY();
+                invalidate();
+                break;
+            case MotionEvent.ACTION_MOVE:
+                int at = e.findPointerIndex(dragging);
+                if (at >= 0) {
+                    layout.move(selected, e.getX(at) - grabX, e.getY(at) - grabY, getWidth(), getHeight());
+                    refreshLayout();
+                }
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+                if (dragging == e.getPointerId(i)) dragging = -1;
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                dragging = -1;
+                break;
+        }
+        return true;
+    }
     private java.util.function.IntConsumer turn;
 
     /** Adds the buttons of the quick turn under LB/LT; the consumer gets the degrees. */
@@ -89,6 +160,10 @@ final class TouchPad extends View {
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+        position(w, h);
+    }
+
+    private void position(int w, int h) {
         // Mockup proportions at 80 %: the mockup frame is a phone-sized preview; on a
         // tablet the full size covers too much of the picture.
         scale = h / 400f * 0.8f;
@@ -102,6 +177,14 @@ final class TouchPad extends View {
         run.restY = h - (26 + 50) * scale;
         look.restX = w - (24 + 50) * scale;  // close to the right edge
         look.restY = h - (26 + 50) * scale;
+        if (layout != null) {
+            for (int i = 0; i < keys.length; ++i) {
+                RectF r = keys[i].rect;
+                r.set(layout.place(i, r.centerX(), r.centerY(), r.width(), r.height(), w, h));
+            }
+            placeStick(run, keys.length, w, h);
+            placeStick(look, keys.length + 1, w, h);
+        }
         // Layout can change mid-gesture (e.g. transient system bars). The
         // finger still owns its stick until Android ends that pointer.
         if (!run.held()) run.rest();
@@ -114,6 +197,11 @@ final class TouchPad extends View {
                 new Rect(0, top, edge, h), new Rect(w - edge, top, w, h)));
         }
         stroke.setStrokeWidth(Math.max(2, 1.2f * scale));
+    }
+
+    private void placeStick(Stick s, int i, int w, int h) {
+        RectF r = layout.place(i, s.restX, s.restY, 2 * s.radius, 2 * s.radius, w, h);
+        s.restX = r.centerX(); s.restY = r.centerY(); s.radius = r.width() / 2;
     }
 
     private boolean hasContacts() {
@@ -145,11 +233,18 @@ final class TouchPad extends View {
 
     private void send(Stick s) {
         float dx = (s.knobX - s.baseX) / s.radius, dy = (s.knobY - s.baseY) / s.radius;
+        int sensitivity = s.right ? gain : 100;
+        dx = ControlMath.axis(dx, dead, sensitivity);
+        dy = ControlMath.axis(dy, dead, sensitivity);
         if (s.right) input.touchRightStick(dx, dy); else input.touchStick(dx, dy);
     }
 
     private void grab(Stick s, int pointer, float x, float y) {
         s.pointer = pointer;
+        if (s.right && swipe != null) {
+            finger.begin(x, y);
+            return;
+        }
         // The base comes under the finger, kept fully on screen.
         s.baseX = Math.min(getWidth() - s.radius, Math.max(s.radius, x));
         s.baseY = Math.min(getHeight() - s.radius, Math.max(s.radius, y));
@@ -157,6 +252,10 @@ final class TouchPad extends View {
     }
 
     private boolean drag(Stick s, float x, float y) {
+        if (s.right && swipe != null) {
+            finger.move(x, y, gain * 10.8f / Math.max(1, getHeight()), swipe);
+            return false;
+        }
         float oldX = s.knobX, oldY = s.knobY;
         float dx = x - s.baseX, dy = y - s.baseY, d = (float) Math.hypot(dx, dy);
         if (d > s.radius) { dx *= s.radius / d; dy *= s.radius / d; }
@@ -166,6 +265,7 @@ final class TouchPad extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
+        if (editor != null) return editTouch(e);
         int action = e.getActionMasked();
         switch (action) {
             case MotionEvent.ACTION_DOWN:
@@ -220,7 +320,7 @@ final class TouchPad extends View {
         c.drawCircle(s.baseX, s.baseY, s.radius, fill);
         c.drawCircle(s.baseX, s.baseY, s.radius, stroke);
         fill.setColor(held ? 0xFFE24B4A : 0x99FFFFFF);
-        c.drawCircle(s.knobX, s.knobY, 18 * scale, fill);
+        c.drawCircle(s.knobX, s.knobY, 0.36f * s.radius, fill);
         if (!held) {
             text.setTextSize(11 * scale);
             text.setAlpha(200);
@@ -233,7 +333,7 @@ final class TouchPad extends View {
         lastDraw = android.os.SystemClock.uptimeMillis();
         if (pendingDrag) { removeCallbacks(redrawDrag); pendingDrag = false; }
         drawStick(c, run);
-        drawStick(c, look);
+        if (swipe == null) drawStick(c, look);
         stroke.setColor(0xE6FFFFFF);
         for (Key k : keys) {
             int base = k.accent ? 0xD1E24B4A : 0x47141414;
@@ -245,15 +345,20 @@ final class TouchPad extends View {
                 c.drawRect(k.rect, fill);
                 c.drawRect(k.rect, stroke);
             }
+            float unit = k.rect.width() / k.w;
             if (k.hint != null) {
-                text.setTextSize(14 * scale);
-                c.drawText(k.label, k.rect.centerX(), k.rect.centerY() - 2 * scale, text);
-                text.setTextSize(10 * scale);
-                c.drawText(k.hint, k.rect.centerX(), k.rect.centerY() + 12 * scale, text);
+                text.setTextSize(14 * unit);
+                c.drawText(k.label, k.rect.centerX(), k.rect.centerY() - 2 * unit, text);
+                text.setTextSize(10 * unit);
+                c.drawText(k.hint, k.rect.centerX(), k.rect.centerY() + 12 * unit, text);
             } else {
-                text.setTextSize((k.round ? 14 : 10) * scale);
-                c.drawText(k.label, k.rect.centerX(), k.rect.centerY() + (k.round ? 5 : 3.5f) * scale, text);
+                text.setTextSize((k.round ? 14 : 10) * unit);
+                c.drawText(k.label, k.rect.centerX(), k.rect.centerY() + (k.round ? 5 : 3.5f) * unit, text);
             }
+        }
+        if (editor != null) {
+            stroke.setColor(0xffff5656);
+            c.drawRect(layout.bounds[selected], stroke);
         }
     }
 }

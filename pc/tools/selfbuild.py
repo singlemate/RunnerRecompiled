@@ -1,6 +1,6 @@
 """Builds your own PC-version APK of RunnerRecompiled from your own GOG copy of Mirror's Edge.
 
-Windows only. See pc/SELFBUILD.md for what to install first.
+See pc/SELFBUILD.md for Windows, pc/LINUX.md for Linux and pc/MACOS.md for macOS.
 
   python -I pc/tools/selfbuild.py --game "C:/GOG Games/Mirror's Edge" --dxvk libdxvk_d3d9.so \
       --toolchain <llvm-mingw> --ndk <android-ndk> --sdk <android-sdk> --jdk <jdk> --workspace selfbuild
@@ -109,7 +109,7 @@ def main():
     ap = argparse.ArgumentParser(description="Build a personal PC-version APK from your own GOG copy.")
     ap.add_argument("--game", required=True, help="GOG install folder (holds Binaries, Engine, TdGame)")
     ap.add_argument("--shell", required=True, help="RunnerRecompiled-shell.apk: the published app without game code")
-    ap.add_argument("--toolchain", required=True, help="llvm-mingw folder (ucrt, x86_64)")
+    ap.add_argument("--toolchain", required=True, help="llvm-mingw, /usr on Linux or macOS LLVM prefix")
     ap.add_argument("--ndk", required=True, help="Android NDK folder (clang, lld, sysroot)")
     ap.add_argument("--workspace", default="selfbuild", help="output folder (about 2 GB)")
     ap.add_argument("--physx", help="folder with PhysXCore.dll and PhysXCooking.dll 2.8.0, if not installed")
@@ -123,9 +123,9 @@ def main():
         ap.error("--jobs must be positive")
     timer = PhaseTimer()
 
-    if os.name != "nt":
-        fail("the build scripts run on Windows only.")
-    for path, what in ((args.toolchain, "llvm-mingw"), (args.ndk, "Android NDK")):
+    if sys.platform not in ("win32", "darwin", "linux"):
+        fail("Supported build hosts: Windows, Linux x86_64 and macOS.")
+    for path, what in ((args.toolchain, "LLVM"), (args.ndk, "Android NDK")):
         require_dir(path, what)
     if not os.path.isfile(args.shell):
         fail(f"the app without game code not found: {args.shell}")
@@ -173,6 +173,11 @@ def main():
         place(sources[name], name, base, want)
     for name, base, want in GAME_DLLS:
         src = os.path.join(binaries, name)
+        if sys.platform == "linux" and not os.path.isfile(src):
+            # Some GOG installations use different capitalization for DLLs.
+            matches = [f for f in os.listdir(binaries) if f.casefold() == name.casefold()]
+            if len(matches) == 1:
+                src = os.path.join(binaries, matches[0])
         if not os.path.isfile(src):
             fail(f"{name} is missing from {binaries}.")
         place(src, name, base, want)

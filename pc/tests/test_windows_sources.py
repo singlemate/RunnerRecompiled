@@ -80,7 +80,7 @@ class Sources(unittest.TestCase):
             (root / "29").mkdir(parents=True)
             for name in ("29/libc++.a", "libc++_static.a", "libc++abi.a"):
                 (root / name).touch()
-            self.assertEqual(builder.ensure_tools(str(self.home), False), str(self.home / "tools"))
+            self.assertEqual(builder.ensure_tools(str(self.home), False), (str(self.home/"tools"/"llvm-mingw"), str(self.home/"tools"/"android-ndk")))
 
     def test_android_matches_desktop(self):
         java = (Path(__file__).resolve().parents[2] /

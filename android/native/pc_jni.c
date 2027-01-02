@@ -23,6 +23,8 @@ static void (*set_foreground)(int);
 static void (*key)(uint32_t, uint32_t, int, int);
 static void (*mouse_move)(int, int);
 static void (*turn)(int);
+static void (*swipe)(int, int);
+static int (*frames)(int, int64_t *, int);
 static void (*mouse_button)(int, int, int, int);
 static void (*pad)(uint32_t, int, uint16_t, uint8_t, uint8_t, int16_t, int16_t, int16_t, int16_t);
 static void (*pad_rumble)(uint32_t, uint16_t *, uint16_t *);
@@ -59,6 +61,8 @@ JNIEXPORT jboolean JNICALL JNI(nativeStart)(JNIEnv *env, jclass cls, jstring pat
     SYM(key, "rt_android_key");
     SYM(mouse_move, "rt_android_mouse_move");
     SYM(turn, "rt_android_turn");
+    *(void **)&swipe = dlsym(lib, "rt_android_swipe");
+    *(void **)&frames = dlsym(lib, "rt_android_frames");
     SYM(mouse_button, "rt_android_mouse_button");
     SYM(pad, "rt_android_pad");
     set_fov = (void (*)(float))dlsym(lib, "rt_android_set_fov");
@@ -128,6 +132,21 @@ JNIEXPORT void JNICALL JNI(nativeMouseMove)(JNIEnv *env, jclass cls, jint x, jin
 {
     (void)env; (void)cls;
     if (mouse_move) mouse_move(x, y);
+}
+
+JNIEXPORT void JNICALL JNI(nativeSwipe)(JNIEnv *env, jclass cls, jint x, jint y)
+{
+    if (swipe) swipe(x, y);
+}
+
+JNIEXPORT jlongArray JNICALL JNI(nativeFrames)(JNIEnv *env, jclass cls, jboolean enabled)
+{
+    int64_t samples[600];
+    int n = frames ? frames(enabled, samples, 600) : 0;
+    if (!n) return NULL;
+    jlongArray result = (*env)->NewLongArray(env, n);
+    if (result) (*env)->SetLongArrayRegion(env, result, 0, n, samples);
+    return result;
 }
 
 JNIEXPORT void JNICALL JNI(nativeTurn)(JNIEnv *env, jclass cls, jint degrees)

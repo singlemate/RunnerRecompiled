@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RunnerBuilder
+Comment=Build a personal APK for Android ARM64
+Comment[ru]=Собрать персональный APK для Android ARM64
+Icon=runnerbuilder
+Exec=runnerbuilder
+Terminal=false
+Categories=Development;

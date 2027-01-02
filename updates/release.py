@@ -33,8 +33,17 @@ def verify(path):
     return json.loads(raw)
 
 
+from client import filename
+coordinated = tuple(map(int,version.split("."))) >= (0,5,4)
+platforms = ("android", "windows", "linux", "macos") if coordinated else ("android", "windows")
+if coordinated:
+    required = {filename(p,version) for p in platforms} | {filename("macos",version)[:-4]+".zip", "SHA256SUMS.txt"}
+    if required - assets.keys():
+        raise ValueError(f"Incomplete release: {required-assets.keys()}")
 published = 0
-for platform, name in (("android", f"RunnerBuilder-{version}.apk"), ("windows", "RunnerBuilder.exe")):
+identities = set()
+for platform in platforms:
+    name = filename(platform, version)
     if name not in assets:
         continue
     feed = f"{platform}-{channel}.json"
@@ -44,6 +53,7 @@ for platform, name in (("android", f"RunnerBuilder-{version}.apk"), ("windows", 
         subprocess.run(["gh", "release", "download", tag, "-p", item, "-D", str(temp)], check=True)
     src = temp/feed
     data = verify(src)
+    identities.add((data["versionCode"],data["buildId"]))
     with (temp/name).open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
     expected = dict(file=name, platform=platform, tag=tag, channel=channel, versionName=version,
@@ -62,3 +72,6 @@ for platform, name in (("android", f"RunnerBuilder-{version}.apk"), ("windows", 
     print(name, digest)
 if not published:
     raise ValueError("No supported assets")
+
+if coordinated and len(identities) != 1:
+    raise ValueError("Mixed runtime or version codes")

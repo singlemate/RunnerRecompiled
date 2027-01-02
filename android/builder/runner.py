@@ -84,7 +84,7 @@ def compile_game(pc, jobs):
     dependencies(pc)
     print("@inputs", flush=True)
     game = "MirrorsEdge/Binaries/MirrorsEdge.exe"
-    stage(pc/game, "work/pc/Binaries/MirrorsEdge.exe", [selfbuild.GAME_EXE])
+    stage(Path(os.environ.get("RUNNER_GAME_ROOT", str(pc)))/game, "work/pc/Binaries/MirrorsEdge.exe", [selfbuild.GAME_EXE])
     for name, hashes in selfbuild.CRT.items():
         stage(pc/"deps"/name, "work/pc-deps/"+name, hashes)
     for name, *_, digest in selfbuild.PHYSX + selfbuild.GAME_DLLS:

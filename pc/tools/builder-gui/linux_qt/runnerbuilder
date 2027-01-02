@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+base=/usr/lib/runnerbuilder
+if [ "$#" -gt 0 ]; then
+    exec /usr/bin/python3 -I -X utf8 -u "$base/pc/tools/builder.py" --home "${XDG_DATA_HOME:-$HOME/.local/share}/RunnerBuilder" "$@"
+fi
+unset QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH
+exec "$base/RunnerBuilder"

@@ -31,12 +31,21 @@ import selfbuild  # noqa: E402
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 GOOGLE = "https://dl.google.com/android/repository/"
 
-# One entry per system the builder runs on. Linux and macOS are planned: see pc/BUILDER.md.
+# Windows and Linux downloads. macOS uses locally installed tools.
 # Only the files the build uses come out of each archive (remotezip.py): about 100 MB instead of 920.
 # Each tool: folder under --home, file that proves it is there, URL, SHA-256 of the archive's list of
 # files (it holds the CRC-32 of every file, and each file is checked against it), the folder inside
 # the archive, and which of its files to take.
 HOSTS = {
+    "linux": [
+        ("android-ndk", "toolchains/llvm/prebuilt/linux-x86_64/bin/clang",
+         GOOGLE + "android-ndk-r30-linux.zip",
+         "519855930c20f10ff87519736e813432eb3ec742c24dfb373922f9f747d8172d", "android-ndk-r30/",
+         r"toolchains/llvm/prebuilt/linux-x86_64/(bin/(clang-21|lld)"
+         r"|lib/clang/21/include/.*|lib/clang/21/lib/linux/(libclang_rt\.builtins-aarch64-android\.a|aarch64/lib(unwind|atomic)\.a)"
+         r"|sysroot/usr/lib/aarch64-linux-android/(libc\+\+(_static|abi)\.a|29/libc\+\+\.a)"
+         r"|sysroot/usr/include/.*|sysroot/usr/lib/aarch64-linux-android/29/(crtbegin_so\.o|crtend_so\.o|lib(c|m|dl|log|android)\.so))"),
+    ],
     "win32": [
         ("llvm-mingw", "bin/libLLVM-23.dll",
          "https://github.com/mstorsjo/llvm-mingw/releases/download/20261006/llvm-mingw-20261006-ucrt-x86_64.zip",
@@ -184,7 +193,36 @@ def download(url, target, kind, want):
         stop(t("Файл {name} скачался с другой контрольной суммой. Запустите сборку снова.", name=name))
 
 
+def mac_tools():
+    from x86cfg import LLVMDisasm
+    prefix = os.environ.get("HOMEBREW_PREFIX") or (
+        "/opt/homebrew" if os.path.isdir("/opt/homebrew") else "/usr/local")
+    llvm = os.environ.get("LLVM_PREFIX") or os.path.join(prefix, "opt", "llvm")
+    ndk = (os.environ.get("ANDROID_NDK_HOME") or os.environ.get("ANDROID_NDK_ROOT")
+           or os.path.join(prefix, "share", "android-ndk"))
+    llvm, ndk = map(os.path.abspath, (llvm, ndk))
+    try:
+        decoder = LLVMDisasm(os.path.join(llvm, "bin"))
+        decoder.bind(b"\x90", 0)
+        if decoder.decode(0)[0] != 1:
+            raise RuntimeError("x86 disassembly failed")
+    except (OSError, AttributeError, RuntimeError) as e:
+        stop(f"LLVM: {e} (brew install llvm / LLVM_PREFIX)")
+    bindir = os.path.join(ndk, "toolchains", "llvm", "prebuilt", "darwin-x86_64", "bin")
+    for name in ("clang", "ld.lld"):
+        if not os.access(os.path.join(bindir, name), os.X_OK):
+            stop(f"Android NDK: {name} missing in {bindir} (brew install --cask android-ndk / ANDROID_NDK_HOME)")
+    return llvm, ndk
+
+
 def ensure_tools(home, accepted):
+    if sys.platform == "linux":
+        from x86cfg import LLVMDisasm
+        if os.uname().machine != "x86_64":
+            stop("Linux x86_64 required")
+        LLVMDisasm("/usr/bin")
+    if sys.platform == "darwin":
+        return mac_tools()
     tools = os.path.join(home, "tools")
     # Earlier versions downloaded these, or unpacked whole archives (about 4 GB); nothing uses them now.
     for old in ("jdk", "android-sdk", "tools.old"):
@@ -204,7 +242,7 @@ def ensure_tools(home, accepted):
         root = os.path.join(tools, folder)
         required = [binary, listing_mark(folder, listing)]
         if folder == "android-ndk":
-            libs = "toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib/aarch64-linux-android/"
+            libs = "toolchains/llvm/prebuilt/" + ("linux" if sys.platform=="linux" else "windows") + "-x86_64/sysroot/usr/lib/aarch64-linux-android/"
             required.extend(libs + name for name in ("29/libc++.a", "libc++_static.a", "libc++abi.a"))
         return all(os.path.isfile(os.path.join(root, item)) for item in required)
 
@@ -231,10 +269,18 @@ def ensure_tools(home, accepted):
         partial = target + ".part"
         shutil.rmtree(partial, ignore_errors=True)
         remotezip.fetch(url, choose, partial, listing, progress)
+        if sys.platform == "linux":
+            # The ZIP aliases are symlinks. Use their actual ELF targets.
+            bindir = os.path.join(partial, "toolchains/llvm/prebuilt/linux-x86_64/bin")
+            for src, dst in (("clang-21", "clang"), ("lld", "ld.lld")):
+                path = os.path.join(bindir, dst)
+                os.rename(os.path.join(bindir, src), path)
+                os.chmod(path, 0o755)
         open(os.path.join(partial, listing_mark(folder, listing)), "w").close()
         shutil.rmtree(target, ignore_errors=True)
         os.replace(partial, target)
-    return tools
+    llvm = "/usr" if sys.platform == "linux" else os.path.join(tools, "llvm-mingw")
+    return llvm, os.path.join(tools, "android-ndk")
 
 
 def zip_game(game, target):
@@ -329,10 +375,12 @@ def main():
     timer = PhaseTimer()
     timer.start("preflight")
     set_language(args.lang)
-    if sys.platform not in HOSTS:
-        stop(t("Эта версия программы работает только в Windows. Версии для Linux и macOS запланированы."))
+    if sys.platform not in HOSTS and sys.platform != "darwin":
+        stop("Supported build hosts: Windows, Linux x86_64 and macOS.")
+    if sys.platform == "linux":
+        os.umask(0o077)
     game, out, home = (os.path.abspath(p) for p in (args.game, args.out, args.home))
-    if not (home.isascii() and HERE.isascii()):  # aapt2 cannot open such paths
+    if sys.platform == "win32" and not (home.isascii() and HERE.isascii()):
         stop(t("Рабочая папка должна быть без русских букв в пути: {home}", home=home))
 
     with gog_import.source(game, home, download, stage, NEED_FREE_GB << 30) as source:
@@ -349,7 +397,7 @@ def build(args, timer, game, home, out):
         stop(t("На диске свободно {free} ГБ, а нужно {need} ГБ.", free=f"{free:.0f}", need=NEED_FREE_GB))
 
     timer.start("tool setup")
-    tools = ensure_tools(home, args.accept_android_terms)
+    llvm, ndk = ensure_tools(home, args.accept_android_terms)
     crt, physx = ensure_crt(home), ensure_physx(home)
 
     stage(t("Сборка приложения из вашей копии игры (от 5 минут до получаса)"))
@@ -384,7 +432,7 @@ def build(args, timer, game, home, out):
                         "--android-cpu", target,
                         *(["--crt", crt] if crt else []), *(["--physx", physx] if physx else []),
                         "--shell", shell,
-                        "--toolchain", os.path.join(tools, "llvm-mingw"), "--ndk", os.path.join(tools, "android-ndk"),
+                        "--toolchain", llvm, "--ndk", ndk,
                         "--workspace", workspace, "--keystore", key,
                         *(["--jobs", str(args.jobs)] if args.jobs else [])], check=True)
         if device_job:

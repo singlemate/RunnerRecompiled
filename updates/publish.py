@@ -14,6 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def metadata(path, platform):
+    if platform in ("linux", "macos"):
+        import sys
+        sys.path.insert(0, str(ROOT/"pc/tools"))
+        import update_identity
+        info = json.loads((ROOT/"version-builder.json").read_text(encoding="utf-8"))
+        info["buildId"] = update_identity.identity()
+        return info
     if platform == "android":
         with zipfile.ZipFile(path) as apk:
             info = json.loads(apk.read("assets/update-info.json"))
@@ -35,7 +42,8 @@ def make_feed(path, platform, channel, tag, key, output, ssl="openssl", version=
     if not re.fullmatch(r"[a-z0-9-]+/[0-9a-f]{64}", info["buildId"]) or info["versionCode"] < 1:
         raise ValueError("Invalid runtime identity")
     version = info["versionName"]
-    name = "RunnerBuilder-" + version + ".apk" if platform == "android" else "RunnerBuilder.exe"
+    from client import filename
+    name = filename(platform, version)
     if path.name != name or not re.fullmatch(r"[A-Za-z0-9._-]+", tag):
         raise ValueError("Unexpected asset name or tag")
     with path.open("rb") as f:
@@ -63,7 +71,7 @@ def make_feed(path, platform, channel, tag, key, output, ssl="openssl", version=
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("asset", type=Path)
-    p.add_argument("platform", choices=["android", "windows"])
+    p.add_argument("platform", choices=["android", "windows", "linux", "macos"])
     p.add_argument("channel", choices=["stable", "prerelease"])
     p.add_argument("tag")
     p.add_argument("key", type=Path)
