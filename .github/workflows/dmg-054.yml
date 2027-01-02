@@ -1,0 +1,29 @@
+name: Package published RunnerBuilder 0.5.4 as DMG
+on:
+  push:
+    branches: [packaging/dmg-054]
+permissions:
+  contents: read
+jobs:
+  disk-image:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python3 -m pip install dmgbuild==1.6.7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip=RunnerBuilder-0.5.4-1-macOS.zip
+          gh release download builder-0.5.4 -p "$zip"
+          echo "8d2644742abdacc9a02e7f4195dc3b5be2034c14163a4cbc3f783c329603815c  $zip" | shasum -a 256 -c -
+          ditto -x -k "$zip" .
+          bash packaging/dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist/RunnerBuilder-*.dmg*
+          if-no-files-found: error
