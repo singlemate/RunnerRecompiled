@@ -1,4 +1,5 @@
-"""Render only the release-dependent sections of the repository homepage."""
+"""Select release downloads and render the repository homepage."""
+from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
@@ -24,12 +25,25 @@ def replace_block(text, key, body):
     return text.split(start)[0] + start + "\n\n" + body + "\n\n" + end + text.split(end)[1]
 
 
-def render(text, release, previews=()):
+@dataclass
+class Downloads:
+    apk: str
+    exe: str
+    mac: str
+    pkg: str
+    archive: str
+    checks: list
+    linux_links: dict
+    rows: list
+    app: str | None
+
+
+class MissingAsset(ValueError):
+    pass
+
+
+def downloads_for(release, version):
     tag = release["tag_name"]
-    match = re.fullmatch(r"builder-(\d+\.\d+\.\d+)", tag)
-    if not match or release["draft"] or release["prerelease"]:
-        raise ValueError("Expected a published stable RunnerBuilder release")
-    version = match[1]
     names = {a["name"] for a in release["assets"] if a["state"] == "uploaded" and a["size"] > 0}
 
     def newest(pattern):
@@ -39,7 +53,7 @@ def render(text, release, previews=()):
 
     def link(label, name):
         if name not in names:
-            raise ValueError(f"Missing release asset for {label} ({tag})")
+            raise MissingAsset(f"Missing release asset for {label} ({tag})")
         return f"[{label}]({BASE}/download/{tag}/{name})"
 
     apk = link("Standalone APK", f"RunnerBuilder-{version}.apk")
@@ -64,6 +78,17 @@ def render(text, release, previews=()):
         linux_links[fmt] = download
         cmd = command.format(file=name, folder=name.removesuffix(".tar.xz"))
         rows.append(f"| {system} | {download} | {cmd} |")
+    return Downloads(apk, exe, mac, pkg, archive, checks, linux_links, rows, newest(LINUX["AppImage"][0]))
+
+
+def render(text, release, previews=()):
+    tag = release["tag_name"]
+    match = re.fullmatch(r"builder-(\d+\.\d+\.\d+)", tag)
+    if not match or release["draft"] or release["prerelease"]:
+        raise ValueError("Expected a published stable RunnerBuilder release")
+    version = match[1]
+    files = downloads_for(release, version)
+    linux_links = files.linux_links
     linux = " · ".join(linux_links.values())
     heading = f"**RunnerBuilder {version} stable** · [Release notes]({BASE}/tag/{tag})"
     for item in previews:
@@ -78,31 +103,32 @@ def render(text, release, previews=()):
 
 | Build on | Download | Setup |
 |---|---|---|
-| Android 10+ ARM64 | **{apk}** | [No PC needed](android/builder/README.md) |
-| Windows x64 | **{exe}** | [Windows guide](pc/BUILDER.md) |
-| macOS 12+ · Intel & Apple Silicon | **{mac}** | [Drag to Applications](pc/MACOS.md) |
+| Android 10+ ARM64 | **{files.apk}** | [No PC needed](android/builder/README.md) |
+| Windows x64 | **{files.exe}** | [Windows guide](pc/BUILDER.md) |
+| macOS 12+ · Intel & Apple Silicon | **{files.mac}** | [Drag to Applications](pc/MACOS.md) |
 | Linux x86_64 | {linux} | [Linux guide](#linux-x86_64) |
 
 <details>
 <summary>Other Mac downloads and SHA-256 checksums</summary>
 
-The macOS updater uses the {pkg}. You can also download the {archive}.
+The macOS updater uses the {files.pkg}. You can also download the {files.archive}.
 
-{" · ".join(checks)}
+{" · ".join(files.checks)}
 
 </details>"""
-    commands = f"""**RunnerBuilder {version}** · {checks[-1] if linux_sum else checks[0]} · [Инструкция на русском](pc/LINUX.md#установка)
+    checksum = next((c for c in files.checks if "SHA256SUMS-linux-" in c), files.checks[0])
+    commands = f"""**RunnerBuilder {version}** · {checksum} · [Инструкция на русском](pc/LINUX.md#установка)
 
 Choose one format and run the commands from the download directory. Install packaging revisions of the same version manually.
 
 | System | Download | Install or run |
 |---|---|---|
-""" + "\n".join(rows)
+""" + "\n".join(files.rows)
     if "RPM" in linux_links or "Arch" in linux_links:
         commands += "\n\nVerify the checksums before installing unsigned RPM or Arch packages."
     if "AppImage" in linux_links or "TAR.XZ" in linux_links:
         commands += "\n\nPortable packages bundle Qt 6, Python and LLVM and require glibc 2.36 or later."
-    app = newest(LINUX["AppImage"][0])
+    app = files.app
     if app:
         commands += f"\n\nIf FUSE is unavailable, run `./{app} --appimage-extract-and-run`."
     text = replace_block(text, "downloads", downloads)

@@ -1,4 +1,4 @@
-name: Sync README downloads
+name: Sync README and release downloads
 on:
   release:
     types: [published, edited, released, prereleased, unpublished, deleted]
@@ -23,7 +23,15 @@ jobs:
         with:
           ref: main
       - name: Test release selection
-        run: python3 -m unittest discover -s updates -p test_readme.py
+        run: |
+          python3 -m unittest discover -s updates -p test_readme.py
+          python3 -m unittest discover -s updates -p test_release_notes.py
+      - name: Sync published release descriptions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          python3 updates/release_notes.py "$RUNNER_TEMP/releases.json"
       - name: Read current GitHub releases and update the homepage
         env:
           GH_TOKEN: ${{ github.token }}
