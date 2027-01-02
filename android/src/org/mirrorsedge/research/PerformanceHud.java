@@ -57,8 +57,13 @@ final class PerformanceHud extends TextView implements Runnable {
         super.onDetachedFromWindow();
     }
 
-    PerformanceHud(Context c) {
+    private final java.io.File profile;
+    private volatile String details = "";
+    private final java.util.concurrent.atomic.AtomicBoolean reading = new java.util.concurrent.atomic.AtomicBoolean();
+
+    PerformanceHud(Context c, java.io.File profile) {
         super(c);
+        this.profile = profile;
         setTextSize(12);
         setTextColor(0xffffffff);
         setBackgroundColor(0xb0181818);
@@ -107,10 +112,17 @@ final class PerformanceHud extends TextView implements Runnable {
                 temperatures = temperatures();
                 if (!sensors.isShutdown()) sensors.execute(() -> chip = readChip());
             }
+            if (profile != null && !sensors.isShutdown() && reading.compareAndSet(false, true)) {
+                sensors.execute(() -> {
+                    try { details = GraphicsSample.latest(profile); }
+                    catch (java.io.IOException | RuntimeException e) { details = "\nD3D9 / Vulkan —"; }
+                    finally { reading.set(false); }
+                });
+            }
             if (times != null) {
                 float[] stats = ControlMath.rates(times);
                 String low = times.length >= 100 ? String.format(Locale.US, "%.1f", stats[1]) : "—";
-                setText(String.format(Locale.US, "AVG %.1f FPS   1%% LOW %s   %s", stats[0], low, chip + "   " + temperatures));
+                setText(String.format(Locale.US, "AVG %.1f FPS   1%% LOW %s   %s", stats[0], low, chip + "   " + temperatures) + details);
                 setVisibility(VISIBLE);
             }
         }

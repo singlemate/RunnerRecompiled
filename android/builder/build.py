@@ -89,6 +89,8 @@ if __name__ == "__main__":
     if not args.desktop_only and not all((args.tools, args.ndk, args.key, args.out)):
         parser.error("mobile builds need --tools, --ndk, --key, --out")
     with zipfile.ZipFile(args.shell) as shell:
+        if b"graphics-profile.log" not in shell.read("lib/arm64-v8a/libdxvk_d3d9.so"):
+            parser.error("Rebuild DXVK with dxvk-3.1.1-profile.patch")
         glue = shell.read("lib/arm64-v8a/libmepcjni.so")
         for method in ("nativeSwipe", "nativeFrames"):
             if ("Java_org_mirrorsedge_research_PcGameActivity_" + method).encode() not in glue:

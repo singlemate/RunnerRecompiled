@@ -56,6 +56,7 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
     static native long[] nativeFrames(boolean enabled);
     private int padDead, cameraGain;
     private PerformanceHud hud;
+    private boolean graphicsProfile;
     private static native int nativeRumble(int index);
     private static native void nativeSetFov(int degrees);
     private static native int nativeCpuMask(int cpus);
@@ -278,8 +279,9 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         status.setPadding(24, 24, 24, 24);
         status.setVisibility(View.GONE);
         root.addView(status, new FrameLayout.LayoutParams(-2, -2));
-        if (controls.getBoolean("hud", false)) {
-            hud = new PerformanceHud(this);
+        graphicsProfile = controls.getBoolean("graphicsProfile", false);
+        if (graphicsProfile || controls.getBoolean("hud", false)) {
+            hud = new PerformanceHud(this, graphicsProfile ? new File(pcDir(), "graphics-profile.log") : null);
             root.addView(hud, new FrameLayout.LayoutParams(-2, -2,
                 android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL));
         }
@@ -614,6 +616,10 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         user.mkdirs();
         List<String> env = new ArrayList<>();
         env.add("ME_PC_LOG_PATH=" + new File(pc, "pc-runtime.log"));
+        if (graphicsProfile) {
+            env.add("ME_PC_PROFILE=1");
+            new File(pc, "graphics-profile.log").delete();
+        }
         env.add("DXVK_SHADER_CACHE_PATH=" + new File(getCacheDir(), "dxvk"));
         int solo = getIntent().getIntExtra("soloMask", 0) & 15;
         if (solo != 0) env.add("ME_PC_SOLO=" + solo);

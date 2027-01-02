@@ -1,0 +1,353 @@
+diff --git a/src/util/runner_profile.h b/src/util/runner_profile.h
+new file mode 100644
+--- /dev/null
++++ b/src/util/runner_profile.h
+@@ -0,0 +1,30 @@
++#pragma once
++#include <atomic>
++#include <cstdlib>
++#include <cstdint>
++#include <ctime>
++
++namespace dxvk::rr {
++  inline bool enabled() {
++    static const bool on = std::getenv("ME_PC_PROFILE") != nullptr;
++    return on;
++  }
++  inline uint64_t ns(clockid_t id = CLOCK_MONOTONIC) {
++    timespec t = {};
++    clock_gettime(id, &t);
++    return uint64_t(t.tv_sec) * 1000000000 + t.tv_nsec;
++  }
++  struct Counter {
++    std::atomic<uint64_t> value {0};
++    void add(uint64_t n = 1) { value.fetch_add(n, std::memory_order_relaxed); }
++    uint64_t take() { return value.exchange(0, std::memory_order_relaxed); }
++  };
++  inline Counter gpuNs, samples, missed, binds, renders, samplers, textures, uploads,
++    uploadBytes, shaderNs, shaders, pipelineNs, pipelines, presentNs, draws;
++  struct Timer {
++    Counter& elapsed;
++    uint64_t start;
++    Timer(Counter& time) : elapsed(time), start(enabled() ? ns() : 0) {}
++    ~Timer() { if (start) elapsed.add(ns() - start); }
++  };
++}
+diff --git a/src/dxvk/dxvk_cmdlist.h b/src/dxvk/dxvk_cmdlist.h
+--- a/src/dxvk/dxvk_cmdlist.h
++++ b/src/dxvk/dxvk_cmdlist.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <limits>
++#include "../util/runner_profile.h"
+ 
+ #include "dxvk_bind_mask.h"
+ #include "dxvk_buffer.h"
+@@ -701,6 +702,7 @@
+             DxvkCmdBuffer           cmdBuffer,
+             VkPipelineBindPoint     pipelineBindPoint,
+             VkPipeline              pipeline) {
++      if (rr::enabled() && pipelineBindPoint == VK_PIPELINE_BIND_POINT_GRAPHICS) rr::binds.add();
+       m_vkd->vkCmdBindPipeline(getCmdBuffer(cmdBuffer),
+         pipelineBindPoint, pipeline);
+     }
+@@ -1441,6 +1443,12 @@
+     VkCommandBuffer           m_execBuffer = VK_NULL_HANDLE;
+ 
+     PresenterSync             m_wsiSemaphores = { };
++    // One pair per submitted primary execution buffer. Collect only after completion.
++    VkQueryPool m_rrPool = VK_NULL_HANDLE;
++    uint32_t m_rrPairs = 0;
++    uint64_t m_rrMask = 0;
++    static constexpr uint32_t rrCapacity = 128;
++    void rrFinish();
+     uint64_t                  m_trackingId = 0u;
+ 
+     DxvkObjectTracker         m_objectTracker;
+diff --git a/src/dxvk/dxvk_cmdlist.cpp b/src/dxvk/dxvk_cmdlist.cpp
+--- a/src/dxvk/dxvk_cmdlist.cpp
++++ b/src/dxvk/dxvk_cmdlist.cpp
+@@ -247,12 +247,30 @@
+     else
+       m_transferPool = m_graphicsPool;
+ 
++    if (rr::enabled()) {
++      auto adapter = device->adapter();
++      uint32_t count = 0;
++      auto vk = adapter->vki();
++      vk->vkGetPhysicalDeviceQueueFamilyProperties(adapter->handle(), &count, nullptr);
++      std::vector<VkQueueFamilyProperties> props(count);
++      vk->vkGetPhysicalDeviceQueueFamilyProperties(adapter->handle(), &count, props.data());
++      uint32_t bits = graphicsQueue.queueFamily < count ? props[graphicsQueue.queueFamily].timestampValidBits : 0;
++      if (bits && bits <= 64) {
++        m_rrMask = UINT64_MAX >> (64 - bits);
++        VkQueryPoolCreateInfo info = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
++        info.queryType = VK_QUERY_TYPE_TIMESTAMP;
++        info.queryCount = 2 * rrCapacity;
++        if (m_vkd->vkCreateQueryPool(m_vkd->device(), &info, nullptr, &m_rrPool) != VK_SUCCESS)
++          m_rrPool = VK_NULL_HANDLE;
++      }
++    }
+     resetCheckpoints();
+   }
+   
+   
+   DxvkCommandList::~DxvkCommandList() {
+     this->reset();
++    if (m_rrPool) m_vkd->vkDestroyQueryPool(m_vkd->device(), m_rrPool, nullptr);
+   }
+   
+   
+@@ -414,6 +432,7 @@
+       m_descriptorPool->updateStats(m_statCounters);
+     }
+ 
++    rrFinish();
+     // Commit current set of command buffers
+     m_cmdSubmissions.push_back(m_cmd);
+ 
+@@ -441,6 +460,7 @@
+ 
+ 
+   void DxvkCommandList::next() {
++    rrFinish();
+     bool push = m_cmd.sparseBind || m_cmd.execCommands;
+ 
+     for (uint32_t i = 0; i < m_cmd.cmdBuffers.size(); i++) {
+@@ -471,7 +491,29 @@
+   }
+ 
+   
++  void DxvkCommandList::rrFinish() {
++    if (!m_cmd.execCommands || !rr::enabled()) return;
++    if (!m_rrPool || m_rrPairs >= rrCapacity) {
++      rr::missed.add();
++      return;
++    }
++    m_vkd->vkCmdWriteTimestamp(m_cmd.cmdBuffers[uint32_t(DxvkCmdBuffer::ExecBuffer)],
++      VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, m_rrPool, 2 * m_rrPairs++ + 1);
++  }
++
+   void DxvkCommandList::reset() {
++    if (m_rrPairs) {
++      uint64_t ticks[2 * rrCapacity];
++      auto status = m_vkd->vkGetQueryPoolResults(m_vkd->device(), m_rrPool, 0, m_rrPairs * 2,
++        sizeof(ticks), ticks, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT);
++      if (status == VK_SUCCESS) {
++        double period = m_device->properties().core.properties.limits.timestampPeriod;
++        for (uint32_t i = 0; i < m_rrPairs; i++)
++          rr::gpuNs.add(uint64_t(double((ticks[2*i+1] - ticks[2*i]) & m_rrMask) * period));
++        rr::samples.add(m_rrPairs);
++      } else rr::missed.add(m_rrPairs);
++      m_rrPairs = 0;
++    }
+     resetCheckpoints();
+ 
+     // We will re-apply heap bindings first thing in a
+@@ -1048,6 +1090,10 @@
+       ? m_transferPool->getCommandBuffer(type)
+       : m_graphicsPool->getCommandBuffer(type);
+ 
++    if (type == DxvkCmdBuffer::ExecBuffer && m_rrPool && m_rrPairs < rrCapacity) {
++      m_vkd->vkCmdResetQueryPool(cmdBuffer, m_rrPool, 2 * m_rrPairs, 2);
++      m_vkd->vkCmdWriteTimestamp(cmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, m_rrPool, 2 * m_rrPairs);
++    }
+     if (type <= DxvkCmdBuffer::InitBarriers && m_device->canUseDescriptorHeap()) {
+       bindSamplerHeap(cmdBuffer);
+       bindResourceHeap(cmdBuffer);
+diff --git a/src/dxvk/dxvk_device.cpp b/src/dxvk/dxvk_device.cpp
+--- a/src/dxvk/dxvk_device.cpp
++++ b/src/dxvk/dxvk_device.cpp
+@@ -256,6 +256,8 @@
+ 
+   VkResult DxvkDevice::createPipeline(VkPipelineCache cache,
+       const VkGraphicsPipelineCreateInfo& info, VkPipeline* pipeline) const {
++    rr::Timer timer(rr::pipelineNs);
++    if (rr::enabled()) rr::pipelines.add();
+     if (m_features.khrMaintenance5.maintenance5)
+       return m_vkd->vkCreateGraphicsPipelines(m_vkd->device(), cache, 1, &info, nullptr, pipeline);
+ 
+@@ -280,6 +282,8 @@
+ 
+   VkResult DxvkDevice::createPipeline(VkPipelineCache cache,
+       const VkComputePipelineCreateInfo& info, VkPipeline* pipeline) const {
++    rr::Timer timer(rr::pipelineNs);
++    if (rr::enabled()) rr::pipelines.add();
+     if (m_features.khrMaintenance5.maintenance5)
+       return m_vkd->vkCreateComputePipelines(m_vkd->device(), cache, 1, &info, nullptr, pipeline);
+ 
+diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -2335,6 +2335,7 @@
+       constexpr uint32_t amdVendorId    = uint32_t(DxvkGpuVendor::Amd);
+       constexpr uint32_t intelVendorId  = uint32_t(DxvkGpuVendor::Intel);
+ 
++      if (rr::enabled()) rr::renders.add();
+       states[State] = Value;
+ 
+       switch (State) {
+@@ -3029,6 +3030,7 @@
+           D3DPRIMITIVETYPE PrimitiveType,
+           UINT             StartVertex,
+           UINT             PrimitiveCount) {
++    if (rr::enabled()) rr::draws.add();
+     D3D9DeviceLock lock = LockDevice();
+ 
+     if (unlikely(m_state.vertexDecl == nullptr))
+@@ -3081,6 +3083,7 @@
+           UINT             NumVertices,
+           UINT             StartIndex,
+           UINT             PrimitiveCount) {
++    if (rr::enabled()) rr::draws.add();
+     D3D9DeviceLock lock = LockDevice();
+ 
+     if (unlikely(m_state.vertexDecl == nullptr))
+@@ -3142,6 +3145,7 @@
+           UINT             PrimitiveCount,
+     const void*            pVertexStreamZeroData,
+           UINT             VertexStreamZeroStride) {
++    if (rr::enabled()) rr::draws.add();
+     D3D9DeviceLock lock = LockDevice();
+ 
+     if (unlikely(!VertexStreamZeroStride))
+@@ -3196,6 +3200,7 @@
+           D3DFORMAT        IndexDataFormat,
+     const void*            pVertexStreamZeroData,
+           UINT             VertexStreamZeroStride) {
++    if (rr::enabled()) rr::draws.add();
+     D3D9DeviceLock lock = LockDevice();
+ 
+     if (unlikely(!VertexStreamZeroStride))
+@@ -4572,6 +4577,7 @@
+     if (state[StateSampler][Type] == Value)
+       return D3D_OK;
+ 
++    if (rr::enabled()) rr::samplers.add();
+     state[StateSampler][Type] = Value;
+ 
+     const uint32_t samplerBit = 1u << StateSampler;
+@@ -4609,6 +4615,7 @@
+     if (m_state.textures[StateSampler] == pTexture)
+       return D3D_OK;
+ 
++    if (rr::enabled()) rr::textures.add();
+     auto oldTexture = GetCommonTexture(m_state.textures[StateSampler]);
+     auto newTexture = GetCommonTexture(pTexture);
+ 
+@@ -5368,6 +5375,10 @@
+       VkDeviceSize dirtySize = decode
+         ? VkDeviceSize(alignedExtent.width) * alignedExtent.height * alignedExtent.depth * 4
+         : VkDeviceSize(extentBlockCount.width) * extentBlockCount.height * extentBlockCount.depth * formatInfo->elementSize;
++      if (rr::enabled()) {
++        rr::uploads.add();
++        rr::uploadBytes.add(dirtySize);
++      }
+       D3D9BufferSlice slice = AllocStagingBuffer(dirtySize);
+       auto srcData = reinterpret_cast<const uint8_t*>(mapPtr) + copySrcOffset;
+       if (decode) {
+diff --git a/src/d3d9/d3d9_shader.cpp b/src/d3d9/d3d9_shader.cpp
+--- a/src/d3d9/d3d9_shader.cpp
++++ b/src/d3d9/d3d9_shader.cpp
+@@ -1216,7 +1216,11 @@
+       return D3D_OK;
+     }
+ 
+-    *pShader = D3D9CommonShader(pDevice, ShaderKey, std::move(ShaderAnalysis), ModuleInfo, pShaderBytecode);
++    {
++      rr::Timer timer(rr::shaderNs);
++      *pShader = D3D9CommonShader(pDevice, ShaderKey, std::move(ShaderAnalysis), ModuleInfo, pShaderBytecode);
++      if (rr::enabled()) rr::shaders.add();
++    }
+ 
+     m_modules.insert({ ShaderKey, *pShader });
+     return D3D_OK;
+diff --git a/src/d3d9/d3d9_swapchain.cpp b/src/d3d9/d3d9_swapchain.cpp
+--- a/src/d3d9/d3d9_swapchain.cpp
++++ b/src/d3d9/d3d9_swapchain.cpp
+@@ -1,4 +1,7 @@
+ #include "d3d9_swapchain.h"
++#include <cinttypes>
++#include <mutex>
++#include <thread>
+ #include "../util/util_me_trace.h"
+ #include "d3d9_surface.h"
+ #include "d3d9_monitor.h"
+@@ -7,6 +10,62 @@
+ #include "d3d9_window.h"
+ 
+ namespace dxvk {
++
++  // One row per second. Totals from worker threads can straddle the sample boundary.
++  static void rrFrame(DxvkDevice* device) {
++    static std::mutex guard;
++    std::lock_guard<std::mutex> lock(guard);
++    static FILE* file = []() -> FILE* {
++      const char* dir = std::getenv("DXVK_LOG_PATH");
++      if (!dir || !*dir) return nullptr;
++      FILE* out = std::fopen((std::string(dir) + "/graphics-profile.log").c_str(), "w");
++      if (out) std::fputs("elapsed_ms,frames,window_ms,frame_ms,worst_ms,cpu_ms,thread_ms,gpu_ms,gpu_samples,gpu_missed,d3d_draws,vk_draws,render_states,sampler_states,texture_binds,vk_binds,shader_count,shader_ms,pipeline_count,pipeline_ms,uploads,upload_bytes,gpu_waits,gpu_wait_ms,present_ms,used_bytes,allocated_bytes,submits,barriers\n", out);
++      return out;
++    }();
++    if (!file) return;
++    uint64_t now = rr::ns();
++    static uint64_t start = now, last = now, frame = now, worst = 0;
++    static uint64_t cpu = rr::ns(CLOCK_PROCESS_CPUTIME_ID), thread = rr::ns(CLOCK_THREAD_CPUTIME_ID);
++    static uint32_t frames = 0;
++    static auto owner = std::this_thread::get_id();
++    static bool mixed = false;
++    auto current = std::this_thread::get_id();
++    mixed |= owner != current;
++    static DxvkStatCounters previous;
++    if (frame == now && !frames && start == now) return;
++    worst = std::max(worst, now - frame);
++    frame = now;
++    frames++;
++    if (now - last < 1000000000ull) return;
++    uint64_t c = rr::ns(CLOCK_PROCESS_CPUTIME_ID), t = rr::ns(CLOCK_THREAD_CPUTIME_ID);
++    auto stats = device->getStatCounters();
++    auto delta = [&](DxvkStatCounter id) { return stats.getCtr(id) - previous.getCtr(id); };
++    uint64_t used = 0, allocated = 0;
++    for (uint32_t i = 0; i < device->adapter()->memoryProperties().memoryHeapCount; i++) {
++      auto heap = device->getMemoryStats(i);
++      used += heap.memoryUsed;
++      allocated += heap.memoryAllocated;
++    }
++    const double scale = 1e-6 / frames;
++    auto samples = rr::samples.take(), gpu = rr::gpuNs.take();
++    std::fprintf(file, "%.1f,%u,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%" PRIu64 ",%" PRIu64,
++      (now-start)*1e-6, frames, (now-last)*1e-6, (now-last)*scale, worst*1e-6,
++      (c-cpu)*scale, !mixed && t >= thread ? (t-thread)*scale : -1., samples ? gpu*scale : -1., samples, rr::missed.take());
++    auto number = [&](uint64_t n) { std::fprintf(file, ",%" PRIu64, n); };
++    auto ms = [&](double value) { std::fprintf(file, ",%.4f", value); };
++    number(rr::draws.take()); number(delta(DxvkStatCounter::CmdDrawCalls));
++    number(rr::renders.take()); number(rr::samplers.take()); number(rr::textures.take()); number(rr::binds.take());
++    number(rr::shaders.take()); ms(rr::shaderNs.take()*1e-6);
++    number(rr::pipelines.take()); ms(rr::pipelineNs.take()*1e-6);
++    number(rr::uploads.take()); number(rr::uploadBytes.take());
++    number(delta(DxvkStatCounter::GpuSyncCount)); ms(delta(DxvkStatCounter::GpuSyncTicks)*.001);
++    ms(rr::presentNs.take()*scale); number(used); number(allocated);
++    number(delta(DxvkStatCounter::QueueSubmitCount)); number(delta(DxvkStatCounter::CmdBarrierCount));
++    std::fputc('\n', file);
++    std::fflush(file);
++    owner = current; mixed = false;
++    cpu = c; thread = t; previous = stats; last = now; frames = 0; worst = 0;
++  }
+ 
+   static uint16_t MapGammaControlPoint(float x) {
+     if (x < 0.0f) x = 0.0f;
+@@ -208,7 +267,12 @@
+     try {
+       UpdateWindowedRefreshRate();
+       UpdateTargetFrameRate(presentInterval);
+-      PresentImage(presentInterval);
++      if (rr::enabled()) {
++        { rr::Timer timer(rr::presentNs); PresentImage(presentInterval); }
++        rrFrame(m_device.ptr());
++      } else {
++        PresentImage(presentInterval);
++      }
+       return D3D_OK;
+     } catch (const DxvkError& e) {
+       Logger::err(e.message());

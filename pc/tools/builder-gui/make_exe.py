@@ -37,6 +37,8 @@ def main():
         for lib in ("libdxvk_d3d9.so", "libmepcjni.so"):
             if libs + lib not in shell.namelist() or b"dxvk_android_d3d9_limited_features" not in shell.read(libs + lib):
                 ap.error("rebuild the desktop shell with Mali support: " + lib)
+        if b"graphics-profile.log" not in shell.read("lib/arm64-v8a/libdxvk_d3d9.so"):
+            ap.error("Rebuild DXVK with dxvk-3.1.1-profile.patch")
         glue = shell.read(libs + "libmepcjni.so")
         if not all(("Java_org_mirrorsedge_research_PcGameActivity_" + method).encode() in glue
                    for method in ("nativeSwipe", "nativeFrames")):

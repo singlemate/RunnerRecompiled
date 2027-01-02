@@ -23,6 +23,7 @@ patch -p1 < dxvk-3.1.1-adreno750-loadop.patch  # optional load_store_op_none, cu
 patch -p1 < dxvk-3.1.1-maintenance-compat.patch
 patch -p1 < dxvk-3.1.1-mobile.patch
 patch -p1 < dxvk-3.1.1-g57.patch  # Android D3D9 only, includes dxbc-spirv SM3 sources
+patch -p1 < dxvk-3.1.1-profile.patch  # Android only
 meson setup build-android --cross-file android-arm64.cross.txt --buildtype=release \
   -Denable_dxgi=false -Denable_d3d8=false -Denable_d3d10=false -Denable_d3d11=false \
   -Dnative_sdl2=disabled -Dnative_sdl3=disabled -Dnative_glfw=disabled
@@ -178,3 +179,39 @@ Build with the updated probe, select the system driver and keep the original set
 - If the service exits during probing, include the crash record for the `:vulkan` process. Remove private information before sharing logs.
 
 [The native regression test](../../android/tests/VulkanProbeTest.c) injects synthetic device queries. It exercises each flag separately, missing extensions, split queues, push constant limits, combined failures and both maintenance paths. Run it again after changing the requirements.
+
+## D3D9 and Vulkan profiling on Android
+
+Enable **Settings → Controls → D3D9 and Vulkan profiling** before starting
+the game. This also displays the HUD. Profiling defaults to off and adds
+overhead. The ordinary FPS monitor does not turn it on. Export logs to get
+the last profiled run as `graphics-profile.log` (CSV). Starting another
+profiled run replaces it. Unprofiled runs leave the last capture intact.
+
+Each row ends at a successful Present after at least one second. Use
+`1000 * sum(frames) / sum(window_ms)` for FPS. Separate level loads and menus
+from play. The first interval includes startup counters. The HUD reads
+the latest sample on a worker and shows counts and waits per frame.
+
+- `frame_ms` and `worst_ms` measure mean and longest gaps between Presents.
+  `cpu_ms` sums process CPU time per frame across cores. `thread_ms` covers
+  the presenting thread (-1 across thread changes). `present_ms` measures
+  wall time per frame in PresentImage, including any waits inside it.
+- `gpu_ms` sums top-to-bottom timestamp spans of completed graphics execution
+  buffers per frame. Results arrive asynchronously, can overlap and omit
+  transfer-only work. This is neither utilization nor exclusive frame time.
+  Do not add CPU and GPU values. Ignore intervals with zero `gpu_samples`,
+  negative time or any `gpu_missed` (unsupported, exhausted or unreadable
+  timestamps). Reads do not request VK_QUERY_RESULT_WAIT_BIT.
+- Counts are interval totals. `d3d_draws` counts primitive draw calls including
+  indexed and UP variants. `vk_draws` counts DXVK draw commands. These can
+  differ after batching or internal passes. State counts track changes to
+  render states, samplers and textures. `vk_binds` tracks graphics pipeline
+  binds. Submissions and barriers use DXVK counters.
+- Shader and pipeline times sum elapsed milliseconds across workers for
+  uncached D3D9 shader construction and Vulkan pipeline creation. They may
+  overlap. Uploads count dirty bytes in the D3D9 buffer-to-texture path,
+  not total memory traffic. Worker counters may cross interval boundaries.
+- `gpu_waits` and `gpu_wait_ms` total explicit DXVK fence/resource waits only.
+  Zero does not exclude other blocking. Used and allocated bytes are DXVK
+  heap snapshots, not total device memory consumption.

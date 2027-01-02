@@ -495,6 +495,11 @@ public class PcLauncherActivity extends Activity {
             soloText("FPS, 1% Low, нагрев чипа и батареи", "FPS, 1% low, chip and battery temperatures")),
             segments(this, new String[]{Tr.t("Выкл"), Tr.t("Вкл")}, p.getBoolean("hud", false) ? 1 : 0,
                 i -> p.edit().putBoolean("hud", i == 1).apply())));
+        c.addView(row(this, label(soloText("Профилирование D3D9 и Vulkan", "D3D9 and Vulkan profiling"),
+            soloText("Подробный монитор и graphics-profile.log в отчёте. Может снизить FPS.",
+                "Detailed HUD and graphics-profile.log in exported logs. May affect FPS.")),
+            segments(this, new String[]{Tr.t("Выкл"), Tr.t("Вкл")}, p.getBoolean("graphicsProfile", false) ? 1 : 0,
+                i -> p.edit().putBoolean("graphicsProfile", i == 1).apply())));
     }
 
     private void controlSlider(LinearLayout c, String key, String title, int min, int max, int fallback) {
