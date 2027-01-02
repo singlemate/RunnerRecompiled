@@ -2,6 +2,14 @@
   <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
 </p>
 
+### macOS design preview · 0.5.4
+
+[Download test-macos](https://github.com/singlemate/RunnerRecompiled/actions/runs/53261362564/artifacts/18450118314) · [Verified build](https://github.com/singlemate/RunnerRecompiled/actions/runs/53261362564) · [Mac testing notes](pc/MACOS.md#skyline-preview)
+
+Войдите в GitHub на Mac, скачайте **test-macos** и распакуйте архив. Откройте **DMG** для просмотра оформления. Для проверки окна запуска можно скопировать приложение в отдельную папку, сохранив установленную версию. Ссылки ниже ведут на стабильный выпуск.
+
+![Installer design mockup. Finder supplies the actual icons and labels.](.github/mac-preview.png)
+
 **RunnerBuilder 0.5.4 stable** · [Release notes](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.4) · [SHA-256 checksums](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS.txt)
 
 | Platform | Download | Guide |

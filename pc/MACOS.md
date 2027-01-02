@@ -19,3 +19,11 @@ Open the [DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/
 Automatic checks use the stable channel by default. Choose **Notify**, **Auto-download** or **Auto-install**. Click **Check for updates** to apply the selected mode now. The installer asks for administrator approval. Quit and reopen RunnerBuilder after installation. Automatic updates target Applications, so replace any older copy you still open from Downloads.
 
 The GitHub runner checks the universal binary, package installation and launcher self-test. A full build from a private GOG copy on Mac still needs device testing.
+
+## Skyline preview
+
+The preview uses the same version number as stable. Sign in to GitHub and download the temporary [test-macos artifact](https://github.com/singlemate/RunnerRecompiled/actions/runs/53261362564/artifacts/18450118314) from commit `3bb31d1`. Extract the outer ZIP and open the DMG. Preview SHA-256 is `a01f0389a88d2322152f99d3024fc0cb6e9a1ce9b23bbdda2b03008f4330f93c`.
+
+Check icon alignment, localized captions and the arrow in Finder. To keep the installed version, copy the app to a separate folder. Open it and check the header, launch button, channel selector, update mode and status text. The preview shares preferences and signing keys with stable. Avoid installing updates during visual checks.
+
+For development, check out `release/mac-design-preview` and open `packaging/Launcher.swift` (app), `DiskLayout.swift` and `dmg-settings.py` (Finder). The artwork is `packaging/Skyline.svg`. Export it to `packaging/Skyline.png` at 1520 × 880 after edits. The README image is a mockup. The actual icons and captions come from Finder.
