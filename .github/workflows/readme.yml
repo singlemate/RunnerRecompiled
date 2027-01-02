@@ -1,0 +1,37 @@
+name: Sync README downloads
+on:
+  release:
+    types: [published, edited, released, prereleased, unpublished, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+concurrency:
+  group: runner-readme
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'singlemate/RunnerRecompiled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Test release selection
+        run: python3 -m unittest discover -s updates -p test_readme.py
+      - name: Read current GitHub releases and update the homepage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/stable.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.prerelease and (.draft | not)) | {tag_name, prerelease, draft, published_at}] | sort_by(.published_at) | reverse' > "$RUNNER_TEMP/previews.json"
+          python3 updates/readme.py "$RUNNER_TEMP/stable.json" "$RUNNER_TEMP/previews.json"
+          git diff --check -- README.md
+          git diff --quiet -- README.md && exit 0
+          git config user.name github-actions
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Sync RunnerBuilder downloads with GitHub Releases" -- README.md
+          git push origin HEAD:main

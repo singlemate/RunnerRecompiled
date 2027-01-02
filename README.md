@@ -10,6 +10,8 @@ Play *Mirror’s Edge* (2009) on **Android ARM64** using your own **GOG PC** cop
 
 ## Downloads
 
+<!-- downloads:start -->
+
 **RunnerBuilder 0.5.4 stable** · [Release notes](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.4)
 
 | Build on | Download | Setup |
@@ -17,18 +19,18 @@ Play *Mirror’s Edge* (2009) on **Android ARM64** using your own **GOG PC** cop
 | Android 10+ ARM64 | **[Standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4.apk)** | [No PC needed](android/builder/README.md) |
 | Windows x64 | **[RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder.exe)** | [Windows guide](pc/BUILDER.md) |
 | macOS 12+ · Intel & Apple Silicon | **[DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg)** | [Drag to Applications](pc/MACOS.md) |
-| Linux x86_64 | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-2_amd64.deb) · [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2.x86_64.rpm) · [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst) · [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.AppImage) · [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.tar.xz) | [Linux guide](pc/LINUX.md) |
+| Linux x86_64 | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-2_amd64.deb) · [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2.x86_64.rpm) · [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst) · [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.AppImage) · [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.tar.xz) | [Linux guide](#linux-x86_64) |
 
 <details>
 <summary>Other Mac downloads and SHA-256 checksums</summary>
 
 The macOS updater uses the [PKG installer](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.pkg). You can also download the [app ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.zip).
 
-- [APK, EXE, original DEB (0.5.4-1), PKG and ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS.txt)
-- [macOS DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg.sha256)
-- [All five Linux packages (0.5.4-2)](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt)
+[Release checksums](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS.txt) · [macOS DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg.sha256) · [Additional Linux checksums](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt)
 
 </details>
+
+<!-- downloads:end -->
 
 ## Quick start
 
@@ -69,25 +71,31 @@ Only the GOG edition is supported. Choose one source and leave the space shown *
 ### Linux x86_64
 
 <details>
-<summary>Installation commands for all five Linux formats</summary>
+<summary>Linux installation commands</summary>
 
-**RunnerBuilder 0.5.4-2** · [Linux SHA-256](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt) · [Инструкция на русском](pc/LINUX.md#установка)
+<!-- linux-install:start -->
 
-Choose one format and run the commands from the download directory. All five use Qt 6.
-To upgrade from 0.5.4-1, install this revision manually. Both revisions share the same update version.
+**RunnerBuilder 0.5.4** · [Additional Linux checksums](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt) · [Инструкция на русском](pc/LINUX.md#установка)
+
+Choose one format and run the commands from the download directory. Install packaging revisions of the same version manually.
 
 | System | Download | Install or run |
 |---|---|---|
-| Ubuntu 24.04 / Debian 12 | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-2_amd64.deb) | `sudo apt install ./runnerbuilder_0.5.4-2_amd64.deb` |
-| Fedora 44 | [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2.x86_64.rpm) | `sudo dnf install ./runnerbuilder-0.5.4-2.x86_64.rpm` |
+| Ubuntu / Debian | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-2_amd64.deb) | `sudo apt install ./runnerbuilder_0.5.4-2_amd64.deb` |
+| Fedora | [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2.x86_64.rpm) | `sudo dnf install ./runnerbuilder-0.5.4-2.x86_64.rpm` |
 | Arch Linux | [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst) | `sudo pacman -U ./runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst` |
 | Portable, single file | [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.AppImage) | `chmod +x RunnerBuilder-0.5.4-2-x86_64.AppImage` then `./RunnerBuilder-0.5.4-2-x86_64.AppImage` |
 | Portable, no FUSE required | [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.tar.xz) | `tar -xJf RunnerBuilder-0.5.4-2-x86_64.tar.xz` then `./RunnerBuilder-0.5.4-2-x86_64/runnerbuilder` |
 
-For DEB, RPM or Arch, open **RunnerBuilder** from the applications menu or run `runnerbuilder` as your regular user.
-The RPM and Arch packages are unsigned. Verify the [checksums](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt) before installing.
-AppImage and TAR.XZ bundle Qt 6, Python and LLVM. They require a desktop Linux system with glibc 2.36 or later.
+Verify the checksums before installing unsigned RPM or Arch packages.
+
+Portable packages bundle Qt 6, Python and LLVM and require glibc 2.36 or later.
+
 If FUSE is unavailable, run `./RunnerBuilder-0.5.4-2-x86_64.AppImage --appimage-extract-and-run`.
+
+<!-- linux-install:end -->
+
+After installing a distribution package, open **RunnerBuilder** from the applications menu or run `runnerbuilder` as your regular user.
 
 Select your installed GOG folder, ZIP or [offline installer](android/builder/GOG-INSTALLERS.md) and an output folder.
 Choose **APK + ZIP**, **USB** or **Wi-Fi**, review and accept the Android SDK terms, then click **Build**.
