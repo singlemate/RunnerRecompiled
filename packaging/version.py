@@ -15,6 +15,7 @@ def sync(version=None, number=None):
     sources = {
         GUI/'RunnerBuilder.cs': [f'VersionCode = {code};', f'VersionName = "{old}"', f'AssemblyVersion("{old}.0")'],
         GUI/'linux_qt/main.cpp': [f'packageVersion = "{old}-1"'],
+        GUI/'linux_qt/README.md': [f'runnerbuilder_{old}-1_amd64.deb'],
         GUI/'linux_qt/build.sh': [f'Version: {old}-1', f'runnerbuilder_{old}-1_amd64.deb'],
         ROOT/'packaging/Launcher.swift': [f'let current = "{old}-1"'],
         ROOT/'packaging/macos.sh': [f'RunnerBuilder-{old}-1-macOS.pkg', f'RunnerBuilder-{old}-1-macOS.zip', f'--version {old}.1']

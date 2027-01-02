@@ -9,6 +9,7 @@ import zipfile
 
 from publish import metadata
 from client import filename
+from readme import linux_packages
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'pc/tools'))
@@ -29,7 +30,8 @@ def check(folder, test=False, channel=None):
     version = json.loads((ROOT/'version-builder.json').read_text(encoding='utf8'))
     names = assets(version['versionName'])
     mac = names['macos'][:-4]
-    files = list(names.values()) + [mac+'.zip', mac+'.dmg']
+    linux = linux_packages(version['versionName'])
+    files = list(dict.fromkeys([*names.values(), mac+'.zip', mac+'.dmg', *linux]))
     for name in files:
         p = folder/name
         if not p.is_file() or p.is_symlink() or not 0 < p.stat().st_size <= 1024**3:
@@ -80,7 +82,15 @@ def check(folder, test=False, channel=None):
                     or item['size'] != (folder/name).stat().st_size or item['versionCode'] != version['versionCode']
                     or item['buildId'] != update_identity.identity()):
                 raise ValueError('Feed mismatch: '+platform)
-    (folder/'SHA256SUMS.txt').write_text(''.join(f'{digest(folder/n)}  {n}\n' for n in files),encoding='ascii')
+    hashes = {n: digest(folder/n) for n in files}
+    linux_manifest = folder / f"SHA256SUMS-linux-{version['versionName']}-1.txt"
+    expected = [f'{hashes[n]}  {n}' for n in linux]
+    if test or linux_manifest.exists():
+        if sorted(linux_manifest.read_text(encoding='ascii').splitlines()) != sorted(expected):
+            raise ValueError('Linux artifact checksums do not match')
+    else:
+        linux_manifest.write_text('\n'.join(expected)+'\n', encoding='ascii')
+    (folder/'SHA256SUMS.txt').write_text(''.join(f'{hashes[n]}  {n}\n' for n in files),encoding='ascii')
     print('Verified all four platforms', 'TEST ONLY' if test else 'with signed feeds')
 
 

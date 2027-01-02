@@ -18,6 +18,11 @@ LINUX = {
 }
 
 
+def linux_packages(version, revision=1):
+    """Names shared by the candidate checker and published release validation."""
+    return [pattern.format(v=version, r=revision) for pattern, _, _ in LINUX.values()]
+
+
 def replace_block(text, key, body):
     start, end = (f"<!-- {key}:{side} -->" for side in ("start", "end"))
     if text.count(start) != 1 or text.count(end) != 1 or text.index(start) >= text.index(end):

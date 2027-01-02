@@ -59,8 +59,8 @@ The workflow also checks the latest stable release every 15 minutes for files ad
 
 For each new game runtime version, update RunnerBuilder for Android, Windows, Linux and macOS together. The release workflow publishes feeds from uploaded assets. It does not build the packages.
 
-1. Use the same game runtime revision and release version for all four packages. Record any platform-specific packaging revision separately.
-2. Build the standalone Android APK, Windows EXE, Linux AMD64 DEB and macOS DMG, installer and app ZIP. Verify each package's version, launch it on its target platform and test a personal build.
+1. Use the same game runtime revision and release version for all four platforms. Record any platform-specific packaging revision separately.
+2. Build the standalone Android APK, Windows EXE, Linux x86_64 packages (DEB, RPM, Arch, AppImage and TAR.XZ) and macOS DMG, installer and app ZIP. Verify each package's version, launch it on its target platform and test a personal build.
 3. Test the upgrade from the previous package on each platform. Check version detection, download, installation, restart and preservation of imports, saves and signing keys. Record any manual steps.
 4. Verify the release assets, checksums and applicable update feeds. If a platform is blocked, report the missing package before publishing and keep its last working download clearly labeled.
 
@@ -68,7 +68,9 @@ For each new game runtime version, update RunnerBuilder for Android, Windows, Li
 
 Before a new version, run `python packaging/version.py --set X.Y.Z BUILD` with a higher version and build number, then edit the release notes in both version JSON files. Run `python packaging/version.py` to check the four host versions without changing files.
 
-Push to a release/* branch to run [build-all.yml](../.github/workflows/build-all.yml). A single source revision produces the Android test APK, a shared desktop Android shell, Windows EXE, Linux AMD64 DEB and universal macOS DMG, PKG and ZIP. CI generates a disposable APK key. Never publish that APK. Build the production APK locally with the original protected key. Keep all private keys off GitHub.
+Push to a release/* branch to run [build-all.yml](../.github/workflows/build-all.yml). A single source revision produces the Android test APK, a shared desktop Android shell, Windows EXE, Linux x86_64 packages (DEB, RPM, Arch, AppImage and TAR.XZ) and universal macOS DMG, PKG and ZIP. CI generates a disposable APK key. Never publish that APK. Build the production APK locally with the original protected key. Keep all private keys off GitHub.
+
+The `test-linux` artifact contains all five Linux formats and a SHA-256 manifest. The Debian 12 job rebuilds the DEB from the current Android shell, then creates the other formats from that payload. It checks both Qt language variants, unpacks each package and tests the bundled Python and LLVM in both portable formats. Only DEB is used for automatic installation. Include all five packages in the candidate directory for the combined checksum check. Publish the Linux manifest alongside the packages. Releases after 0.5.4 need all five formats before the signed feeds can advance.
 
 Use the DMG from the `test-macos` artifact for the release candidate. The macOS job mounts it, copies the app, ejects the image and runs the copied launcher. Include the DMG in the production checksum list before publishing. Publishing a stable release or prerelease tagged `builder-*` also runs the build against the tag for verification. This second build never replaces the published assets. Disk images can have different checksums across builds.
 
@@ -89,7 +91,7 @@ CI uses the compiler toolchain from the SHA-256 pinned public 0.5.3 APK. It rebu
 3. Build the Android package with android/builder/build.py and pass
    --desktop-shell-out to also generate a clean PC shell. Use that shell
    with pc/tools/builder-gui/make_exe.py. Check the APK with check_apk.py,
-   apksigner and zipalign. Collect the six public packages in a directory named dist. Use a GitHub release tagged builder-X.Y.Z.
+   apksigner and zipalign. Collect the ten public packages in a directory named dist. Use a GitHub release tagged builder-X.Y.Z.
    Never attach a personal APK. Verify the binaries before approving signing.
 4. Before publishing, run the local signing commands below and attach
    each generated JSON next to its binary in the same release draft.
