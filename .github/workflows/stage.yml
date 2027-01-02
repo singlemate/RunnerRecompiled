@@ -1,0 +1,33 @@
+name: Stage verified packages in a draft
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: Successful build-all run for this exact commit
+        required: true
+        type: string
+      draft_id:
+        description: Existing draft release ID
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: runner-stage
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'singlemate/RunnerRecompiled' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Verify and upload only the ten public packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ inputs.build_id }}
+          DRAFT_ID: ${{ inputs.draft_id }}
+        run: python3 updates/stage.py

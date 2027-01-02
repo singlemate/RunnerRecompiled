@@ -112,3 +112,40 @@ class ShipTests(unittest.TestCase):
                                 event="workflow_dispatch", conclusion="success")]
         self.assertEqual(ship.build_run("sha", None), 10)
         self.assertIn("--exit-status", run.call_args.args[0])
+
+    @patch("ship.verify_pin")
+    def test_checksum_file(self, pin):
+        files = ship.packages("1.2.3")
+        expected = {n: self.hashes[n] for n in files}
+        sums = ship.manifest(files, expected)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder/"SHA256SUMS.txt"
+            path.write_bytes(sums.encode())
+            self.assertEqual(ship.read_checksums(folder, "1.2.3"), expected)
+            pin.assert_called_once_with(files[0], expected[files[0]])
+            for invalid in (sums+sums, sums.split("\n", 1)[1], sums.replace(files[0], "extra"),
+                            sums.replace("a"*64, "z"*64)):
+                path.write_bytes(invalid.encode())
+                with self.assertRaises(ValueError):
+                    ship.read_checksums(folder, "1.2.3")
+
+    @patch("ship.subprocess.run")
+    @patch("ship.api")
+    def test_stage_and_resume(self, api, run):
+        hashes = {n: self.hashes[n] for n in ship.packages("1.2.3")}
+        ready = dict(self.draft, assets=self.assets[:10])
+        api.side_effect = [dict(workflow_run_id=73, html_url="mock staging"), ready, ready]
+        for draft in (self.draft, ready):
+            result, sizes = ship.stage_packages("sha", 34, draft, hashes)
+            self.assertEqual(result, ready)
+            self.assertEqual(sizes, {n: 100 for n in hashes})
+        run.assert_called_once()
+        self.assertIn("--exit-status", run.call_args.args[0])
+        self.assertEqual(api.call_args_list[0].kwargs["inputs"], dict(build_id="34", draft_id="45"))
+        for bad in (dict(size=0), dict(state="starter"), dict(digest="sha256:wrong")):
+            with self.assertRaises(ValueError):
+                ship.staged_sizes(dict(ready, assets=[self.assets[0] | bad]+self.assets[1:10]), hashes)
+        for bad in (dict(draft=False), dict(assets=self.assets[:9]), dict(assets=self.assets[:10]*2)):
+            with self.assertRaises(ValueError):
+                ship.staged_sizes(ready | bad, hashes)

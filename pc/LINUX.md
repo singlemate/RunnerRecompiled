@@ -2,9 +2,9 @@
 
 [Stable packages and commands](../README.md#linux-x86_64) · [Установка стабильной версии](../README.ru.md#linux-x86_64)
 
-## 0.6.0 preview
+## 0.6.0
 
-Sign in to GitHub, extract `test-linux` from the [test run](https://github.com/singlemate/RunnerRecompiled/actions/runs/53269587311) and verify the files against `test-checksums` from the same run. Choose one format. Run these commands in the extracted directory.
+Download one package from [Releases](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.6.0) and check it against SHA256SUMS-linux-0.6.0-1.txt. Run these commands in the download directory.
 
 | Format | Install or run |
 |---|---|
@@ -16,37 +16,33 @@ Sign in to GitHub, extract `test-linux` from the [test run](https://github.com/s
 
 Run the builder as a regular user. Only DEB supports automatic installation of updates. Use the shared APK and follow [save migration](BUILDER.md#save-migration) for older personal APKs. Keep your old signing key.
 
-## 0.5.4-2 packages
-
-[Installation commands for all five formats](../README.md#linux-x86_64) · [Linux SHA-256](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt)
-
 Select an installed GOG folder, a ZIP of an installed copy or the four-part offline installer (41238). Allow 16, 28 or 37 GiB respectively in addition to the source. Choose APK + ZIP, USB or Wi-Fi. Read and accept the Android SDK terms before the first tool download. The command line is available through `runnerbuilder --help`.
 
-The original signing key and build cache live in `$XDG_DATA_HOME/RunnerBuilder` or `~/.local/share/RunnerBuilder`. Keep your personal APK, game files and key private. RPM, Arch, AppImage and TAR.XZ only notify you about updates. On DEB, the updater checks the stable feed by default. Select **Pre-release** for previews. **Notify** only checks, **Auto-download** saves the package under Downloads/RunnerBuilder and **Auto-install** requests system authorization via pkexec. Restart the application after installation. On desktops without a policy agent use the APT command in the README.
+The build cache and any legacy signing key live in `$XDG_DATA_HOME/RunnerBuilder` or `~/.local/share/RunnerBuilder`. Keep your personal APK, game files and key private. RPM, Arch, AppImage and TAR.XZ only notify you about updates. On DEB, the updater checks the stable feed by default. Select **Pre-release** for previews. **Notify** only checks, **Auto-download** saves the package under Downloads/RunnerBuilder and **Auto-install** requests system authorization via pkexec. Restart the application after installation. On desktops without a policy agent use the APT command in the README.
 
 ## Установка
 
-[DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-2_amd64.deb) · [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2.x86_64.rpm) · [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst) · [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.AppImage) · [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.tar.xz) · [Linux SHA-256](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt)
+[DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/runnerbuilder_0.6.0-1_amd64.deb) · [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/runnerbuilder-0.6.0-1.x86_64.rpm) · [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/runnerbuilder-0.6.0-1-x86_64.pkg.tar.zst) · [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/RunnerBuilder-0.6.0-1-x86_64.AppImage) · [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/RunnerBuilder-0.6.0-1-x86_64.tar.xz) · [Linux SHA-256](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.6.0/SHA256SUMS-linux-0.6.0-1.txt)
 
-Для перехода с 0.5.4-1 установите 0.5.4-2 вручную. Канал обновлений считает обе ревизии одной версией.
+В 0.6.0 используется единый APK. Если у вас осталась персональная сборка, [перенесите сохранение](../README.ru.md#переход-на-060).
 
 Выберите один вариант. Команды выполняются в каталоге со скачанным файлом.
-Это сборщик персонального APK для Android ARM64. Игровые файлы в комплект не входят.
+RunnerBuilder собирает игровую библиотеку для Android ARM64. Игровые файлы в комплект не входят.
 
 ### Ubuntu 24.04, Debian 12 и совместимые системы
 
-    sudo apt install ./runnerbuilder_0.5.4-2_amd64.deb
+    sudo apt install ./runnerbuilder_0.6.0-1_amd64.deb
 
 Qt 6 внутри, остальные зависимости установит APT.
 Поддерживает подписанные обновления DEB, загрузку и установку с подтверждением.
 
 ### Fedora 44
 
-    sudo dnf install ./runnerbuilder-0.5.4-2.x86_64.rpm
+    sudo dnf install ./runnerbuilder-0.6.0-1.x86_64.rpm
 
 ### Arch Linux
 
-    sudo pacman -U ./runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst
+    sudo pacman -U ./runnerbuilder-0.6.0-1-x86_64.pkg.tar.zst
 
 Для RPM и Arch используются системные Qt 6, Python и LLVM. Пакеты не подписаны
 ключами дистрибутивов. После установки запустите RunnerBuilder из меню приложений
@@ -54,22 +50,22 @@ Qt 6 внутри, остальные зависимости установит 
 
 ### AppImage без установки
 
-    chmod +x RunnerBuilder-0.5.4-2-x86_64.AppImage
-    ./RunnerBuilder-0.5.4-2-x86_64.AppImage
+    chmod +x RunnerBuilder-0.6.0-1-x86_64.AppImage
+    ./RunnerBuilder-0.6.0-1-x86_64.AppImage
 
 Если нет FUSE, попробуйте запуск с временной распаковкой
 
-    ./RunnerBuilder-0.5.4-2-x86_64.AppImage --appimage-extract-and-run
+    ./RunnerBuilder-0.6.0-1-x86_64.AppImage --appimage-extract-and-run
 
 Запускайте без sudo. Если при распаковке появляется Permission denied после
 запуска от другого пользователя, используйте отдельный временный каталог.
 
-    TMPDIR="$(mktemp -d)" ./RunnerBuilder-0.5.4-2-x86_64.AppImage --appimage-extract-and-run
+    TMPDIR="$(mktemp -d)" ./RunnerBuilder-0.6.0-1-x86_64.AppImage --appimage-extract-and-run
 
 ### Переносимый архив без FUSE и прав администратора
 
-    tar -xJf RunnerBuilder-0.5.4-2-x86_64.tar.xz
-    cd RunnerBuilder-0.5.4-2-x86_64
+    tar -xJf RunnerBuilder-0.6.0-1-x86_64.tar.xz
+    cd RunnerBuilder-0.6.0-1-x86_64
     ./runnerbuilder
 
 Оставьте каталог целиком. AppImage и TAR.XZ включают Qt 6, Python 3.11 и LLVM 15.
@@ -99,11 +95,11 @@ NDK, библиотеки игры и инструменты импорта за
 APK + ZIP, USB или Wi-Fi. Прочитайте условия Android SDK и примите их для
 загрузки инструментов. Для сборки понадобится интернет.
 
-Справка по командной строке открывается с параметром --help. Кэш и личный ключ
+Справка по командной строке открывается с параметром --help. Кэш и ключи от прежних версий
 сохраняются в ~/.local/share/RunnerBuilder или $XDG_DATA_HOME/RunnerBuilder.
 Сделайте резервную копию ключа. Не публикуйте личный APK, ZIP игры или ключ.
 
 RPM, Arch, AppImage и TAR.XZ получают уведомления через подписанный канал.
 Обновляйте их вручную в том же формате. Ссылка GitHub открывает страницу релизов.
-Для проверки скачанного файла из каталога с SHA256SUMS-linux-0.5.4-2.txt выполните
-`sha256sum --check --ignore-missing SHA256SUMS-linux-0.5.4-2.txt`
+Для проверки скачанного файла из каталога с SHA256SUMS-linux-0.6.0-1.txt выполните
+`sha256sum --check --ignore-missing SHA256SUMS-linux-0.6.0-1.txt`

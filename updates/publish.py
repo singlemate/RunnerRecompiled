@@ -37,6 +37,17 @@ def make_feed(path, platform, channel, tag, key, output, ssl="openssl", version=
     if not 0 < path.stat().st_size <= 1024**3:
         raise ValueError("Unexpected size")
     info = metadata(path, platform)
+    with path.open("rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    sign_metadata(info, path.name, path.stat().st_size, digest, platform, channel, tag,
+                  key, output, ssl, version)
+
+
+def sign_metadata(info, asset_name, size, digest, platform, channel, tag, key, output, ssl, version):
+    """Sign reviewed local version data and a verified package digest."""
+    if not 0 < size <= 1024**3 or not re.fullmatch(r"[a-f0-9]{64}", digest):
+        raise ValueError("Invalid asset metadata")
+    info = info.copy()
     if version is not None and version != info["versionName"]:
         raise ValueError("Release tag mismatch")
     if not re.fullmatch(r"[a-z0-9-]+/[0-9a-f]{64}", info["buildId"]) or info["versionCode"] < 1:
@@ -44,11 +55,9 @@ def make_feed(path, platform, channel, tag, key, output, ssl="openssl", version=
     version = info["versionName"]
     from client import filename
     name = filename(platform, version)
-    if path.name != name or not re.fullmatch(r"[A-Za-z0-9._-]+", tag):
+    if asset_name != name or not re.fullmatch(r"[A-Za-z0-9._-]+", tag):
         raise ValueError("Unexpected asset name or tag")
-    with path.open("rb") as f:
-        digest = hashlib.file_digest(f, "sha256").hexdigest()
-    info.update(channel=channel, platform=platform, tag=tag, file=name, size=path.stat().st_size,
+    info.update(channel=channel, platform=platform, tag=tag, file=name, size=size,
                 sha256=digest)
     data = json.dumps(info, separators=(",", ":"), ensure_ascii=False).encode()
     modulus = subprocess.check_output([ssl, "rsa", "-in", key, "-noout", "-modulus"]).decode().split("=")[1]

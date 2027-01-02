@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 from check_release import ANDROID_CERT, ROOT, assets, digest, packages, update_identity
-from publish import make_feed, metadata
+from publish import make_feed, metadata, sign_metadata
 from readme import linux_packages
 from release_notes import render_notes
 
@@ -94,15 +94,20 @@ def verify_apk(apk, info):
     subprocess.run([tools/"zipalign", "-c", "-P", "16", "4", apk], check=True)
 
 
-def sign(out, hashes, info, channel, tag):
+def sign(out, hashes, info, channel, tag, sizes=None):
     pem = Path(os.environ["RUNNER_UPDATE_KEY"])
     version = info["versionName"]
     names = assets(version)
     # All desktop installers already contain this exact signed APK.
-    verify_pin(names["android"], digest(out/names["android"]))
+    verify_pin(names["android"], hashes[names["android"]])
     ssl = os.getenv("OPENSSL", "openssl")
     for platform, name in names.items():
-        make_feed(out/name, platform, channel, tag, pem, out, ssl, version)
+        if sizes is None:
+            make_feed(out/name, platform, channel, tag, pem, out, ssl, version)
+        else:
+            local = dict(info, buildId=update_identity.identity())
+            sign_metadata(local, name, sizes[name], hashes[name], platform, channel, tag,
+                          pem, out, ssl, version)
         feed = out/f"{platform}-{channel}.json"
         envelope = json.loads(feed.read_bytes())
         payload = base64.b64decode(envelope["data"])
@@ -132,13 +137,22 @@ def missing(draft, hashes):
     return sorted(remaining)
 
 
-def publish(out, hashes, info, sha, channel, run_id, notes, draft):
+def ensure_draft(info, sha, channel, run_id, notes, draft):
     tag = "builder-" + info["versionName"]
     preview = channel == "prerelease"
     if not draft:
         draft = api("/releases", "POST", tag_name=tag, target_commitish=sha, draft=True,
                     prerelease=preview, name=f"RunnerBuilder {info['versionName']} · {channel}",
                     body=notes + f"\n\n[Verified build](https://github.com/{REPO}/actions/runs/{run_id})")
+    require(draft["draft"] and draft["target_commitish"] == sha and draft["tag_name"] == tag
+            and draft["prerelease"] == preview, "Wrong draft revision or channel")
+    return draft
+
+
+def publish(out, hashes, info, sha, channel, run_id, notes, draft):
+    tag = "builder-" + info["versionName"]
+    preview = channel == "prerelease"
+    draft = ensure_draft(info, sha, channel, run_id, notes, draft)
     endpoint = f"/releases/{draft['id']}"
 
     def check_target(r):
@@ -185,12 +199,56 @@ def preflight(sha, info, channel):
     return matches[0] if matches else None
 
 
+def read_checksums(folder, version):
+    files = packages(version)
+    sums = (folder/"SHA256SUMS.txt").read_bytes()
+    hashes = {}
+    for line in sums.decode("ascii").splitlines():
+        value, _, name = line.partition("  ")
+        require(name in files and re.fullmatch("[0-9a-f]{64}", value), "Unexpected checksum")
+        hashes[name] = value
+    require(set(hashes) == set(files) and sums == manifest(files, hashes).encode("ascii"),
+            "Incomplete or repeated package checksum")
+    verify_pin(assets(version)["android"], hashes[assets(version)["android"]])
+    return hashes
+
+
+def staged_sizes(draft, hashes):
+    require(draft["draft"], "Expected an unpublished draft")
+    sizes = {}
+    for item in draft["assets"]:
+        name = item["name"]
+        if name not in hashes:
+            continue  # publish() also checks any existing feeds and checksum files.
+        require(name not in sizes and item["state"] == "uploaded"
+                and item.get("digest") == "sha256:" + hashes[name]
+                and 0 < item["size"] <= 1024**3, f"Invalid staged asset: {name}")
+        sizes[name] = item["size"]
+    require(sizes.keys() == hashes.keys(), "Incomplete staged packages")
+    return sizes
+
+
+def stage_packages(sha, run_id, draft, hashes):
+    endpoint = f"/releases/{draft['id']}"
+    if not set(hashes).issubset(a["name"] for a in draft["assets"]):
+        job = api("/actions/workflows/stage.yml/dispatches", "POST", ref="main",
+                  inputs=dict(build_id=str(run_id), draft_id=str(draft["id"])))
+        print(job["html_url"], flush=True)
+        subprocess.run(["gh", "run", "watch", str(job["workflow_run_id"]), "-R", REPO,
+                        "--exit-status", "--interval", "10"], check=True)
+    full = api(endpoint)
+    require(full["target_commitish"] == sha and full["tag_name"] == draft["tag_name"]
+            and full["prerelease"] == draft["prerelease"], "Draft changed during staging")
+    return full, staged_sizes(full, hashes)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("channel", choices=["stable", "prerelease"])
     parser.add_argument("--run-id", type=int, help="Reuse a successful build of this exact commit")
     parser.add_argument("--notes", type=Path, help="UTF-8 Markdown release notes")
     parser.add_argument("--dry-run", action="store_true", help="Verify CI packages without signing or publishing")
+    parser.add_argument("--full-local", action="store_true", help="Download and verify all binaries locally")
     args = parser.parse_args()
     if args.notes:
         args.notes = args.notes.resolve()
@@ -201,7 +259,8 @@ def main():
     require(not subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"]),
             "Commit tracked changes before building")
     notes = args.notes.read_text(encoding="utf-8-sig") if args.notes else info["notes"]
-    require(os.getenv("RUNNER_BUILD_TOOLS"), "Set RUNNER_BUILD_TOOLS to the Android build-tools directory")
+    if args.full_local or args.dry_run:
+        require(os.getenv("RUNNER_BUILD_TOOLS"), "Set RUNNER_BUILD_TOOLS to the Android build-tools directory")
     if not args.dry_run:
         require(os.getenv("RUNNER_UPDATE_KEY") and Path(os.environ["RUNNER_UPDATE_KEY"]).is_file(),
                 "Set RUNNER_UPDATE_KEY to the local feed key path")
@@ -211,16 +270,26 @@ def main():
         src = Path(work)/"artifacts"
         out = Path(work)/"public"
         out.mkdir()
-        subprocess.run(["gh", "run", "download", str(run_id), "-R", REPO,
-                        "--pattern", "test-*", "--dir", src], check=True)
-        hashes = prepare(src, out, info)
-        verify_apk(out/assets(info["versionName"])["android"], info)
-        if args.dry_run:
-            print("Verified 10 CI packages. No keys used or release created.")
-            return
-        sign(out, hashes, info, args.channel, "builder-" + info["versionName"])
-        draft = preflight(sha, info, args.channel)
-        publish(out, hashes, info, sha, args.channel, run_id, notes, draft)
+        sizes = None
+        if args.full_local or args.dry_run:
+            subprocess.run(["gh", "run", "download", str(run_id), "-R", REPO,
+                            "--pattern", "test-*", "--dir", src], check=True)
+            hashes = prepare(src, out, info)
+            verify_apk(out/assets(info["versionName"])["android"], info)
+            if args.dry_run:
+                print("Verified 10 CI packages. No keys used or release created.")
+                return
+        else:
+            subprocess.run(["gh", "run", "download", str(run_id), "-R", REPO,
+                            "--name", "test-checksums", "--dir", src], check=True)
+            hashes = read_checksums(src, info["versionName"])
+            draft = ensure_draft(info, sha, args.channel, run_id, notes, preflight(sha, info, args.channel))
+            draft, sizes = stage_packages(sha, run_id, draft, hashes)
+        sign(out, hashes, info, args.channel, "builder-" + info["versionName"], sizes)
+        current = preflight(sha, info, args.channel)
+        if sizes is not None:
+            require(current and current["id"] == draft["id"], "Staged draft changed")
+        publish(out, hashes, info, sha, args.channel, run_id, notes, current)
 
 
 if __name__ == "__main__":

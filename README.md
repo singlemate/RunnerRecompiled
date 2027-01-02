@@ -82,12 +82,12 @@ Only the GOG edition is supported. Choose one source and leave the space shown *
 
 ### Build on a computer
 
-For **0.5.4** the desktop builder creates a personal APK. Keep its signing key for future updates. For the shared APK follow the [0.6.0 instructions](#060-preview).
+All desktop packages use the same signed APK as Android. If you have an older personal APK, keep its signing key and [move your save](#060-preview) before removing the old app.
 
 1. Open RunnerBuilder using the [setup guide for your platform](#downloads). On Mac, open the DMG, drag RunnerBuilder to **Applications**, eject the image and launch the app from Applications.
 2. Select your game source and output folder. Review the Android SDK terms and allow the required tools to download.
-3. Choose **APK + ZIP** for a manual install or connect an Android device for installation via ADB. Start the build.
-4. For a manual install, copy the APK and `MirrorsEdge-GOG.zip` to Android. Install the APK, open it and select the ZIP. Allow about 12 GB on Android for the installed game.
+3. Choose **APK + ZIP** for a manual install or connect an Android device for installation via ADB. Start the build. For ADB transfers, check the 16 hex digits on Android against your own builder log before accepting.
+4. For a manual install, copy the APK and `MirrorsEdge-GOG.zip` to Android. Install the APK, select the ZIP and choose **Build game**. Allow 16 GiB free after copying the ZIP.
 
 **Keep your private runtime, game archive and backups private.**
 
@@ -96,7 +96,7 @@ For **0.5.4** the desktop builder creates a personal APK. Keep its signing key f
 
 - **Windows** may warn about the unsigned EXE. For direct installation, enable USB or Wi-Fi debugging and authorize the computer.
 - **Linux** users can find the [installation commands](#linux-x86_64) below.
-- **macOS** may block the app because it lacks Apple notarization. The preview offers to install Homebrew and missing tools before building. The launcher passed automated checks. A full personal game build on Mac hardware still needs testing.
+- **macOS** may block the app because it lacks Apple notarization. RunnerBuilder offers to install Homebrew and missing tools before building. The launcher passed automated checks. A full personal game build on Mac hardware still needs testing.
 
 </details>
 

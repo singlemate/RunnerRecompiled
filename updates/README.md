@@ -7,14 +7,14 @@ in a writable directory and replace the old EXE while it is closed.
 
 ## Update support by platform
 
-The table covers published versions. Download [0.6.0 test packages](../README.md#060-preview) manually. Test artifacts do not advance the stable update channel.
+The [shared APK](../README.md#060-preview) uses the Android update channel. Earlier personal APKs keep separate storage.
 
 | RunnerBuilder package | Checks for updates | Downloads automatically | Installs automatically |
 |---|---|---|---|
-| Linux DEB and macOS, 0.5.4 | At launch and on request | On by default | Opt-in with OS authorization |
-| Linux RPM, Arch, AppImage and TAR.XZ, 0.5.4-2 | Notifications | Manual | Manual |
-| Standalone Android APK, 0.5.2–0.5.4 | At launch | On by default, unmetered Wi-Fi by default | Opt-in. Android may still request confirmation. |
-| Windows EXE, 0.5.2–0.5.4 | At launch | On by default | Opt-in, after active work finishes |
+| Linux DEB and macOS, 0.5.4–0.6.0 | At launch and on request | On by default | Opt-in with OS authorization |
+| Linux RPM, Arch, AppImage and TAR.XZ, 0.5.4-2 through 0.6.0 | Notifications | Manual | Manual |
+| Standalone Android APK, 0.5.2–0.6.0 | At launch | On by default, unmetered Wi-Fi by default | Opt-in. Android may still request confirmation. |
+| Windows EXE, 0.5.2–0.6.0 | At launch | On by default | Opt-in, after active work finishes |
 | Linux Qt 0.3.7-3 | At launch or on refresh | No | No |
 | macOS 0.3.7-2 | In the background or on request | No | No |
 
@@ -53,12 +53,12 @@ the corresponding channel has a release.
 
 ### One-command release from the maintainer's computer
 
-The 0.6.0 signed APK input is already committed as a public delta and checksum. For later versions, sign the APK locally as described in step 3 under Signed feeds after updating the version and before merging. Prepare a new version and build number with `python packaging/version.py --set X.Y.Z BUILD`, review the notes in both version files and merge the changes into `main`. Use a clean checkout of the current commit. Sign in to GitHub CLI with an account that can dispatch Actions, read artifacts and publish releases. Use Python 3.11+, Java 17+ and OpenSSL. Set these local environment variables to absolute paths once.
+The 0.6.0 signed APK input is already committed as a public delta and checksum. For later versions, sign the APK locally as described in step 3 under Signed feeds after updating the version and before merging. Prepare a new version and build number with `python packaging/version.py --set X.Y.Z BUILD`, review the notes in both version files and merge the changes into `main`. Use a clean checkout of the current commit. Sign in to GitHub CLI with an account that can dispatch Actions, read artifacts and publish releases. Use Python 3.11+ and OpenSSL. Java 17+ and Android build-tools are required for full local verification. Set these local environment variables to absolute paths once.
 
 | Variable | Local path |
 |---|---|
 | `RUNNER_UPDATE_KEY` | Private PEM matching `updates/update-public.pem` |
-| `RUNNER_BUILD_TOOLS` | Android SDK build-tools directory containing `lib/apksigner.jar` and `zipalign` |
+| `RUNNER_BUILD_TOOLS` | For local binary checks only, Android SDK build-tools containing `lib/apksigner.jar` and `zipalign` |
 | `JAVA_HOME` and `OPENSSL` | Optional Java home and OpenSSL executable if unavailable on PATH |
 
 Keep the Android signing key and feed key outside the repository and GitHub. From the project root, choose **one** command for the new version.
@@ -68,7 +68,9 @@ python updates/ship.py stable
 python updates/ship.py prerelease
 ```
 
-The command starts the four-platform build on GitHub and waits for success. It checks all ten package hashes and the APK contents, checks the APK against its pinned SHA-256, verifies the mobile package ID, version, production certificate and alignment, then signs four update feeds. It uploads only the ten public packages, four signed feeds and two checksum lists. GitHub receives the release as a draft. The command checks every uploaded SHA-256 digest before publishing. The normal release event starts feed verification and documentation updates. Keep the computer online until the command prints the release URL.
+GitHub builds all ten packages and checks their contents, versions, APK certificate and alignment. The local command downloads only the build checksum list and checks the APK digest against the local pin. It creates a draft for the current main commit. A separate [staging job](../.github/workflows/stage.yml) copies the packages from that successful run into the existing draft. It has write access to releases and receives no signing keys.
+
+The computer compares each GitHub asset digest with the build checksum list, checks sizes and uses the local version and runtime identity to sign the four update feeds. It uploads those feeds and two checksum files, checks all 16 digests and publishes. Keep the computer online until the release URL appears. This mode trusts GitHub Actions for binary checks. Add `--full-local` to independently download, check and upload all ten binaries from the computer.
 
 Use `--notes FILE.md` for custom Markdown instead of the version summary. Add `--run-id ID` to reuse a successful build from the exact commit, including after an upload interruption. Use the same ID when resuming a draft. Conflicting assets and existing public releases are never overwritten. Review conflicts manually. A preview uses its own version and never becomes the latest stable download.
 

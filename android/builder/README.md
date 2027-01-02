@@ -2,7 +2,7 @@
 
 [Stable APK](../../README.md#downloads) · [Русская инструкция](../../README.ru.md#на-android-без-компьютера) · [Tested devices](../../README.md#devices)
 
-The standalone APK builds directly on Android. Version 0.5.4 desktop builds produce separate personal APKs. The [0.6.0 preview](../../README.md#060-preview) also accepts transfers from the desktop in the same standalone app. Back up your save and check [migration steps](../../pc/BUILDER.md#save-migration) before changing packages.
+The standalone APK builds directly on Android. Version 0.5.4 desktop builds produce separate personal APKs. The [0.6.0 APK](../../README.md#060-preview) also accepts transfers from the desktop in the same standalone app. Back up your save and check [migration steps](../../pc/BUILDER.md#save-migration) before changing packages.
 
 You need your own supported GOG copy, a 64-bit ARM device running Android 10 or later and a compatible Vulkan 1.3 GPU driver. Check the [driver requirements](../../pc/dxvk/README.md) before importing. A Vulkan 1.3 system loader alone does not guarantee that the GPU meets them.
 

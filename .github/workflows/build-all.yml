@@ -40,6 +40,8 @@ jobs:
           grep -Fx 'Signer #1 certificate SHA-256 digest: 24c5d20500ceafbbe1daf3f4d4e3c995ef4d62758a25cd6f3ceb65e46ff08f5d' verified.txt
           "$tools/aapt2" dump badging "$apk" > manifest.txt
           grep -F "package: name='org.mirrorsedge.research.mobile' " manifest.txt
+          code=$(python -c 'import json;print(json.load(open("version-pc.json"))["versionCode"])')
+          grep '^package: ' manifest.txt | grep -F " versionCode='$code' " | grep -F " versionName='$version' "
           "$tools/zipalign" -c -P 16 4 "$apk"
       - uses: actions/upload-artifact@v4
         with: {name: test-android, path: 'dist/*.apk', if-no-files-found: error}

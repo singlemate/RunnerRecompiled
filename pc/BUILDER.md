@@ -1,6 +1,6 @@
 # RunnerBuilder
 
-[Stable downloads](../README.md#downloads) · [Personal APK guide for 0.5.4](https://github.com/singlemate/RunnerRecompiled/blob/builder-0.5.4/pc/BUILDER.md) · [0.6.0 test packages](../README.md#060-preview)
+[Stable downloads](../README.md#downloads) · [Personal APK guide for 0.5.4](https://github.com/singlemate/RunnerRecompiled/blob/builder-0.5.4/pc/BUILDER.md) · [0.6.0 save migration](../README.md#060-preview)
 
 ## Shared APK in 0.6.0
 
@@ -8,7 +8,7 @@ A program that turns **your own GOG copy** of Mirror's Edge into a folder ready 
 
 The program itself holds no game code and no game files. **What it produces does: keep the result to yourself, do not publish or share it.**
 
-## Windows 0.6.0 preview (build 33)
+## Windows 0.6.0 (build 33)
 
 - **Browse** accepts an installed GOG game or the [GOG 41238 four-part installer](../android/builder/GOG-INSTALLERS.md). **ZIP** accepts an installed game archive with Binaries, Engine and TdGame under a common root. Use the same input again for an installation retry.
 - Allow about 16 GiB free for the installed folder, 28 GiB for a typical ZIP and 37 GiB for the installer, plus the source itself. The ZIP and installer inputs use a temporary directory in the builder home. Keep 12 GiB free on the output drive for a manual transfer.
