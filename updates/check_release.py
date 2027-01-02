@@ -50,6 +50,16 @@ def check(folder, test=False, channel=None):
     value = subprocess.check_output(['dpkg-deb','-f',str(deb),'Version'],text=True).strip()
     if value != version['versionName']+'-1':
         raise ValueError('Debian version mismatch')
+    import tarfile
+    import tempfile
+    with tempfile.TemporaryFile() as binary:
+        subprocess.run(["dpkg-deb", "--fsys-tarfile", str(deb)],stdout=binary,check=True)
+        binary.seek(0)
+        with tarfile.open(fileobj=binary) as archive:
+            for name in ("version-builder.json", "updates/client.py", "updates/update-public.pem", "pc/tools/builder.py"):
+                stream = archive.extractfile("./usr/lib/runnerbuilder/"+name)
+                if stream is None or stream.read().replace(b"\r\n",b"\n") != (ROOT/name).read_bytes().replace(b"\r\n",b"\n"):
+                    raise ValueError("Linux payload mismatch: "+name)
     if not test:
         cert = subprocess.check_output(["apksigner", "verify", "--print-certs", str(folder/names["android"])], text=True)
         expected = "24c5d20500ceafbbe1daf3f4d4e3c995ef4d62758a25cd6f3ceb65e46ff08f5d"

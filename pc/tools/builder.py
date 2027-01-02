@@ -351,6 +351,19 @@ class DeviceJob(threading.Thread):
             print(f"{device.PREFIX}{t('ОШИБКА: {text}', text=e)}", flush=True)
 
 
+def work_lock():
+    # Keep the handle alive until the build or transfer is done.
+    if sys.platform in ("linux", "darwin") and not os.environ.get("RUNNER_APK_NATIVE"):
+        import fcntl
+        handle = open(os.path.expanduser("~/.runnerbuilder-work.lock"), "a")
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            handle.close()
+            stop("RunnerBuilder is already building or updating.")
+        return handle
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--game", required=True, help="папка установленной игры из GOG")
@@ -370,6 +383,7 @@ def main():
     ap.add_argument("--lang", default="ru", help="язык сообщений: ru, en, de, fr, es, pt, pl, zh")
     ap.add_argument("--jobs", type=int, help="override automatic worker count")
     args = ap.parse_args()
+    lock = work_lock()
     if args.jobs is not None and args.jobs < 1:
         ap.error("--jobs must be positive")
     timer = PhaseTimer()

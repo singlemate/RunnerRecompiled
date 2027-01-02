@@ -1,24 +1,16 @@
-# RunnerBuilder 0.3.7-3 • Linux x86_64
+# RunnerBuilder 0.5.4 for Linux x86_64
 
-Install or upgrade from the download directory with
+Install the test package on a Debian-compatible x86_64 system from the download directory.
+
+```sh
+sudo apt install ./runnerbuilder_0.5.4-1_amd64.deb
 ```
-sudo apt install ./runnerbuilder_0.3.7-3_amd64.deb
-```
-Start RunnerBuilder from the application menu or run `runnerbuilder` as a regular user.
-Qt 6 is included. APT installs Python, LLVM and the system libraries. The CLI works
-without a display. Use `runnerbuilder --help` for the available options.
 
-On startup RunnerBuilder checks the public GitHub releases for Linux amd64 packages,
-including previews. Click the version button to open the release in your browser
-or the refresh button to check again. No update is installed automatically.
-You can build while the check is running or when GitHub is unavailable.
+Open RunnerBuilder from the desktop or run `runnerbuilder` as a regular user. Qt 6 is included. Select an installed GOG folder, an installed ZIP or the four-part offline installer (41238). Allow 16, 28 or 37 GiB respectively in addition to the source. Choose APK + ZIP, USB or Wi-Fi. Read and accept the Android SDK terms before the first tool download. The command line is available through `runnerbuilder --help`.
 
-Select your installed GOG copy of Mirror’s Edge (Binaries, Engine and TdGame),
-an output folder and APK + ZIP, USB or Wi-Fi. Allow 16 GiB free. Review and accept
-the Android SDK terms, then press Build. For manual installation copy the APK and
-MirrorsEdge-GOG.zip to Android, install the APK and select the ZIP in the app.
-Keep the APK, game archive and signing key private. The existing key and cache
-remain in ~/.local/share/RunnerBuilder or $XDG_DATA_HOME/RunnerBuilder.
+При первом запуске выберите источник игры GOG и папку результата. Для ручной установки выберите **APK + ZIP**. Для подключения по USB или Wi-Fi включите отладку на Android и подтвердите подключение. Сохраняйте персональный ключ при смене компьютера.
+
+The original signing key and build cache live in `$XDG_DATA_HOME/RunnerBuilder` or `~/.local/share/RunnerBuilder`. Keep your personal APK, game files and key private. The updater checks the stable feed by default. Select **Pre-release** for previews. **Notify** only checks, **Auto-download** saves the package under Downloads/RunnerBuilder and **Auto-install** requests system authorization via pkexec. Restart the application after installation. On desktops without a policy agent use the manual APT command above.
 
 The GUI dynamically links unmodified Debian 12 Qt 6 libraries (LGPL 3) and ICU.
 The copyright and license files are in /usr/share/doc/runnerbuilder alongside

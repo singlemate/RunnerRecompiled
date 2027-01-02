@@ -62,6 +62,11 @@ class Desktop(unittest.TestCase):
             install.assert_not_called()
             client.check('linux','stable','install')
             install.assert_called_once()
+            import fcntl
+            with (self.root/'.runnerbuilder-work.lock').open('a') as handle:
+                fcntl.flock(handle,fcntl.LOCK_EX)
+                self.assertIn('active',client.check('linux','stable','install'))
+                install.assert_called_once()
             self.info['versionCode']=31
             client.check('linux','stable','install')
             install.assert_called_once()

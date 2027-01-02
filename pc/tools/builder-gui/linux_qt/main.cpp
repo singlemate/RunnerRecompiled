@@ -87,6 +87,14 @@ public:
             connect(box, &QComboBox::currentIndexChanged, this, [this,key](int index){ prefs.setValue(key,index); });
             updates->addWidget(box);
         }
+        connect(&updater, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error){
+            if (error == QProcess::FailedToStart) {
+                updateState.setText(updater.errorString());
+                refresh.setEnabled(true);
+                build.setEnabled(true);
+                install.setEnabled(true);
+            }
+        });
         connect(&updater, &QProcess::finished, this, [this]{
             updateState.setText(QString::fromUtf8(updater.readAllStandardOutput()).trimmed());
             refresh.setEnabled(true);

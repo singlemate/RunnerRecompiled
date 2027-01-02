@@ -4,7 +4,7 @@ A program that turns **your own GOG copy** of Mirror's Edge into a folder ready 
 
 The program itself holds no game code and no game files. **What it produces does: keep the result to yourself, do not publish or share it.**
 
-## Windows 0.5.3 pre-release (build 31)
+## Windows 0.5.4 candidate (build 32)
 
 - **Browse** accepts an installed GOG game or the [GOG 41238 four-part installer](../android/builder/GOG-INSTALLERS.md). **ZIP** accepts an installed game archive with Binaries, Engine and TdGame under a common root. Use the same input again for an installation retry.
 - Allow about 16 GiB free for the installed folder, 28 GiB for a typical ZIP and 37 GiB for the installer, plus the source itself. The ZIP and installer inputs use a temporary directory in the builder home. Keep 12 GiB free on the output drive for a manual transfer.
@@ -80,6 +80,6 @@ python -I pc/tools/builder-gui/make_exe.py --shell RunnerRecompiled-shell.apk --
 
 The desktop template reads version-builder.json. The standalone mobile APK reads version-pc.json. Validate the EXE, personal APK and installation before [publishing the Windows feed](../updates/README.md).
 
-## Linux and macOS previews
+## Linux and macOS
 
-[Download and setup instructions](../README.md#linux-and-macos-previews) cover the separately packaged 0.3.7 previews. Use an installed GOG folder. The Windows 0.5.2 installer import and updater instructions above apply to the Windows EXE. Keep your original signing key when switching build hosts.
+See [Linux Qt](LINUX.md) and [macOS](MACOS.md) for the 0.5.4 test packages. Both use the shared desktop Android shell. Preserve your original signing key when changing hosts.

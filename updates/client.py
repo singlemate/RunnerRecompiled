@@ -105,7 +105,14 @@ def check(platform, channel, mode):
     path = download(item, folder)
     if mode == "download":
         return "Saved in Downloads/RunnerBuilder: " + item["versionName"]
-    install(platform, path)
+    import fcntl
+    lock = Path.home()/".runnerbuilder-work.lock"
+    with lock.open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return "Build active. Check again after it finishes."
+        install(platform, path)
     return "Installed. Restart RunnerBuilder."
 
 

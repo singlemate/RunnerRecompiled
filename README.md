@@ -2,6 +2,10 @@
   <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
 </p>
 
+**0.5.4 test branch** · [Four-platform build workflow](https://github.com/singlemate/RunnerRecompiled/actions/workflows/build-all.yml) · [Testing and signing](updates/README.md)
+
+The test artifacts use a temporary Android signing key. Keep your existing installation and saves. Use a separate device for Android tests. The macOS package contains a universal app. See [macOS](pc/MACOS.md) and [Linux](pc/LINUX.md) for the new desktop clients. The download links below refer to published releases.
+
 **Stable 0.5.2** · [Android ARM64 APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.2/RunnerBuilder-0.5.2.apk) · [Windows x64 EXE](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.2/RunnerBuilder.exe) · [Release notes](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.2)
 
 **[0.5.3 preview for Android and Windows](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.3)** adds swipe camera controls, a touch layout editor and a performance monitor. Open **Settings → Controls** to try them. To receive previews, enable **Updates → Pre-release channel**. [How to update](updates/README.md)

@@ -9,12 +9,13 @@ in a writable directory and replace the old EXE while it is closed.
 
 | RunnerBuilder package | Checks for updates | Downloads automatically | Installs automatically |
 |---|---|---|---|
+| Linux Qt and macOS, 0.5.4 candidate | At launch and on request | On by default | Opt-in with OS authorization |
 | Standalone Android APK, 0.5.2 and 0.5.3 | At launch | On by default, unmetered Wi-Fi by default | Opt-in. Android may still request confirmation. |
 | Windows EXE, 0.5.2 and 0.5.3 | At launch | On by default | Opt-in, after active work finishes |
 | Linux Qt 0.3.7-3 | At launch or on refresh | No | No |
 | macOS 0.3.7-2 | In the background or on request | No | No |
 
-On [Linux and macOS](../README.md#linux-and-macos-previews), click the version to open the release page, then download and install the package manually. These previews look for matching packages on GitHub. The signed feeds currently cover only Android and Windows.
+On [Linux and macOS](../README.md#linux-and-macos-previews), click the version to open the release page, then download and install the package manually. These previews look for matching packages on GitHub. Starting with 0.5.4 the Linux and macOS apps use signed feeds too. Install this first new package manually. Choose Stable or Pre-release, then Notify, Auto-download or Auto-install. Changes are saved for the next check. Downloads go to `~/Downloads/RunnerBuilder`. Linux invokes pkexec and dpkg. macOS requests administrator approval for Installer. Restart the app after installation. The macOS updater requires Python 3 and OpenSSL. A missing feed is expected until the first release on each channel.
 
 Updating RunnerBuilder and rebuilding the game are separate steps. Keep your original import or game files. Rebuild a desktop-generated APK with the original signing key to preserve the installed app's data.
 
@@ -56,7 +57,15 @@ For each new game runtime version, update RunnerBuilder for Android, Windows, Li
 3. Test the upgrade from the previous package on each platform. Check version detection, download, installation, restart and preservation of imports, saves and signing keys. Record any manual steps.
 4. Verify the release assets, checksums and applicable update feeds. If a platform is blocked, report the missing package before publishing and keep its last working download clearly labeled.
 
-### Signed Android and Windows feeds
+### Candidate builds
+
+Before a new version, run `python packaging/version.py --set X.Y.Z BUILD` with a higher version and build number, then edit the release notes in both version JSON files. Run `python packaging/version.py` to check the four host versions without changing files.
+
+Push to a release/* branch to run [build-all.yml](../.github/workflows/build-all.yml). A single source revision produces the Android test APK, a shared desktop Android shell, Windows EXE, Linux AMD64 DEB and universal macOS PKG and ZIP. CI generates a disposable APK key. Never publish that APK. Build the production APK locally with the original protected key. Keep all private keys off GitHub.
+
+CI uses the compiler toolchain from the SHA-256 pinned public 0.5.3 APK. It rebuilds the launcher, scripts, runtime sources and metadata. The seven public native libraries in `packaging/native.zip` are inputs. Rebuild them when JNI or DXVK changes. The test job checks the package set and generates a test checksum list. It does not publish releases.
+
+### Signed feeds
 
 1. The default branch needs the workflow, updates/release.py and
    updates/update-public.pem. Keep the matching RSA private key offline.
@@ -71,8 +80,7 @@ For each new game runtime version, update RunnerBuilder for Android, Windows, Li
 3. Build the Android package with android/builder/build.py and pass
    --desktop-shell-out to also generate a clean PC shell. Use that shell
    with pc/tools/builder-gui/make_exe.py. Check the APK with check_apk.py,
-   apksigner and zipalign. Publish only the standalone RunnerBuilder-X.Y.Z.apk
-   and/or RunnerBuilder.exe in a GitHub release tagged builder-X.Y.Z.
+   apksigner and zipalign. Collect the five public packages in a directory named dist. Use a GitHub release tagged builder-X.Y.Z.
    Never attach a personal APK. Verify the binaries before approving signing.
 4. Before publishing, run the local signing commands below and attach
    each generated JSON next to its binary in the same release draft.
@@ -93,9 +101,14 @@ Use Python 3.11+ and OpenSSL. Run from the repository root with a local
 output directory. No upload is involved.
 
 ```text
-python updates/publish.py RunnerBuilder-0.4.2.apk android prerelease builder-0.4.2 PRIVATE_PEM feeds
-python updates/publish.py RunnerBuilder.exe windows prerelease builder-0.4.2 PRIVATE_PEM feeds
+python updates/publish.py dist/RunnerBuilder-0.5.4.apk android prerelease builder-0.5.4 PRIVATE_PEM dist
+python updates/publish.py dist/RunnerBuilder.exe windows prerelease builder-0.5.4 PRIVATE_PEM dist
+python updates/publish.py dist/runnerbuilder_0.5.4-1_amd64.deb linux prerelease builder-0.5.4 PRIVATE_PEM dist
+python updates/publish.py dist/RunnerBuilder-0.5.4-1-macOS.pkg macos prerelease builder-0.5.4 PRIVATE_PEM dist
+python updates/check_release.py dist --channel prerelease
 ```
+
+Run the final check on Linux with Python 3.11+, dpkg-deb, OpenSSL and Android apksigner available. It verifies the production Android certificate and the four signed manifests. Attach SHA256SUMS.txt as well. The macOS ZIP is a manual download. The macOS feed selects the PKG.
 
 The OPENSSL environment variable can specify the executable. The Java
 test in pc/tests/SignedUpdateTest.java takes the public modulus, Android

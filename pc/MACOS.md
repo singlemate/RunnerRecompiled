@@ -1,38 +1,21 @@
-# RunnerBuilder for macOS (experimental)
+# RunnerBuilder 0.5.4 for macOS
 
-## Быстрый старт
+The universal launcher targets Apple Silicon and Intel Macs running macOS 12 or later. The test package is ad hoc signed and has no Apple notarization. macOS may block it. If that happens, record the exact message and macOS version. Keep system security settings enabled.
 
-1. Распакуйте весь архив на Mac. Понадобятся [Homebrew](https://brew.sh/), интернет и установленная Windows-версия игры из GOG. Можно скопировать папку с ПК. Оставьте 16 ГБ свободного места после установки инструментов.
-2. Откройте `RunnerBuilder.command` двойным щелчком. Если файл потерял права на запуск, откройте Terminal в распакованной папке и выполните `bash RunnerBuilder.command`.
-3. Укажите папку с `Binaries`, `Engine` и `TdGame`, затем папку результата. Выберите **APK + ZIP** или **ADB**. Для ADB подключите одно устройство с отладкой по USB и подтвердите подключение на нём.
-4. Подтвердите установку недостающих инструментов через Homebrew. Оставьте Terminal открытым до завершения сборки. В режиме **APK + ZIP** перенесите оба файла на Android, установите APK и выберите ZIP при первом запуске.
-5. Сохраните ключ из `~/Library/Application Support/RunnerBuilder/` для обновлений. При переходе с Windows до первой сборки перенесите сюда свой `personal-key.json` или `personal-key.p12`. Не публикуйте ключ, APK и ZIP.
+## Проверка на Mac
+
+1. Распакуйте артефакт **test-macos** из GitHub Actions. Установите PKG или распакуйте внутренний ZIP и скопируйте RunnerBuilder.app в «Программы». Достаточно одного варианта.
+2. Запустите RunnerBuilder и проверьте номер 0.5.4-1. Для проверки обновлений нужен Python 3. До публикации первого канала сообщение **No published feed yet** ожидаемо. Проверьте Stable и Pre-release кнопкой **Check for updates**.
+3. Нажмите **Launch builder**. Нужны Homebrew, Python 3.10+, LLVM и Android NDK. Для передачи на устройство также нужен ADB. При первом запуске сборщик предложит установить недостающие зависимости. Оставьте Terminal открытым.
+4. Выберите установленную папку GOG, ZIP или папку с EXE и тремя BIN версии 41238. После размещения источника оставьте соответственно 16, 28 или 37 ГиБ. Для первого теста выберите **APK + ZIP**. Для установки через ADB доступны USB и Wi-Fi.
+5. Проверьте повторную сборку с тем же источником. Ключ и кэш хранятся в `~/Library/Application Support/RunnerBuilder`. Сохраните исходный ключ перед переходом с другого компьютера. Не отправляйте ключ, APK или игру вместе с отчётом.
+
+При ошибке укажите модель и процессор Mac, версию macOS, тип источника и последний этап. Удалите личные пути из фрагмента ошибки.
 
 ## Quick start
 
-Extract the entire macOS archive. Install [Homebrew](https://brew.sh/) and double-click **RunnerBuilder.command**. If the execute bit was lost, run `bash RunnerBuilder.command` in the extracted folder. Choose your installed Windows GOG game directory (copied from a PC is fine) and the destination. Offline installer EXEs are unsupported. Allow 16 GiB free after installing tools.
+Install the PKG or copy the app from the ZIP into Applications. Choose **Launch builder** and keep Terminal open. The launcher can install missing build dependencies through Homebrew after confirmation. Use an installed GOG folder, an installed ZIP or the four-part 41238 installer. Choose **APK + ZIP**, USB or Wi-Fi. Keep your original personal key in `~/Library/Application Support/RunnerBuilder` when switching hosts. Keep all personal builds private.
 
-Choose **APK + ZIP** for manual installation or **ADB** for a single connected and authorized Android device. Approve missing tools in the prompt and leave Terminal open. For manual installation, copy both files to Android, install the APK and select the ZIP in the app. Keep the output and signing key private. To update a Windows-built APK, copy your original personal-key.json or personal-key.p12 into `~/Library/Application Support/RunnerBuilder/` before your first build.
+Automatic checks use the stable channel by default. Choose **Notify**, **Auto-download** or **Auto-install**. Click **Check for updates** to apply the selected mode now. The installer asks for administrator approval. Quit and reopen RunnerBuilder after installation. Automatic updates target Applications, so replace any older copy you still open from Downloads.
 
-## Command line
-
-The launcher uses Python 3.10+, [LLVM](https://formulae.brew.sh/formula/llvm) and the [Android NDK](https://formulae.brew.sh/cask/android-ndk). For manual setup run the following in the extracted package.
-
-```bash
-brew install python llvm
-brew install --cask android-ndk
-python3 -I -X utf8 -u pc/tools/builder.py --game "/path/to/GOG game" \
-  --out "$HOME/RunnerOutput" --home "$HOME/Library/Application Support/RunnerBuilder" --lang en
-```
-
-Set `LLVM_PREFIX` to an LLVM installation with lib/libLLVM.dylib and `ANDROID_NDK_HOME` to the NDK root to override defaults. Use a Python and LLVM of the same host architecture. For device installation, install `brew install --cask android-platform-tools` and add `--device`. For wireless debugging use `--connect IP:PORT` after pairing. Use `--jobs 4` to limit parallel work.
-
-## Packaging from the repository
-
-The repository excludes APKs. Use an existing public Android shell and the matching third-party notices. Generate the shell as described in pc/BUILDER.md.
-
-```bash
-python3 -I pc/tools/builder-gui/make_macos.py --shell RunnerRecompiled-shell.apk --notices THIRD-PARTY-NOTICES.txt
-```
-
-The archive is written to `build/`. This preview has not been validated end to end on Mac hardware.
+The GitHub runner checks the universal binary, package installation and launcher self-test. A full build from a private GOG copy on Mac still needs device testing.

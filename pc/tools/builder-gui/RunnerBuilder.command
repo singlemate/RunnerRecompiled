@@ -85,6 +85,14 @@ Android SDK Terms: https://developer.android.com/studio/terms" "$cancel" "$(mess
     hash -r
 fi
 umask 077
+if [[ $mode == ADB && -f "$out/RunnerRecompiled-pc-personal.apk" ]]; then
+    action=$(dialog "$(message "В папке уже есть APK. Повторить установку с тем же источником?" "Existing APK found. Retry installation using the same game source?")" "$cancel" "Build" "Retry") || exit 0
+    if [[ $action == Retry ]]; then
+        python3 -I -X utf8 -u pc/tools/device.py --game "$game" --apk "$out/RunnerRecompiled-pc-personal.apk" \
+            --home "$HOME/Library/Application Support/RunnerBuilder" --lang "$lang" "${args[@]:1}"
+        exit
+    fi
+fi
 python3 -I -X utf8 -u pc/tools/builder.py --game "$game" --out "$out" \
     --home "$HOME/Library/Application Support/RunnerBuilder" --lang "$lang" "${args[@]+"${args[@]}"}"
 open "$out"

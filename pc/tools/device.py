@@ -388,6 +388,7 @@ def main():
     ap.add_argument("--test-transfer", action="store_true", help="проверка: передать всё во временную папку и удалить")
     ap.add_argument("--lang", default="ru")
     args = ap.parse_args()
+    lock = builder.work_lock()
     builder.set_language(args.lang)
     with builder.gog_import.source(args.game, args.home, builder.download, stage) as game:
         install_game(args, game)
