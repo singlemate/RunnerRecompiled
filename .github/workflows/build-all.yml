@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
+        with: {distribution: temurin, java-version: '21'}
       - name: Build a test APK and shared desktop shell
         env:
           GH_TOKEN: ${{ github.token }}
@@ -28,7 +28,7 @@ jobs:
           gh release download builder-0.5.3 -p RunnerBuilder-0.5.3.apk
           curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.26.0/ecj-3.26.0.jar -o ecj.jar
           echo "ac0ba5876eaf7ebb47749a0d1be179c51f194b9dd0b875d1c09e1b530f5a2db5  ecj.jar" | sha256sum -c -
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' >/dev/null
           tools="$ANDROID_HOME/build-tools/35.0.0"
           version=$(python -c 'import json;print(json.load(open("version-pc.json"))["versionName"])')
           apk="dist/RunnerBuilder-$version.apk"
