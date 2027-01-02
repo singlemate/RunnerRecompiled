@@ -26,12 +26,21 @@ def digest(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
+ANDROID_CERT = "24c5d20500ceafbbe1daf3f4d4e3c995ef4d62758a25cd6f3ceb65e46ff08f5d"
+
+
+def packages(version):
+    names = assets(version)
+    mac = names['macos'][:-4]
+    return list(dict.fromkeys([*names.values(), mac+'.zip', mac+'.dmg', *linux_packages(version)]))
+
+
 def check(folder, test=False, channel=None):
     version = json.loads((ROOT/'version-builder.json').read_text(encoding='utf8'))
     names = assets(version['versionName'])
     mac = names['macos'][:-4]
     linux = linux_packages(version['versionName'])
-    files = list(dict.fromkeys([*names.values(), mac+'.zip', mac+'.dmg', *linux]))
+    files = packages(version['versionName'])
     for name in files:
         p = folder/name
         if not p.is_file() or p.is_symlink() or not 0 < p.stat().st_size <= 1024**3:
@@ -71,8 +80,7 @@ def check(folder, test=False, channel=None):
                     raise ValueError("Linux payload mismatch: "+name)
     if not test:
         cert = subprocess.check_output(["apksigner", "verify", "--print-certs", str(folder/names["android"])], text=True)
-        expected = "24c5d20500ceafbbe1daf3f4d4e3c995ef4d62758a25cd6f3ceb65e46ff08f5d"
-        if "Signer #1 certificate SHA-256 digest: " + expected not in cert.splitlines():
+        if "Signer #1 certificate SHA-256 digest: " + ANDROID_CERT not in cert.splitlines():
             raise ValueError("Wrong Android signing certificate")
         from client import decode
         for platform, name in names.items():

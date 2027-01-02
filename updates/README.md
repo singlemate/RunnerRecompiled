@@ -49,6 +49,30 @@ the corresponding channel has a release.
 
 ## Publishing
 
+### One-command release from the maintainer's computer
+
+Prepare a new version and build number with `python packaging/version.py --set X.Y.Z BUILD`, review the notes in both version files and merge the changes into `main`. Use a clean checkout of the current commit. Sign in to GitHub CLI with an account that can dispatch Actions, read artifacts and publish releases. Use Python 3.11+, Java 17+ and OpenSSL. Set these local environment variables to absolute paths once.
+
+| Variable | Local path |
+|---|---|
+| `RUNNER_APK_KEY` | Existing mobile release signing key used by the Android builder |
+| `RUNNER_UPDATE_KEY` | Private PEM matching `updates/update-public.pem` |
+| `RUNNER_BUILD_TOOLS` | Android SDK build-tools directory containing `lib/apksigner.jar` and `zipalign` |
+| `JAVA_HOME` and `OPENSSL` | Optional Java home and OpenSSL executable if unavailable on PATH |
+
+Keep both keys outside the repository and GitHub. From the project root, choose **one** command for the new version.
+
+```sh
+python updates/ship.py stable
+python updates/ship.py prerelease
+```
+
+The command starts the four-platform build on GitHub and waits for success. It checks all ten package hashes and the APK contents, replaces the disposable Android signature locally, verifies the production certificate and alignment, then signs four update feeds. It uploads only the ten public packages, four signed feeds and two checksum lists. GitHub receives the release as a draft. The command checks every uploaded SHA-256 digest before publishing. The normal release event starts feed verification and documentation updates. Keep the computer online until the command prints the release URL.
+
+Use `--notes FILE.md` for custom Markdown instead of the version summary. Add `--run-id ID` to reuse a successful build from the exact commit, including after an upload interruption. Use the same ID when resuming a draft. Conflicting assets and existing public releases are never overwritten. Review conflicts manually. A preview uses its own version and never becomes the latest stable download.
+
+Run `python updates/ship.py stable --dry-run` to test the build and downloads without reading private keys, creating a tag or publishing. Dry runs still require GitHub CLI, Java and Android build-tools. The manual steps below remain available for independent checks. Publishing an empty release on the GitHub website cannot trigger local signing.
+
 ### Release checklist for all four platforms
 
 The [README workflow](../.github/workflows/readme.yml) reads the latest stable GitHub release when a release is published or edited. It updates only the marked download and Linux command sections in the root README on `main`. Newer previews get a separate link. The stable release needs an APK, EXE, DEB, matching macOS DMG/PKG/ZIP and SHA256SUMS.txt. Optional Linux formats appear when uploaded. The highest numeric packaging revision wins for each Linux format.
@@ -68,7 +92,7 @@ For each new game runtime version, update RunnerBuilder for Android, Windows, Li
 
 Before a new version, run `python packaging/version.py --set X.Y.Z BUILD` with a higher version and build number, then edit the release notes in both version JSON files. Run `python packaging/version.py` to check the four host versions without changing files.
 
-Push to a release/* branch to run [build-all.yml](../.github/workflows/build-all.yml). A single source revision produces the Android test APK, a shared desktop Android shell, Windows EXE, Linux x86_64 packages (DEB, RPM, Arch, AppImage and TAR.XZ) and universal macOS DMG, PKG and ZIP. CI generates a disposable APK key. Never publish that APK. Build the production APK locally with the original protected key. Keep all private keys off GitHub.
+Push to a release/* branch to run [build-all.yml](../.github/workflows/build-all.yml). A single source revision produces the Android test APK, a shared desktop Android shell, Windows EXE, Linux x86_64 packages (DEB, RPM, Arch, AppImage and TAR.XZ) and universal macOS DMG, PKG and ZIP. CI generates a disposable APK key. Never publish that APK with the test signature. The local release tool signs it with the original protected key. Keep all private keys off GitHub.
 
 The `test-linux` artifact contains all five Linux formats and a SHA-256 manifest. The Debian 12 job rebuilds the DEB from the current Android shell, then creates the other formats from that payload. It checks both Qt language variants, unpacks each package and tests the bundled Python and LLVM in both portable formats. Only DEB is used for automatic installation. Include all five packages in the candidate directory for the combined checksum check. Publish the Linux manifest alongside the packages. Releases after 0.5.4 need all five formats before the signed feeds can advance.
 
