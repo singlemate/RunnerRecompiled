@@ -1,6 +1,6 @@
 import Cocoa
 
-let current = "0.6.1-1"
+let current = "0.6.2-1"
 let releases = "https://github.com/singlemate/RunnerRecompiled/releases"
 let russian = Locale.preferredLanguages.first?.hasPrefix("ru") == true
 func t(_ ru: String, _ en: String) -> String { russian ? ru : en }

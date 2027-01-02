@@ -92,6 +92,15 @@ final class LauncherUi {
         r.setPadding(0, dp(c, 10), 0, dp(c, 10));
         r.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
         r.addView(control);
+        if (control instanceof Toggle) {
+            if (control.getContentDescription() == null) {
+                View title = label instanceof LinearLayout ? ((LinearLayout)label).getChildAt(0) : label;
+                if (title instanceof TextView) control.setContentDescription(((TextView)title).getText());
+            }
+            r.setPadding(0, dp(c, 5), 0, dp(c, 5));
+            r.setOnClickListener(v -> control.performClick());
+            r.setFocusable(false);
+        }
         r.setBackground(new Underline(LINE, dp(c, 1)));
         return r;
     }
@@ -120,32 +129,82 @@ final class LauncherUi {
     }
 
     private static void paintSegment(TextView t, boolean on) {
+        t.setSelected(on);
         t.setBackgroundColor(on ? INK : Color.TRANSPARENT);
         t.setTextColor(on ? Color.WHITE : INK);
     }
 
-    /** Square toggle (red when on). */
+    static void accent(android.widget.SeekBar bar) {
+        android.content.res.ColorStateList tint = android.content.res.ColorStateList.valueOf(RED);
+        bar.setProgressTintList(tint);
+        bar.setThumbTintList(tint);
+    }
+
+    static Drawable activePanel(Context c) {
+        GradientDrawable marker = box(RED, 0, 0, c);
+        android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(
+            new Drawable[]{box(Color.WHITE, 0, 0, c), marker});
+        layers.setLayerWidth(1, dp(c, 3));
+        layers.setLayerGravity(1, Gravity.START | Gravity.FILL_VERTICAL);
+        return layers;
+    }
+
     static final class Toggle extends View {
         private boolean on;
+        private float fraction;
+        private final android.animation.ArgbEvaluator colors = new android.animation.ArgbEvaluator();
+        private android.animation.ValueAnimator animation;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private java.util.function.Consumer<Boolean> listener;
-        void resetOff() { on = false; invalidate(); }
-        Toggle(Context c, boolean on, java.util.function.Consumer<Boolean> listener) {
+
+        boolean isChecked() { return on; }
+        void resetOff() { change(false); }
+
+        Toggle(Context c, boolean initial, java.util.function.Consumer<Boolean> listener) {
             super(c);
-            this.on = on;
-            this.listener = listener;
-            setClickable(true);
+            on = initial;
+            fraction = on ? 1 : 0;
             setFocusable(true);
-            setOnClickListener(v -> { this.on = !this.on; invalidate(); this.listener.accept(this.on); });
+            setOnClickListener(v -> {
+                change(!on);
+                listener.accept(on);
+            });
         }
-        @Override protected void onMeasure(int w, int h) { setMeasuredDimension(dp(getContext(), 40), dp(getContext(), 22)); }
+
+        private void change(boolean next) {
+            if (on == next) return;
+            on = next;
+            if (animation != null) animation.cancel();
+            animation = android.animation.ValueAnimator.ofFloat(fraction, on ? 1 : 0);
+            animation.setDuration(155);
+            animation.addUpdateListener(value -> {
+                fraction = (float)value.getAnimatedValue();
+                invalidate();
+            });
+            animation.start();
+        }
+
+        @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.setClassName("android.widget.Switch");
+            info.setCheckable(true);
+            info.setChecked(on);
+        }
+        @Override protected void onMeasure(int w, int h) {
+            setMeasuredDimension(resolveSize(dp(getContext(), 56), w), resolveSize(dp(getContext(), 48), h));
+        }
         @Override protected void onDraw(Canvas canvas) {
-            float w = getWidth(), h = getHeight(), pad = dp(getContext(), 3);
-            paint.setColor(on ? RED : 0xFFCFD6DB);
-            canvas.drawRect(0, 0, w, h, paint);
+            float u = getResources().getDisplayMetrics().density;
+            canvas.translate(getWidth() - 48*u, (getHeight() - 24*u)/2);
+            canvas.scale(u, u);
+            if (isFocused()) {
+                paint.setColor(INK);
+                canvas.drawRect(-2, -2, 50, 26, paint);
+            }
+            paint.setColor((int) colors.evaluate(fraction, 0xFFA4B1BB, RED));
+            canvas.drawRect(0, 0, 48, 24, paint);
             paint.setColor(Color.WHITE);
-            float knob = h - 2 * pad, x = on ? w - pad - knob : pad;
-            canvas.drawRect(x, pad, x + knob, pad + knob, paint);
+            float x = 3 + 24*fraction;
+            canvas.drawRect(x, 3, x + 18, 21, paint);
         }
     }
 

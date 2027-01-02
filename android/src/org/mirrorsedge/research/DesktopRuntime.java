@@ -2,7 +2,7 @@ package org.mirrorsedge.research;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.widget.CheckBox;
+import android.widget.TextView;
 import java.io.*;
 import java.nio.file.*;
 import java.security.*;
@@ -156,15 +156,21 @@ final class DesktopRuntime {
         AlertDialog[] dialog = new AlertDialog[1];
         a.runOnUiThread(() -> {
             if (a.isFinishing() || a.isDestroyed()) { done.countDown(); return; }
-            CheckBox restore = new CheckBox(a);
-            restore.setText(BuilderActivity.tr(a, "Перенести сохранение Runner.dat", "Import previous Runner.dat"));
+            LauncherUi.Toggle restore = new LauncherUi.Toggle(a, false, value -> {});
+            TextView title = new TextView(a);
+            title.setText(BuilderActivity.tr(a, "Перенести сохранение Runner.dat", "Import previous Runner.dat"));
             AlertDialog.Builder b = new AlertDialog.Builder(a)
                 .setTitle(BuilderActivity.tr(a, "Разрешить запуск кода с ПК?", "Allow code from this computer?"))
                 .setMessage(BuilderActivity.tr(a, "Подтвердите только для своей сборки, если код совпадает с журналом на ПК.",
                     "Only accept your own build if the code matches the computer log.") + "\nSHA-256 · " + code)
                 .setPositiveButton(android.R.string.ok, (d,w) -> { result[0] = true; result[1] = offer && restore.isChecked(); })
                 .setNegativeButton(android.R.string.cancel, null);
-            if (offer) b.setView(restore);
+            if (offer) {
+                int pad = LauncherUi.dp(a, 22);
+                android.widget.LinearLayout option = LauncherUi.row(a, title, restore);
+                option.setPadding(pad, 0, pad, 0);
+                b.setView(option);
+            }
             dialog[0] = b.create();
             dialog[0].setOnDismissListener(d -> done.countDown());
             dialog[0].show();

@@ -431,7 +431,8 @@ public class PcLauncherActivity extends Activity {
             TextView item = navItems.get(i);
             item.setTextColor(on ? INK : NAV);
             item.setTypeface(on ? MEDIUM : android.graphics.Typeface.DEFAULT);
-            item.setBackgroundColor(on ? 0x99FFFFFF : 0);
+            item.setSelected(on);
+            item.setBackground(on ? activePanel(this) : null);
         }
     }
 
@@ -560,6 +561,7 @@ public class PcLauncherActivity extends Activity {
         android.widget.TextView caption = text(this, title + "   " + value + "%", 15, INK, false);
         c.addView(caption, gap(10));
         android.widget.SeekBar bar = new android.widget.SeekBar(this);
+        accent(bar);
         bar.setMax(max - min);
         bar.setProgress(value - min);
         bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
@@ -588,6 +590,7 @@ public class PcLauncherActivity extends Activity {
         android.widget.TextView caption = text(this, "", 13, INK, true);
         tools.addView(caption);
         android.widget.SeekBar size = new android.widget.SeekBar(this);
+        accent(size);
         size.setMax(110);
         tools.addView(size, new LinearLayout.LayoutParams(0, -2, 1));
         size.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
@@ -666,6 +669,7 @@ public class PcLauncherActivity extends Activity {
         fovText.addView(fovLabel);
         fovText.addView(text(this, Tr.t("Шире — больше видно по краям"), 12, MUTED, false));
         SeekBar fov = new SeekBar(this);
+        accent(fov);
         fov.setMax(140 - 60);
         fov.setProgress(Math.max(0, prefs().getInt("fov", 0) - 60));
         SeekBar.OnSeekBarChangeListener fovChange = new SeekBar.OnSeekBarChangeListener() {

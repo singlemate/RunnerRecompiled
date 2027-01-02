@@ -1,6 +1,6 @@
 {
-  "versionCode": 34,
-  "versionName": "0.6.1",
-  "notes": "Android bug reports now preview filtered diagnostics and fill in the GitHub form. Full ZIP export remains optional.",
-  "notesRu": "В Android можно проверить выдержку из логов перед открытием формы GitHub. Полный ZIP по-прежнему можно приложить вручную."
+  "versionCode": 35,
+  "versionName": "0.6.2",
+  "notes": "Redesigned Android update settings, channel selection and unified launcher controls.",
+  "notesRu": "Новый раздел обновлений, выбор канала и единый стиль элементов управления в лаунчере Android."
 }

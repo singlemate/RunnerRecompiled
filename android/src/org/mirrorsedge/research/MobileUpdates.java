@@ -24,7 +24,8 @@ final class MobileUpdates {
     final DownloadManager dm;
     final Handler timer = new Handler(Looper.getMainLooper());
     final TextView status;
-    final Button action;
+    final Btn action;
+    final TextView lastCheck, channelHint;
     final int installed;
     boolean active, started, busy, manual, asked, checkingPermission;
     JSONObject update;
@@ -35,8 +36,10 @@ final class MobileUpdates {
         a = owner;
         prefs = a.getSharedPreferences("updates", 0);
         dm = a.getSystemService(DownloadManager.class);
-        status = text(a,"",15,INK,false);
-        action = new Button(a);
+        status = text(a,t("Проверка не выполнялась","Not checked yet"),15,INK,true);
+        lastCheck = text(a,"",12,NAV,false);
+        channelHint = text(a,"",13,NAV,false);
+        action = cta(a,"",v -> { if (!busy) { manual=true; asked=false; offer(); } });
         try { installed = a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionCode; }
         catch (Exception e) { throw new IllegalStateException(e); }
         id = prefs.getLong("id",-1);
@@ -45,46 +48,106 @@ final class MobileUpdates {
     String t(String ru,String en) { return BuilderActivity.tr(a,ru,en); }
     boolean opt(String name) { return prefs.getBoolean(name, name.equals("startup") || name.equals("download") || name.equals("wifi")); }
     String channel() { return opt("preview") ? "prerelease" : "stable"; }
-    void option(LinearLayout box, String key, String title) {
-        Switch s = new Switch(a);
-        s.setText(title);
-        s.setTextColor(INK);
-        s.setMinHeight(dp(a,44));
-        s.setChecked(opt(key));
-        s.setOnCheckedChangeListener((v,on) -> {
+    private LinearLayout stack() {
+        LinearLayout group = new LinearLayout(a);
+        group.setOrientation(LinearLayout.VERTICAL);
+        return group;
+    }
+
+    private void section(LinearLayout box, String title) {
+        TextView heading = kicker(a,title);
+        heading.setPadding(0,dp(a,18),0,dp(a,7));
+        box.addView(heading);
+    }
+
+    private void option(LinearLayout box, String key, String title, String hint) {
+        LinearLayout label = stack();
+        label.addView(text(a,title,15,INK,true));
+        label.addView(text(a,hint,12,NAV,false));
+        Toggle toggle = new Toggle(a,opt(key),on -> {
             prefs.edit().putBoolean(key,on).apply();
-            if (key.equals("preview") || key.equals("wifi")) {
-                clear();
-                status.setText(t("Проверьте обновления","Check for updates"));
-            }
+            if (key.equals("wifi")) resetPolicy();
         });
-        box.addView(s);
+        box.addView(row(a,label,toggle));
+    }
+
+    private void resetPolicy() {
+        clear();
+        status.setText(t("Проверьте обновления","Check for updates"));
+        refreshDetails();
+    }
+
+    private void refreshDetails() {
+        long when = prefs.getLong("checked-"+channel(),0);
+        lastCheck.setText(when == 0 ? t("Нет успешных проверок","No successful checks yet") :
+            t("Последняя проверка · ","Last checked · ") +
+            android.text.format.DateFormat.getDateFormat(a).format(new java.util.Date(when)) + "  " +
+            android.text.format.DateFormat.getTimeFormat(a).format(new java.util.Date(when)));
+        channelHint.setText(opt("preview")
+            ? t("Ранние сборки для тестирования. Возможны ошибки.", "Early builds for testing. Expect occasional issues.")
+            : t("Только стабильные выпуски.", "Stable releases only."));
     }
 
     View page() {
         ScrollView scroll = new ScrollView(a);
-        LinearLayout c = new LinearLayout(a);
+        LinearLayout c = new LinearLayout(a) {
+            @Override protected void onMeasure(int width, int height) {
+                int limit = Math.min(MeasureSpec.getSize(width), dp(a,660));
+                super.onMeasure(MeasureSpec.makeMeasureSpec(limit,MeasureSpec.EXACTLY),height);
+            }
+        };
         c.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(a,26);
+        int p = dp(a,20);
         c.setPadding(p,p,p,p);
-        scroll.addView(c);
-        String version="";
-        try { version=a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName; }
-        catch (PackageManager.NameNotFoundException ignored) { }
-        c.addView(text(a,t("Обновления","Updates")+"  ·  "+version+" ("+installed+")",23,INK,true));
-        option(c,"startup",t("Проверять при запуске","Check at startup"));
-        option(c,"download",t("Скачивать автоматически","Download automatically"));
-        option(c,"wifi",t("Только по Wi-Fi","Wi-Fi only"));
-        option(c,"install",t("Устанавливать автоматически","Install automatically"));
-        option(c,"preview",t("Предварительные версии","Pre-release channel"));
-        c.addView(status);
-        Button check = new Button(a);
-        check.setText(t("Проверить обновления","Check for updates"));
-        check.setOnClickListener(v -> { if (!busy) { manual=true; asked=false; check(); } });
-        c.addView(check);
+        scroll.addView(c,new FrameLayout.LayoutParams(-1,-2,android.view.Gravity.CENTER_HORIZONTAL));
+        String version = SessionLog.version(a);
+        c.addView(text(a,t("Обновления","Updates"),23,INK,true));
+        LinearLayout card = stack();
+        card.setBackground(activePanel(a));
+        card.setPadding(p,dp(a,12),p,dp(a,12));
+        card.addView(kicker(a,"RUNNERBUILDER  /  "+version+"  ·  "+installed));
+        status.setPadding(0,dp(a,5),0,dp(a,2));
+        card.addView(status);
+        card.addView(lastCheck);
+        LinearLayout.LayoutParams panel = new LinearLayout.LayoutParams(-1,-2);
+        panel.topMargin = dp(a,12);
+        c.addView(card,panel);
+        Btn check = cta(a,t("Проверить обновления","Check for updates"),v -> {
+            if (!busy) { manual=true; asked=false; check(); }
+        });
+        check.setGravity(android.view.Gravity.CENTER);
+        action.setGravity(android.view.Gravity.CENTER);
+        c.addView(check,new LinearLayout.LayoutParams(-1,-2));
         action.setVisibility(View.GONE);
-        action.setOnClickListener(v -> { manual=true; asked=false; if (!busy) offer(); });
-        c.addView(action);
+        c.addView(action,new LinearLayout.LayoutParams(-1,-2));
+
+        section(c,t("КАНАЛ ОБНОВЛЕНИЙ","UPDATE CHANNEL"));
+        LinearLayout channels = segments(a,new String[]{t("Стабильный","Stable"),t("Тестовый","Preview")},
+            opt("preview") ? 1 : 0, i -> {
+                if (opt("preview") == (i == 1)) return;
+                prefs.edit().putBoolean("preview",i == 1).apply();
+                resetPolicy();
+            });
+        for (int i=0; i<channels.getChildCount(); i++) {
+            TextView item=(TextView)channels.getChildAt(i);
+            item.setGravity(android.view.Gravity.CENTER);
+            item.setMinHeight(dp(a,44));
+            item.setPadding(dp(a,4),0,dp(a,4),0);
+            item.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));
+        }
+        c.addView(channels,new LinearLayout.LayoutParams(-1,-2));
+        channelHint.setPadding(0,dp(a,6),0,0);
+        c.addView(channelHint);
+        refreshDetails();
+        section(c,t("АВТОМАТИЧЕСКИЕ ОБНОВЛЕНИЯ","AUTOMATIC UPDATES"));
+        option(c,"startup",t("Проверять при запуске","Check at startup"),
+            t("Искать новую версию при открытии приложения.", "Look for updates when the app opens."));
+        option(c,"download",t("Скачивать автоматически","Download automatically"),
+            t("Загружать APK после проверки.", "Download the APK when an update is found."));
+        option(c,"wifi",t("Только по Wi-Fi","Wi-Fi only"),
+            t("Загружать APK только в безлимитной сети Wi-Fi.", "Download over unmetered Wi-Fi only."));
+        option(c,"install",t("Устанавливать автоматически","Install automatically"),
+            t("Android может запросить подтверждение.", "Android may ask for confirmation."));
         return scroll;
     }
 
@@ -160,6 +223,8 @@ final class MobileUpdates {
                 a.runOnUiThread(() -> {
                     busy=false;
                     if (a.isDestroyed() || !ch.equals(channel())) return;
+                    prefs.edit().putLong("checked-"+ch,System.currentTimeMillis()).apply();
+                    refreshDetails();
                     if (code<=installed) {
                         clear();
                         status.setText(t("Установлена актуальная версия","Up to date"));
@@ -181,6 +246,7 @@ final class MobileUpdates {
             } catch (Exception e) {
                 a.runOnUiThread(() -> {
                     busy=false;
+                    if (a.isDestroyed() || !ch.equals(channel())) return;
                     status.setText(e instanceof FileNotFoundException ?
                         t("В этом канале ещё нет публикаций","No releases in this channel yet") :
                         t("Канал недоступен или подпись неверна","Feed unavailable or invalid signature"));

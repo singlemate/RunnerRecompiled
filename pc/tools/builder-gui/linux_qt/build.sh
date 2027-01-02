@@ -9,7 +9,7 @@ pkg=$work/pkg
 base=$pkg/usr/lib/runnerbuilder
 doc=$pkg/usr/share/doc/runnerbuilder
 mkdir -p "$base/lib" "$pkg/DEBIAN" "$pkg/usr/bin" "$doc" "$work/debian"
-tar -xzf RunnerBuilder-0.6.1-linux-x86_64.tar.gz --strip-components=1 -C "$base" \
+tar -xzf RunnerBuilder-0.6.2-linux-x86_64.tar.gz --strip-components=1 -C "$base" \
     --exclude='*/pc/tools/builder-gui/linux_gui.py' --exclude='*/RunnerBuilder' --exclude='*/README.md'
 cp runner.png "$base"
 cp README.md "$doc"
@@ -55,7 +55,7 @@ deps=$(dpkg-shlibdeps --ignore-missing-info -O -e"$base/RunnerBuilder" "${plugin
 deps=$(echo "${deps#shlibs:Depends=}" | sed 's/, /\n/g' | grep -Ev '^(lib(qt6|icu)|qt6-)' | paste -sd, -)
 cat > "$pkg/DEBIAN/control" <<EOF
 Package: runnerbuilder
-Version: 0.6.1-1
+Version: 0.6.2-1
 Architecture: amd64
 Section: devel
 Priority: optional
@@ -67,4 +67,4 @@ Description: Qt 6 desktop builder for personal Android ARM64 APKs
  is bundled. Downloads Android build tools on first use.
 EOF
 cat "$pkg/DEBIAN/control"
-dpkg-deb -Zxz -z5 --root-owner-group --build "$pkg" "$out/runnerbuilder_0.6.1-1_amd64.deb"
+dpkg-deb -Zxz -z5 --root-owner-group --build "$pkg" "$out/runnerbuilder_0.6.2-1_amd64.deb"
