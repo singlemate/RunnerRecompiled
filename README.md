@@ -49,7 +49,7 @@ The initial build needs Internet access for the tools.
 
 ## Linux and macOS previews
 
-The latest published Linux and macOS packages are [0.3.7 previews](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.3.7). Use an installed GOG game folder. Android and Windows releases do not update these packages. The [in-app update channels](updates/README.md) cover Android and Windows only.
+The latest published Linux and macOS packages are [0.3.7 previews](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.3.7). Use an installed GOG game folder. Android and Windows releases do not update these packages. The Linux Qt and macOS apps check GitHub for newer packages. Click the version to download and install manually. [Compare update options across platforms](updates/README.md#update-support-by-platform).
 
 ### Linux x86_64
 

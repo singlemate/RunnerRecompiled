@@ -5,6 +5,19 @@ For standalone Android, install over the existing mobile APK, keep the import
 and tap **Build game** once. The Windows application is portable. Keep it
 in a writable directory and replace the old EXE while it is closed.
 
+## Update support by platform
+
+| RunnerBuilder package | Checks for updates | Downloads automatically | Installs automatically |
+|---|---|---|---|
+| Standalone Android APK, 0.5.2 and 0.5.3 | At launch | On by default, unmetered Wi-Fi by default | Opt-in. Android may still request confirmation. |
+| Windows EXE, 0.5.2 and 0.5.3 | At launch | On by default | Opt-in, after active work finishes |
+| Linux Qt 0.3.7-3 | At launch or on refresh | No | No |
+| macOS 0.3.7-2 | In the background or on request | No | No |
+
+On [Linux and macOS](../README.md#linux-and-macos-previews), click the version to open the release page, then download and install the package manually. These previews look for matching packages on GitHub. The signed feeds currently cover only Android and Windows.
+
+Updating RunnerBuilder and rebuilding the game are separate steps. Keep your original import or game files. Rebuild a desktop-generated APK with the original signing key to preserve the installed app's data.
+
 ## Client behaviour
 
 RunnerBuilder 0.5.2 defaults to stable on Android and Windows. Android uses
@@ -33,6 +46,17 @@ the corresponding channel has a release.
   its SHA-256 digest. It does not provide an Authenticode certificate.
 
 ## Publishing
+
+### Release checklist for all four platforms
+
+For each new game runtime version, update RunnerBuilder for Android, Windows, Linux and macOS together. The release workflow publishes feeds from uploaded assets. It does not build the packages.
+
+1. Use the same game runtime revision and release version for all four packages. Record any platform-specific packaging revision separately.
+2. Build the standalone Android APK, Windows EXE, Linux AMD64 DEB and macOS installer and app ZIP. Verify each package's version, launch it on its target platform and test a personal build.
+3. Test the upgrade from the previous package on each platform. Check version detection, download, installation, restart and preservation of imports, saves and signing keys. Record any manual steps.
+4. Verify the release assets, checksums and applicable update feeds. If a platform is blocked, report the missing package before publishing and keep its last working download clearly labeled.
+
+### Signed Android and Windows feeds
 
 1. The default branch needs the workflow, updates/release.py and
    updates/update-public.pem. Keep the matching RSA private key offline.
