@@ -4,7 +4,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-constexpr auto packageVersion = "0.6.0-1";
+constexpr auto packageVersion = "0.6.1-1";
 constexpr auto releases = "https://github.com/singlemate/RunnerRecompiled/releases";
 
 class Builder : public QWidget {

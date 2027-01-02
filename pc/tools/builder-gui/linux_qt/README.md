@@ -1,9 +1,9 @@
-# RunnerBuilder 0.6.0 for Linux x86_64
+# RunnerBuilder 0.6.1 for Linux x86_64
 
 Install the DEB package on a Debian-compatible x86_64 system from the download directory.
 
 ```sh
-sudo apt install ./runnerbuilder_0.6.0-1_amd64.deb
+sudo apt install ./runnerbuilder_0.6.1-1_amd64.deb
 ```
 
 Open RunnerBuilder from the desktop or run `runnerbuilder` as a regular user. Qt 6 is included. Select an installed GOG folder, an installed ZIP or the four-part offline installer (41238). Allow 16, 28 or 37 GiB respectively in addition to the source. Choose APK + ZIP, USB or Wi-Fi. Read and accept the Android SDK terms before the first tool download. The command line is available through `runnerbuilder --help`.

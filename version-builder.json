@@ -1,6 +1,6 @@
 {
-  "versionCode": 33,
-  "versionName": "0.6.0",
-  "notes": "Shared Android runtime, storage selection and graphics improvements. Rebuild the game once.",
-  "notesRu": "Выбор хранилища и улучшения графики. Пересоберите игру один раз."
+  "versionCode": 34,
+  "versionName": "0.6.1",
+  "notes": "Android bug reports now preview filtered diagnostics and fill in the GitHub form. Full ZIP export remains optional.",
+  "notesRu": "В Android можно проверить выдержку из логов перед открытием формы GitHub. Полный ZIP по-прежнему можно приложить вручную."
 }
