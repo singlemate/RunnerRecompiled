@@ -1,0 +1,221 @@
+diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -3088,6 +3088,17 @@
+ 
+     // Batch draws without state changes if possible
+     if (m_csDataType == D3D9CmdType::Draw) {
++      // The CS block ends at every state change. Only concatenate adjacent
++      // complete triangles in the same streams, preserving primitive order.
++      auto& prev = *static_cast<VkDrawIndirectCommand*>(m_csData->at(m_csData->count()-1));
++      if (PrimitiveType == D3DPT_TRIANGLELIST && prev.instanceCount == 1 && draw.instanceCount == 1
++       && uint64_t(prev.firstVertex) + prev.vertexCount == draw.firstVertex
++       && uint64_t(draw.firstVertex) + draw.vertexCount <= UINT32_MAX
++       && !(prev.vertexCount % 3) && !(draw.vertexCount % 3)) {
++        prev.vertexCount += draw.vertexCount;
++        if (rr::enabled()) rr::joined.add();
++        return D3D_OK;
++      }
+       auto* drawArgs = m_csChunk->pushData(m_csData, 1u);
+ 
+       if (likely(drawArgs)) {
+@@ -3140,6 +3151,17 @@
+ 
+     // Batch draws without state changes if possible
+     if (m_csDataType == D3D9CmdType::DrawIndexed) {
++      // The CS block ends at every state change. Only concatenate adjacent
++      // complete triangles in the same streams, preserving primitive order.
++      auto& prev = *static_cast<VkDrawIndexedIndirectCommand*>(m_csData->at(m_csData->count()-1));
++      if (PrimitiveType == D3DPT_TRIANGLELIST && prev.instanceCount == 1 && draw.instanceCount == 1
++       && uint64_t(prev.firstIndex) + prev.indexCount == draw.firstIndex && prev.vertexOffset == draw.vertexOffset
++       && uint64_t(draw.firstIndex) + draw.indexCount <= UINT32_MAX
++       && !(prev.indexCount % 3) && !(draw.indexCount % 3)) {
++        prev.indexCount += draw.indexCount;
++        if (rr::enabled()) rr::joined.add();
++        return D3D_OK;
++      }
+       auto* drawArgs = m_csChunk->pushData(m_csData, 1u);
+ 
+       if (likely(drawArgs)) {
+@@ -7340,30 +7362,6 @@
+   }
+ 
+ 
+-  void D3D9DeviceEx::BindTexture(DWORD StateSampler) {
+-    bool srgb = m_state.samplerStates[StateSampler][D3DSAMP_SRGBTEXTURE] & 0x1;
+-    D3D9CommonTexture* commonTex = GetCommonTexture(m_state.textures[StateSampler]);
+-
+-    EmitCs([
+-      cSlot       = StateSampler,
+-      cImageView  = commonTex->GetSampleView(srgb)
+-    ](DxvkContext* ctx) mutable {
+-      auto [stage, slot] = D3D9ShaderResourceMapping::getTextureSlotInfo(cSlot);
+-      ctx->bindResourceImageView(stage, slot, std::move(cImageView));
+-    });
+-  }
+-
+-
+-  void D3D9DeviceEx::UnbindTextures(uint32_t mask) {
+-    EmitCs([cMask = mask] (DxvkContext* ctx) {
+-      for (uint32_t i : bit::BitMask(cMask)) {
+-        auto [stage, slot] = D3D9ShaderResourceMapping::getTextureSlotInfo(i);
+-        ctx->bindResourceImageView(stage, slot, nullptr);
+-      }
+-    });
+-  }
+-
+-
+   void D3D9DeviceEx::UndirtySamplers(uint32_t mask) {
+     EnsureSamplerLimit();
+ 
+@@ -7375,15 +7373,38 @@
+ 
+ 
+   void D3D9DeviceEx::UndirtyTextures(uint32_t usedMask) {
+-    const uint32_t activeMask   = usedMask & m_textureSlotTracking.bound;
+-    const uint32_t inactiveMask = usedMask & ~m_textureSlotTracking.bound;
+-
+-    for (uint32_t i : bit::BitMask(activeMask))
+-      BindTexture(i);
+-
+-    if (inactiveMask)
+-      UnbindTextures(inactiveMask);
+-
++    using View = Rc<DxvkImageView>;
++    const View empty;
++    const View* pending[SamplerCount];
++    uint32_t changed = 0, count = 0;
++    for (uint32_t slot : bit::BitMask(usedMask)) {
++      const auto* tex = GetCommonTexture(m_state.textures[slot]);
++      const bool srgb = m_state.samplerStates[slot][D3DSAMP_SRGBTEXTURE] & 1;
++      const uint64_t serial = tex ? tex->SampleSerial(srgb) : 0;
++      if (m_sentViews[slot] != serial) {
++        changed |= 1u << slot;
++        m_sentViews[slot] = serial;
++        pending[count++] = tex ? &tex->GetSampleView(srgb) : &empty;
++      }
++    }
++    if (rr::enabled()) {
++      rr::viewRequests.add(__builtin_popcount(usedMask));
++      rr::viewSkips.add(__builtin_popcount(usedMask ^ changed));
++      rr::viewCommands.add(bool(changed));
++    }
++    if (changed) {
++      // The command owns the views until the CS thread consumes it.
++      auto data = EmitCsCmd<View>(D3D9CmdType::None, count,
++        [changed](DxvkContext* ctx, View* views, uint32_t) {
++          for (uint32_t i : bit::BitMask(changed)) {
++            auto [stage, slot] = D3D9ShaderResourceMapping::getTextureSlotInfo(i);
++            ctx->bindResourceImageView(stage, slot, std::move(*views++));
++          }
++        });
++      auto views = static_cast<View*>(data->first());
++      for (uint32_t i = 0; i < count; ++i)
++        new (views++) View(*pending[i]);
++    }
+     m_textureSlotTracking.textureDirty &= ~usedMask;
+   }
+ 
+@@ -8897,6 +8918,7 @@
+       }
+     });
+ 
++    m_sentViews = {};
+     m_textureSlotTracking.textureDirty = 0;
+     m_textureSlotTracking.depth = 0;
+ 
+diff --git a/src/d3d9/d3d9_device.h b/src/d3d9/d3d9_device.h
+--- a/src/d3d9/d3d9_device.h
++++ b/src/d3d9/d3d9_device.h
+@@ -1004,10 +1004,6 @@
+ 
+     void BindSampler(DWORD Sampler);
+ 
+-    void BindTexture(DWORD SamplerSampler);
+-
+-    void UnbindTextures(uint32_t mask);
+-
+     void UndirtySamplers(uint32_t mask);
+ 
+     void UndirtyTextures(uint32_t usedMask);
+@@ -1617,6 +1613,7 @@
+ 
+     D3D9DeviceDirtyFlags            m_dirty;
+ 
++    std::array<uint64_t, SamplerCount> m_sentViews = {};
+     D3D9TextureSlotTracking         m_textureSlotTracking;
+ 
+     D3D9RTSlotTracking              m_rtSlotTracking;
+diff --git a/src/dxvk/dxvk_context.cpp b/src/dxvk/dxvk_context.cpp
+--- a/src/dxvk/dxvk_context.cpp
++++ b/src/dxvk/dxvk_context.cpp
+@@ -1712,8 +1712,9 @@
+                 m_cmd->cmdEndDebugUtilsLabel(DxvkCmdBuffer::ExecBuffer);
+             }
+ 
+-            m_cmd->addStatCtr(DxvkStatCounter::CmdDrawCalls, 1u);
+-            m_cmd->addStatCtr(DxvkStatCounter::CmdDrawsMerged, batchSize - 1u);
++            const bool multi = m_features.test(DxvkContextFeature::DirectMultiDraw);
++            m_cmd->addStatCtr(DxvkStatCounter::CmdDrawCalls, multi ? 1u : batchSize);
++            m_cmd->addStatCtr(DxvkStatCounter::CmdDrawsMerged, multi ? batchSize - 1u : 0u);
+ 
+             batchSize = 0u;
+           }
+diff --git a/src/d3d9/d3d9_swapchain.cpp b/src/d3d9/d3d9_swapchain.cpp
+--- a/src/d3d9/d3d9_swapchain.cpp
++++ b/src/d3d9/d3d9_swapchain.cpp
+@@ -63,6 +63,8 @@
+     number(delta(DxvkStatCounter::QueueSubmitCount)); number(delta(DxvkStatCounter::CmdBarrierCount));
+     std::fputc('\n', file);
+     std::fflush(file);
++    Logger::info(str::format("Draw stats ", (now-start)/1000000, " ", frames, " ",
++      rr::viewRequests.take(), " ", rr::viewSkips.take(), " ", rr::viewCommands.take(), " ", rr::joined.take()));
+     owner = current; mixed = false;
+     cpu = c; thread = t; previous = stats; last = now; frames = 0; worst = 0;
+   }
+diff --git a/src/util/runner_profile.h b/src/util/runner_profile.h
+--- a/src/util/runner_profile.h
++++ b/src/util/runner_profile.h
+@@ -19,6 +19,7 @@
+     void add(uint64_t n = 1) { value.fetch_add(n, std::memory_order_relaxed); }
+     uint64_t take() { return value.exchange(0, std::memory_order_relaxed); }
+   };
++  inline Counter viewRequests, viewSkips, viewCommands, joined;
+   inline Counter gpuNs, samples, missed, binds, renders, samplers, textures, uploads,
+     uploadBytes, shaderNs, shaders, pipelineNs, pipelines, presentNs, draws;
+   struct Timer {
+diff --git a/src/d3d9/d3d9_common_texture.cpp b/src/d3d9/d3d9_common_texture.cpp
+--- a/src/d3d9/d3d9_common_texture.cpp
++++ b/src/d3d9/d3d9_common_texture.cpp
+@@ -803,6 +803,9 @@
+     if (IsDepthStencil())
+       layout = VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL;
+ 
++    // Distinguish recycled textures and LOD changes. Bit zero selects sRGB.
++    static std::atomic<uint64_t> nextSerial {2};
++    m_sampleSerial = nextSerial.fetch_add(2, std::memory_order_relaxed);
+     m_sampleView.Color = CreateView(AllLayers, Lod,
+       VK_IMAGE_USAGE_SAMPLED_BIT, layout, false);
+ 
+diff --git a/src/d3d9/d3d9_common_texture.h b/src/d3d9/d3d9_common_texture.h
+--- a/src/d3d9/d3d9_common_texture.h
++++ b/src/d3d9/d3d9_common_texture.h
+@@ -364,6 +364,10 @@
+ 
+     void MarkAllNeedReadback() { m_needsReadback.setAll(); }
+ 
++    uint64_t SampleSerial(bool srgb) const {
++      return m_sampleSerial | uint64_t(srgb && IsSrgbCompatible());
++    }
++
+     const Rc<DxvkImageView>& GetSampleView(bool srgb) const {
+       return m_sampleView.Pick(srgb && IsSrgbCompatible());
+     }
+@@ -524,6 +528,7 @@
+ 
+     bool                          m_transitionedToHazardLayout = false;
+ 
++    uint64_t                      m_sampleSerial = 0;
+     D3D9ColorView                 m_sampleView;
+ 
+     D3D9SubresourceBitset         m_locked = { };

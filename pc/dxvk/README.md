@@ -26,6 +26,7 @@ patch -p1 < dxvk-3.1.1-g57.patch  # Android D3D9 only, includes dxbc-spirv SM3 s
 patch -p1 < dxvk-3.1.1-profile.patch  # Android only
 patch -p1 < dxvk-3.1.1-warmup.patch  # Android only
 patch -p1 < dxvk-3.1.1-prologue.patch  # Android only
+patch -p1 < dxvk-3.1.1-draw.patch  # Android only
 meson setup build-android --cross-file android-arm64.cross.txt --buildtype=release \
   -Denable_dxgi=false -Denable_d3d8=false -Denable_d3d10=false -Denable_d3d11=false \
   -Dnative_sdl2=disabled -Dnative_sdl3=disabled -Dnative_glfw=disabled
@@ -272,3 +273,19 @@ For a local test, compile PrologueSeed.java and android/tests/PrologueSeedTest.j
 together. Run org.mirrorsedge.research.PrologueSeedTest from the repository
 root with the path to the GOG game directory containing TdGame. Without
 game data the test only checks the index size and the missing-file path.
+
+## Android draw and texture batching
+
+The draw patch joins adjacent, single-instance D3D9 triangle lists only
+inside an existing unchanged command block. Indexed ranges must have the
+same vertex offset. It does not reorder geometry. Each newly created sample
+view gets a serial, with a separate bit for sRGB. Device reset clears the
+slot cache. A single CS command owns references to all changed views for
+a draw, including explicit null bindings.
+
+With profiling on, each DXVK log line starting with `Draw stats` lists
+elapsed ms, frames, dirty view slots, redundant slots skipped, texture CS
+commands emitted and draws joined. The CSV texture_binds column still
+counts D3D9 state changes. A CS command may carry several textures.
+On devices without direct multi-draw, vk_draws now counts each fallback
+draw instead of one per batch. Recollect older baselines for comparison.
