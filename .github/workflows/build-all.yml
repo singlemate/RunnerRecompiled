@@ -2,6 +2,8 @@ name: Build all RunnerBuilder packages
 on:
   push:
     branches: ['release/*']
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,6 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   android:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'builder-')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -70,6 +73,8 @@ jobs:
         run: |
           python -I pc/tools/builder-gui/make_macos.py --shell RunnerRecompiled-shell.apk --notices packaging/NOTICES.txt --out .
           bash packaging/macos.sh
+          python3 -m pip install dmgbuild==1.6.7
+          bash packaging/dmg.sh
       - if: matrix.host == 'linux'
         run: |
           python -m unittest discover -s pc/tests -p test_linux.py
@@ -85,6 +90,8 @@ jobs:
           path: |
             dist/*.deb
             dist/*.exe
+            dist/*.dmg
+            dist/*.dmg.sha256
             dist/*.pkg
             dist/*.zip
   complete:

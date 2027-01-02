@@ -38,6 +38,8 @@ coordinated = tuple(map(int,version.split("."))) >= (0,5,4)
 platforms = ("android", "windows", "linux", "macos") if coordinated else ("android", "windows")
 if coordinated:
     required = {filename(p,version) for p in platforms} | {filename("macos",version)[:-4]+".zip", "SHA256SUMS.txt"}
+    if tuple(map(int,version.split("."))) > (0,5,4):
+        required.add(filename("macos",version)[:-4]+".dmg")
     if required - assets.keys():
         raise ValueError(f"Incomplete release: {required-assets.keys()}")
 published = 0

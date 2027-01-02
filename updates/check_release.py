@@ -28,7 +28,8 @@ def digest(path):
 def check(folder, test=False, channel=None):
     version = json.loads((ROOT/'version-builder.json').read_text(encoding='utf8'))
     names = assets(version['versionName'])
-    files = list(names.values()) + [names['macos'][:-4]+'.zip']
+    mac = names['macos'][:-4]
+    files = list(names.values()) + [mac+'.zip', mac+'.dmg']
     for name in files:
         p = folder/name
         if not p.is_file() or p.is_symlink() or not 0 < p.stat().st_size <= 1024**3:
@@ -37,7 +38,13 @@ def check(folder, test=False, channel=None):
         info = metadata(folder/names[platform], platform)
         if any(info[k] != version[k] for k in ('versionCode','versionName')) or info['buildId'] != update_identity.identity():
             raise ValueError(f'Inconsistent runtime: {platform}')
-    with zipfile.ZipFile(folder/files[-1]) as z:
+    with (folder/(mac+'.dmg')).open('rb') as image:
+        if image.seek(0, 2) < 512:
+            raise ValueError('Truncated macOS disk image')
+        image.seek(-512, 2)
+        if image.read(4) != b'koly':
+            raise ValueError('Invalid macOS disk image')
+    with zipfile.ZipFile(folder/(mac+'.zip')) as z:
         prefix = 'RunnerBuilder.app/Contents/Resources/RunnerBuilder/'
         if json.loads(z.read(prefix+'version-builder.json')) != version:
             raise ValueError('macOS version mismatch')
