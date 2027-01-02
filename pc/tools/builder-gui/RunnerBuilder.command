@@ -46,7 +46,7 @@ export HOMEBREW_PREFIX="$prefix"
 export LLVM_PREFIX="${LLVM_PREFIX:-$prefix/opt/llvm}"
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$prefix/share/android-ndk}}"
 missing=()
-if [[ -f "$game/setup_mirrors_edge_1.01_jpfix_(41238).exe" ]] && ! command -v innoextract >/dev/null; then missing+=(innoextract); fi
+if [[ $(uname -m) != arm64 && -f "$game/setup_mirrors_edge_1.01_jpfix_(41238).exe" ]] && ! command -v innoextract >/dev/null; then missing+=(innoextract); fi
 if ! command -v python3 >/dev/null || [[ $(command -v python3) == /usr/bin/python3 ]] || ! python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
     missing+=(python)
 fi
@@ -54,6 +54,16 @@ fi
 [[ -d "$ANDROID_NDK_HOME/toolchains" ]] || missing+=(android-ndk)
 args=()
 if [[ $mode == ADB ]]; then
+    connection=$(dialog "$(message "Подключение" "Connection")" "$cancel" "Wi-Fi" "USB") || exit 0
+    if [[ $connection == Wi-Fi ]]; then
+        address=$(/usr/bin/osascript -e 'text returned of (display dialog "Wireless debugging IP:port" default answer "")') || exit 0
+        args+=(--connect "$address")
+        pair=$(/usr/bin/osascript -e 'text returned of (display dialog "Pairing IP:port (leave blank if paired)" default answer "")') || exit 0
+        if [[ -n $pair ]]; then
+            code=$(/usr/bin/osascript -e 'text returned of (display dialog "Pairing code" default answer "" with hidden answer)') || exit 0
+            args+=(--pair "$pair" --code "$code")
+        fi
+    fi
     args+=(--device)
     command -v adb >/dev/null || missing+=(android-platform-tools)
 fi

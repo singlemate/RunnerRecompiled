@@ -52,6 +52,8 @@ class LinuxTest(unittest.TestCase):
                 prefix = "android-ndk-r30/toolchains/llvm/prebuilt/linux-x86_64/bin/"
                 self.assertIsNone(choose(prefix + "clang"))
                 files = [prefix + "clang-21", prefix + "lld"]
+                files += [prefix[:-4]+"sysroot/usr/lib/aarch64-linux-android/"+lib
+                          for lib in ("29/libc++.a","libc++_static.a","libc++abi.a")]
             else:
                 files = ["platform-tools/adb"]
             for name in files:

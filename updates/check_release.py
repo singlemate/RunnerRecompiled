@@ -51,6 +51,10 @@ def check(folder, test=False, channel=None):
     if value != version['versionName']+'-1':
         raise ValueError('Debian version mismatch')
     if not test:
+        cert = subprocess.check_output(["apksigner", "verify", "--print-certs", str(folder/names["android"])], text=True)
+        expected = "24c5d20500ceafbbe1daf3f4d4e3c995ef4d62758a25cd6f3ceb65e46ff08f5d"
+        if "Signer #1 certificate SHA-256 digest: " + expected not in cert.splitlines():
+            raise ValueError("Wrong Android signing certificate")
         from client import decode
         for platform, name in names.items():
             feed = folder/f'{platform}-{channel}.json'

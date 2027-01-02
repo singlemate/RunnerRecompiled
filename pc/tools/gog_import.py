@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import zipfile
 import ntpath
+import platform
 import sys
 
 BASE = "setup_mirrors_edge_1.01_jpfix_(41238)"
@@ -23,20 +24,29 @@ DIGEST = "55e81ef845bdfe5bf15117528b22a382d4eea35260bddd39f1f29d38e1559c37"
 
 
 def ensure_tool(home, download):
-    if sys.platform in ("linux", "darwin"):
-        tool = shutil.which("innoextract")
-        if not tool:
-            raise OSError("Install innoextract (apt install innoextract / brew install innoextract)")
-        return Path(tool)
+    name, digest = TOOL, DIGEST
+    if sys.platform == "linux":
+        name = "innoextract-linux-amd64"
+        digest = "342d46b2c445648b22f7fe53446454de0368cbccf7495c5dfb5720c6579dc2bb"
+    elif sys.platform == "darwin":
+        if platform.machine() != "arm64":
+            tool = shutil.which("innoextract")
+            if not tool:
+                raise OSError("Install innoextract with Homebrew for Intel macOS")
+            return Path(tool)
+        name = "innoextract-darwin-arm64"
+        digest = "bf713551f1a9c24129b48bf3d735faae34bf7f6dd7c674ffe44876cbba258b53"
     tools = Path(home) / "tools"
     tools.mkdir(parents=True, exist_ok=True)
-    tool = tools / TOOL
-    if not tool.is_file() or hashlib.sha256(tool.read_bytes()).hexdigest() != DIGEST:
+    tool = tools / name
+    if not tool.is_file() or hashlib.sha256(tool.read_bytes()).hexdigest() != digest:
         with tempfile.TemporaryDirectory(dir=tools) as temp:
-            path = Path(temp) / TOOL
-            download(URL, str(path), "sha256", DIGEST)
-            if hashlib.sha256(path.read_bytes()).hexdigest() != DIGEST:
+            path = Path(temp) / name
+            download(URL.removesuffix(TOOL) + name, str(path), "sha256", digest)
+            if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
                 raise OSError("innoextract SHA-256")
+            if sys.platform != "win32":
+                path.chmod(0o755)
             path.replace(tool)
     return tool
 

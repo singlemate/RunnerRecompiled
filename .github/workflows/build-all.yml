@@ -64,13 +64,15 @@ jobs:
         run: |
           python -I pc/tools/builder-gui/make_exe.py --shell RunnerRecompiled-shell.apk --licenses Dependencies=packaging/NOTICES.txt --out dist
           if ($LASTEXITCODE) { exit 1 }
-          python -m unittest discover -s pc/tests
+          python -X utf8 -m unittest discover -s pc/tests
       - if: matrix.host == 'macos'
         run: |
           python -I pc/tools/builder-gui/make_macos.py --shell RunnerRecompiled-shell.apk --notices packaging/NOTICES.txt --out .
           bash packaging/macos.sh
       - if: matrix.host == 'linux'
         run: |
+          python -m unittest discover -s pc/tests -p test_linux.py
+          python -m unittest discover -s updates -p test_desktop.py
           python -I pc/tools/builder-gui/make_linux.py --shell RunnerRecompiled-shell.apk --notices packaging/NOTICES.txt --out pc/tools/builder-gui/linux_qt
           cp runner.png pc/tools/builder-gui/linux_qt/
           docker run --rm -v "$PWD/pc/tools/builder-gui/linux_qt:/src" -w /src debian:bookworm-slim bash -ec 'apt-get update -qq && apt-get install -y --no-install-recommends qt6-base-dev qt6-wayland dpkg-dev g++ pkg-config python3 libllvm15 xz-utils && bash build.sh'
