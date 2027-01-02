@@ -9,13 +9,13 @@ in a writable directory and replace the old EXE while it is closed.
 
 | RunnerBuilder package | Checks for updates | Downloads automatically | Installs automatically |
 |---|---|---|---|
-| Linux Qt and macOS, 0.5.4 candidate | At launch and on request | On by default | Opt-in with OS authorization |
-| Standalone Android APK, 0.5.2 and 0.5.3 | At launch | On by default, unmetered Wi-Fi by default | Opt-in. Android may still request confirmation. |
-| Windows EXE, 0.5.2 and 0.5.3 | At launch | On by default | Opt-in, after active work finishes |
+| Linux Qt and macOS, 0.5.4 | At launch and on request | On by default | Opt-in with OS authorization |
+| Standalone Android APK, 0.5.2–0.5.4 | At launch | On by default, unmetered Wi-Fi by default | Opt-in. Android may still request confirmation. |
+| Windows EXE, 0.5.2–0.5.4 | At launch | On by default | Opt-in, after active work finishes |
 | Linux Qt 0.3.7-3 | At launch or on refresh | No | No |
 | macOS 0.3.7-2 | In the background or on request | No | No |
 
-On [Linux and macOS](../README.md#linux-and-macos-previews), click the version to open the release page, then download and install the package manually. These previews look for matching packages on GitHub. Starting with 0.5.4 the Linux and macOS apps use signed feeds too. Install this first new package manually. Choose Stable or Pre-release, then Notify, Auto-download or Auto-install. Changes are saved for the next check. Downloads go to `~/Downloads/RunnerBuilder`. Linux invokes pkexec and dpkg. macOS requests administrator approval for Installer. Restart the app after installation. The macOS updater requires Python 3 and OpenSSL. A missing feed is expected until the first release on each channel.
+On the [Linux and macOS](../README.md#linux-and-macos) 0.3.7 previews, click the version to open the release page, then download and install the package manually. These previews look for matching packages on GitHub. Starting with 0.5.4 the Linux and macOS apps use signed feeds too. Install this first new package manually. Choose Stable or Pre-release, then Notify, Auto-download or Auto-install. Changes are saved for the next check. Downloads go to `~/Downloads/RunnerBuilder`. Linux invokes pkexec and dpkg. macOS requests administrator approval for Installer. Restart the app after installation. The macOS updater requires Python 3 and OpenSSL. A missing feed is expected until the first release on each channel.
 
 Updating RunnerBuilder and rebuilding the game are separate steps. Keep your original import or game files. Rebuild a desktop-generated APK with the original signing key to preserve the installed app's data.
 

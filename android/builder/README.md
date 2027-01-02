@@ -1,6 +1,6 @@
-# Android RunnerBuilder 0.5.4 candidate (build 32)
+# Android RunnerBuilder 0.5.4 stable (build 32)
 
-[Download the stable APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.2/RunnerBuilder-0.5.2.apk) · [Tested devices](../../README.md#devices) · [0.5.3 preview](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.3)
+[Download the stable APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4.apk) · [Tested devices](../../README.md#devices) · [Release notes](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.4)
 
 You need your own supported GOG copy, a 64-bit ARM device running Android 10 or later and a compatible Vulkan 1.3 GPU driver. Check the [driver requirements](../../pc/dxvk/README.md) before importing. A Vulkan 1.3 system loader alone does not guarantee that the GPU meets them.
 
@@ -21,7 +21,7 @@ You need your own supported GOG copy, a 64-bit ARM device running Android 10 or 
    reuse the verified library. No secondary APK installation, Termux, USB
    connection or online compiler is required.
 
-## Game storage (issue #10, development branch)
+## Game storage (issue #10)
 
 Choose **Game folder** before importing, or use **Files → Choose folder or move game**
 after installation. Pick device storage or a writable card listed by Android and
@@ -93,7 +93,7 @@ Install the standalone APK over your existing standalone installation. Keep your
 
 The standalone package (`org.mirrorsedge.research.mobile`) has its own files and saves. If you installed a personal APK from Windows, update it through [the desktop builder](../../pc/BUILDER.md) with the original signing key.
 
-Stable updates are the default in 0.5.2. Your previous explicit choice is preserved. To try the 0.5.3 preview, enable **Updates → Pre-release channel**. See [automatic updates and signing](../../updates/README.md).
+Stable updates are the default. Your previous explicit choice is preserved. To receive preview builds, enable **Updates → Pre-release channel**. See [automatic updates and signing](../../updates/README.md).
 
 ## Graphics and controls
 
@@ -109,7 +109,7 @@ resolution first. The CPU scheduling and BC upload improvements are automatic.
 
 If launch fails with a Vulkan version error, check for system updates. Reducing the rendering resolution cannot add missing driver features. After a failed launch, open **Settings → Support → Send logs** and review the report before sharing it.
 
-In the **0.5.3 preview**, open **Settings → Controls** to choose **Swipe** or the default right stick, adjust sensitivity and dead zones, or use **Edit touch layout**. Enable **Performance monitor** for FPS, 1% lows and available temperature readings. A dash means the device did not provide that reading.
+Open **Settings → Controls** to choose **Swipe** or the default right stick, adjust sensitivity and dead zones, or use **Edit touch layout**. Enable **Performance monitor** for FPS, 1% lows and available temperature readings. A dash means the device did not provide that reading.
 
 ## Single-player options
 

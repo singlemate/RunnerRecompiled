@@ -2,15 +2,16 @@
   <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
 </p>
 
-**0.5.4 test branch** · [Four-platform build workflow](https://github.com/singlemate/RunnerRecompiled/actions/workflows/build-all.yml) · [Testing and signing](updates/README.md)
+**RunnerBuilder 0.5.4 stable** · [Release notes](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.4) · [SHA-256 checksums](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS.txt)
 
-The test artifacts use a temporary Android signing key. Keep your existing installation and saves. Use a separate device for Android tests. The macOS package contains a universal app. See [macOS](pc/MACOS.md) and [Linux](pc/LINUX.md) for the new desktop clients. The download links below refer to published releases.
+| Platform | Download | Guide |
+|---|---|---|
+| Android ARM64 | [Standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4.apk) | [Build on the device](android/builder/README.md) |
+| Windows x64 | [RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder.exe) | [Windows](pc/BUILDER.md) |
+| Linux x86_64 | [Qt 6 DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-1_amd64.deb) | [Linux](pc/LINUX.md) |
+| macOS 12+ · Intel and Apple Silicon | [PKG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.pkg) · [App ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.zip) | [macOS](pc/MACOS.md) |
 
-**Stable 0.5.2** · [Android ARM64 APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.2/RunnerBuilder-0.5.2.apk) · [Windows x64 EXE](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.2/RunnerBuilder.exe) · [Release notes](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.2)
-
-**[0.5.3 preview for Android and Windows](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.3)** adds swipe camera controls, a touch layout editor and a performance monitor. Open **Settings → Controls** to try them. To receive previews, enable **Updates → Pre-release channel**. [How to update](updates/README.md)
-
-[Linux and macOS previews](#linux-and-macos-previews) · [Tested devices](#devices) · [Report a bug](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml)
+[How to update](updates/README.md) · [Tested devices](#devices) · [Report a bug](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml)
 
 # RunnerRecompiled
 
@@ -35,7 +36,7 @@ Check [device compatibility](#devices) before copying the game. Install the stan
 
 **Updating an existing installation?** Stay with the same build method. The standalone app and a personal APK built on a PC use separate storage and saves. On Android, keep the import and tap **Build game** once after upgrading. On Windows, rebuild with the original signing key.
 
-## Windows 0.5.2
+## Windows 0.5.4
 
 Use a Windows x64 PC. Allow 16 GiB free for an installed game folder,
 28 GiB for a ZIP or 37 GiB for the GOG 41238 offline installer folder.
@@ -51,18 +52,18 @@ The initial build needs Internet access for the tools.
    Without a device you get the APK and `MirrorsEdge-GOG.zip`: copy them to the device,
    install the APK and choose the ZIP in the app. The game needs about 12 GB on the device.
 
-## Linux and macOS previews
+## Linux and macOS
 
-The latest published Linux and macOS packages are [0.3.7 previews](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.3.7). Use an installed GOG game folder. Android and Windows releases do not update these packages. The Linux Qt and macOS apps check GitHub for newer packages. Click the version to download and install manually. [Compare update options across platforms](updates/README.md#update-support-by-platform).
+Install 0.5.4 manually when upgrading from a 0.3.7 preview. Future updates use signed Stable or Pre-release feeds. [Compare update options](updates/README.md#update-support-by-platform).
 
 ### Linux x86_64
 
-[Download RunnerBuilder for Linux (Qt 6)](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-3_amd64.deb).
+[Download RunnerBuilder for Linux (Qt 6)](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-1_amd64.deb).
 On Ubuntu 24.04 or a compatible Debian-based distribution, open a terminal in the
 download directory and install or upgrade the package with
 
 ```sh
-sudo apt install ./runnerbuilder_0.3.7-3_amd64.deb
+sudo apt install ./runnerbuilder_0.5.4-1_amd64.deb
 ```
 
 Open **RunnerBuilder** from the applications menu or run `runnerbuilder` as your regular user.
@@ -79,8 +80,8 @@ first Linux build to keep the same signing key.
 
 ### macOS
 
-1. Install [Homebrew](https://brew.sh/). Download the [macOS installer](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-2-macOS.pkg)
-   or the [app ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-2-macOS.zip)
+1. Install [Homebrew](https://brew.sh/). Download the [macOS installer](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.pkg)
+   or the [app ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.zip)
    for macOS 12 or later (Intel and Apple Silicon). The app and package lack Apple Developer ID signing and notarization. macOS may block them.
 2. Run the installer or extract the ZIP, then open **RunnerBuilder** and click **Launch builder**.
 3. Choose the game and output folders. Select **APK + ZIP** for manual installation or **ADB** for one connected device with USB debugging enabled and authorized.

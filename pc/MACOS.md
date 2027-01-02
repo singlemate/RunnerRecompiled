@@ -1,10 +1,10 @@
 # RunnerBuilder 0.5.4 for macOS
 
-The universal launcher targets Apple Silicon and Intel Macs running macOS 12 or later. The test package is ad hoc signed and has no Apple notarization. macOS may block it. If that happens, record the exact message and macOS version. Keep system security settings enabled.
+The universal launcher targets Apple Silicon and Intel Macs running macOS 12 or later. The app is ad hoc signed and has no Apple notarization. macOS may block it. If that happens, record the exact message and macOS version. Keep system security settings enabled.
 
 ## Проверка на Mac
 
-1. Распакуйте артефакт **test-macos** из GitHub Actions. Установите PKG или распакуйте внутренний ZIP и скопируйте RunnerBuilder.app в «Программы». Достаточно одного варианта.
+1. Скачайте один из пакетов из релиза 0.5.4. Установите PKG или распакуйте ZIP и скопируйте RunnerBuilder.app в «Программы». Достаточно одного варианта.
 2. Запустите RunnerBuilder и проверьте номер 0.5.4-1. Для проверки обновлений нужен Python 3. До публикации первого канала сообщение **No published feed yet** ожидаемо. Проверьте Stable и Pre-release кнопкой **Check for updates**.
 3. Нажмите **Launch builder**. Нужны Homebrew, Python 3.10+, LLVM и Android NDK. Для передачи на устройство также нужен ADB. При первом запуске сборщик предложит установить недостающие зависимости. Оставьте Terminal открытым.
 4. Выберите установленную папку GOG, ZIP или папку с EXE и тремя BIN версии 41238. После размещения источника оставьте соответственно 16, 28 или 37 ГиБ. Для первого теста выберите **APK + ZIP**. Для установки через ADB доступны USB и Wi-Fi.

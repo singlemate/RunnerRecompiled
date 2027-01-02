@@ -1,6 +1,6 @@
 # RunnerBuilder 0.5.4 for Linux x86_64
 
-Install the test package on a Debian-compatible x86_64 system from the download directory.
+Install the DEB package on a Debian-compatible x86_64 system from the download directory.
 
 ```sh
 sudo apt install ./runnerbuilder_0.5.4-1_amd64.deb
