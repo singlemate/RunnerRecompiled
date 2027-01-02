@@ -2,6 +2,9 @@ name: Sync README downloads
 on:
   release:
     types: [published, edited, released, prereleased, unpublished, deleted]
+  # GitHub has no dedicated release asset upload event.
+  schedule:
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 permissions:

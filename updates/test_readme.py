@@ -40,6 +40,21 @@ class ReadmeTests(unittest.TestCase):
                 self.assertIn(asset["name"], output)
         self.assertIn("./RunnerBuilder-1.2.3-2-x86_64/runnerbuilder", output)
 
+    def test_late_upload_without_release_edit(self):
+        published = render(self.text, self.release)
+        name = "RunnerBuilder-1.2.3-2-x86_64.AppImage"
+        self.add(name)
+        upload = self.release["assets"][-1]
+        upload["state"] = "starter"
+        self.assertEqual(published, render(published, self.release))
+        upload.update(state="uploaded", size=0)
+        self.assertEqual(published, render(published, self.release))
+        upload["size"] = 1024
+        updated = render(published, self.release)
+        self.assertIn(f"/download/builder-1.2.3/{name}", updated)
+        self.assertIn(f"chmod +x {name}", updated)
+        self.assertEqual(updated, render(updated, self.release))
+
     def test_preview_is_separate(self):
         previews = [dict(tag_name="builder-1.2.2", draft=False, prerelease=True),
                     dict(tag_name="builder-1.4.0", draft=True, prerelease=True),

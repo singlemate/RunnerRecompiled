@@ -53,7 +53,7 @@ the corresponding channel has a release.
 
 The [README workflow](../.github/workflows/readme.yml) reads the latest stable GitHub release when a release is published or edited. It updates only the marked download and Linux command sections in the root README on `main`. Newer previews get a separate link. The stable release needs an APK, EXE, DEB, matching macOS DMG/PKG/ZIP and SHA256SUMS.txt. Optional Linux formats appear when uploaded. The highest numeric packaging revision wins for each Linux format.
 
-If you attach files after publication, run **Actions → Sync README downloads → Run workflow** on `main` or edit the release notes. Asset uploads alone may leave the README unchanged. The workflow fails before writing if required files or section markers are missing. Run `python -m unittest discover -s updates -p test_readme.py` to check the generator locally.
+The workflow also checks the latest stable release every 15 minutes for files added after publication. GitHub may delay scheduled runs. Only completed uploads with recognized package names appear in the README. Unchanged links produce no commit. For an immediate check, use **Actions → Sync README downloads → Run workflow** on `main`. The workflow fails before writing if required files or section markers are missing. Run `python -m unittest discover -s updates -p test_readme.py` to check the generator locally.
 
 For each new game runtime version, update RunnerBuilder for Android, Windows, Linux and macOS together. The release workflow publishes feeds from uploaded assets. It does not build the packages.
 
