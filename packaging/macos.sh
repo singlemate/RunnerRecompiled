@@ -5,8 +5,9 @@ id=io.github.singlemate.runnerbuilder
 pkg=RunnerBuilder-0.5.4-1-macOS.pkg
 unzip -q RunnerBuilder-0.5.4-macOS.zip
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp packaging/Launcher.swift main.swift
 for arch in arm64 x86_64; do
-    xcrun swiftc -swift-version 5 -target "$arch-apple-macos12.0" -O packaging/Launcher.swift -o "launcher-$arch"
+    xcrun swiftc -swift-version 5 -target "$arch-apple-macos12.0" -O main.swift packaging/Devices.swift -o "launcher-$arch"
 done
 lipo -create launcher-arm64 launcher-x86_64 -output "$app/Contents/MacOS/RunnerBuilder"
 plist="$app/Contents/Info.plist"

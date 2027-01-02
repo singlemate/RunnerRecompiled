@@ -22,7 +22,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
     let check = NSButton(title:t("Проверить обновления","Check for updates"),target:nil,action:#selector(refresh))
     let channel = NSPopUpButton()
     let mode = NSPopUpButton()
-    let start = NSButton(title:t("Запустить сборщик","Launch builder"),target:nil,action:#selector(launch))
+    let start = NSButton(title:t("Устройства и сборка","Devices and build"),target:nil,action:#selector(launch))
     var page = URL(string: releases)!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -141,25 +141,23 @@ final class Launcher: NSObject, NSApplicationDelegate {
         }
     }
     @objc func openPage() { NSWorkspace.shared.open(page) }
+    private var setup: BuildSetup?
     @objc func launch() {
-        let brew = ["/opt/homebrew/bin/brew","/usr/local/bin/brew"]
-        if !brew.contains(where: { FileManager.default.isExecutableFile(atPath:$0) }) {
-            let alert = NSAlert()
-            alert.messageText = t("Для установки недостающих инструментов нужен Homebrew.",
-                                  "Homebrew is needed to install missing tools.")
-            alert.addButton(withTitle:"Homebrew")
-            alert.addButton(withTitle:t("Продолжить","Continue"))
-            alert.addButton(withTitle:t("Отмена","Cancel"))
-            switch alert.runModal() {
-            case .alertFirstButtonReturn: NSWorkspace.shared.open(URL(string:"https://brew.sh/")!); return
-            case .alertSecondButtonReturn: break
-            default: return
-            }
+        let home = window.contentView!
+        let setup = BuildSetup()
+        self.setup = setup
+        window.contentView = setup.makeView { [weak self] in
+            guard let self = self else { return }
+            self.window.contentView = home
+            self.window.setContentSize(NSSize(width: 620, height: 424))
+            self.setup = nil
         }
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath:"/usr/bin/open")
-        task.arguments = ["-a","Terminal", Bundle.main.resourceURL!.appendingPathComponent("RunnerBuilder/RunnerBuilder.command").path]
-        do { try task.run() } catch { NSAlert(error:error).runModal() }
+        window.setContentSize(NSSize(width: 640, height: 582))
+        window.center()
+    }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if setup?.busy == true { NSSound.beep(); return .terminateCancel }
+        return .terminateNow
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication) -> Bool { true }
 }
@@ -168,6 +166,7 @@ if CommandLine.arguments.contains("--self-test") {
     let path = Bundle.main.resourceURL!.appendingPathComponent("RunnerBuilder/updates/client.py")
     precondition(FileManager.default.fileExists(atPath:path.path))
     precondition(NSImage(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("Skyline.png")) != nil)
+    BuildSetup.selfTest()
     print("macOS updater installed")
 } else {
     let app = NSApplication.shared
