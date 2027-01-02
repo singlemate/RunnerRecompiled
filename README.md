@@ -8,7 +8,7 @@
 |---|---|---|
 | Android ARM64 | [Standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4.apk) | [Build on the device](android/builder/README.md) |
 | Windows x64 | [RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder.exe) | [Windows](pc/BUILDER.md) |
-| Linux x86_64 | [Qt 6 DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-1_amd64.deb) | [Linux](pc/LINUX.md) |
+| Linux x86_64 | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-2_amd64.deb) · [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2.x86_64.rpm) · [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst) · [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.AppImage) · [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.tar.xz) | [Install](#linux-x86_64) · [Linux](pc/LINUX.md) |
 | macOS 12+ · Intel and Apple Silicon | **[DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg)** · [PKG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.pkg) · [App ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.zip) | [macOS](pc/MACOS.md) |
 
 [How to update](updates/README.md) · [Tested devices](#devices) · [Report a bug](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml)
@@ -58,21 +58,29 @@ Install 0.5.4 manually when upgrading from a 0.3.7 preview. Future updates use s
 
 ### Linux x86_64
 
-[Download RunnerBuilder for Linux (Qt 6)](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-1_amd64.deb).
-On Ubuntu 24.04 or a compatible Debian-based distribution, open a terminal in the
-download directory and install or upgrade the package with
+**RunnerBuilder 0.5.4-2** · [Linux SHA-256](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt) · [Инструкция на русском](pc/LINUX.md#установка)
 
-```sh
-sudo apt install ./runnerbuilder_0.5.4-1_amd64.deb
-```
+Choose one format and run the commands from the download directory. All five use Qt 6.
+To upgrade from 0.5.4-1, install this revision manually. Both revisions share the same update version.
 
-Open **RunnerBuilder** from the applications menu or run `runnerbuilder` as your regular user.
-Qt 6 is included. APT installs Python for the build scripts, LLVM and system dependencies.
-You do not need `python3-tk`. The older Linux tarball still uses Tk.
+| System | Download | Install or run |
+|---|---|---|
+| Ubuntu 24.04 / Debian 12 | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-2_amd64.deb) | `sudo apt install ./runnerbuilder_0.5.4-2_amd64.deb` |
+| Fedora 44 | [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2.x86_64.rpm) | `sudo dnf install ./runnerbuilder-0.5.4-2.x86_64.rpm` |
+| Arch Linux | [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst) | `sudo pacman -U ./runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst` |
+| Portable, single file | [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.AppImage) | `chmod +x RunnerBuilder-0.5.4-2-x86_64.AppImage` then `./RunnerBuilder-0.5.4-2-x86_64.AppImage` |
+| Portable, no FUSE required | [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.tar.xz) | `tar -xJf RunnerBuilder-0.5.4-2-x86_64.tar.xz` then `./RunnerBuilder-0.5.4-2-x86_64/runnerbuilder` |
 
-Choose the game and output folders, select **APK + ZIP**, **USB** or **Wi-Fi**,
-review and accept the Android SDK terms, then click **Build**. The first run downloads
-the required NDK tools and, for device installs, ADB.
+For DEB, RPM or Arch, open **RunnerBuilder** from the applications menu or run `runnerbuilder` as your regular user.
+The RPM and Arch packages are unsigned. Verify the [checksums](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt) before installing.
+AppImage and TAR.XZ bundle Qt 6, Python and LLVM. They require a desktop Linux system with glibc 2.36 or later.
+If FUSE is unavailable, run `./RunnerBuilder-0.5.4-2-x86_64.AppImage --appimage-extract-and-run`.
+
+Select your installed GOG folder, ZIP or [offline installer](android/builder/GOG-INSTALLERS.md) and an output folder.
+Choose **APK + ZIP**, **USB** or **Wi-Fi**, review and accept the Android SDK terms, then click **Build**.
+Review any missing packages and approve installation if prompted. The builder checks again and continues automatically.
+It downloads the NDK on first use and ADB only for device installs.
+Only DEB supports automatic installation of future updates. For other formats, download the matching file when notified.
 
 If you built on Windows, copy your original `personal-key.json` or `personal-key.p12`
 to `~/.local/share/RunnerBuilder/` (or `$XDG_DATA_HOME/RunnerBuilder/`) before the
