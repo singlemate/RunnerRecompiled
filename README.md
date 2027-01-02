@@ -2,19 +2,11 @@
   <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
 </p>
 
-**Android 0.5.2 stable** · [Download the standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.2/RunnerBuilder-0.5.2.apk) · [Android setup and build instructions](android/builder/README.md)
+**Stable 0.5.2** · [Android ARM64 APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.2/RunnerBuilder-0.5.2.apk) · [Windows x64 EXE](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.2/RunnerBuilder.exe) · [Release notes](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.2)
 
-Import the installed GOG files as a folder or ZIP, or select the GOG 41238 offline installer folder. The first build downloads
-the required Microsoft and NVIDIA redistributables and compiles locally.
-No PC or Termux is needed for compilation. The Windows workflow is described below.
+**[0.5.3 preview for Android and Windows](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.3)** adds swipe camera controls, a touch layout editor and a performance monitor. Open **Settings → Controls** to try them. To receive previews, enable **Updates → Pre-release channel**. [How to update](updates/README.md)
 
-<p align="center">
-  <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Windows x64 (stable)</b></a> ·
-  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/runnerbuilder_0.3.7-3_amd64.deb"><b>Linux x86_64 (Qt 6 preview)</b></a> ·
-  <a href="https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.3.7/RunnerBuilder-0.3.7-2-macOS.pkg"><b>macOS (preview)</b></a><br>
-  <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest">Release notes</a> ·
-  <a href="https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml">Report a bug</a>
-</p>
+[Linux and macOS previews](#linux-and-macos-previews) · [Tested devices](#devices) · [Report a bug](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml)
 
 # RunnerRecompiled
 
@@ -26,6 +18,18 @@ runtime in this repository, and the graphics go to Vulkan through DXVK.
 
 **No game files or game code are included or linked.** You need your own copy of the game
 from GOG; other releases do not work.
+
+## Android without a PC
+
+Check [device compatibility](#devices) before copying the game. Install the standalone APK and keep the app open during the build.
+
+1. Select the [GOG 41238 installer folder](android/builder/GOG-INSTALLERS.md) containing the EXE and all three BIN files, or import an installed copy as a folder or ZIP containing `Binaries`, `Engine` and `TdGame`.
+2. After saving the source, leave **21 GiB free** for the installer or **16 GiB free** for an installed copy. Tap **Build game**. The first build downloads Microsoft and NVIDIA runtime files and compiles locally.
+3. When the build finishes, tap **Back → Play**. No PC, Termux or Winlator is required.
+
+[Android setup and troubleshooting](android/builder/README.md) · [Windows builder guide](pc/BUILDER.md)
+
+**Updating an existing installation?** Stay with the same build method. The standalone app and a personal APK built on a PC use separate storage and saves. On Android, keep the import and tap **Build game** once after upgrading. On Windows, rebuild with the original signing key.
 
 ## Windows 0.5.2
 
@@ -45,7 +49,7 @@ The initial build needs Internet access for the tools.
 
 ## Linux and macOS previews
 
-Use the installed GOG game folder for the 0.3.7 previews.
+The latest published Linux and macOS packages are [0.3.7 previews](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.3.7). Use an installed GOG game folder. Android and Windows releases do not update these packages. The [in-app update channels](updates/README.md) cover Android and Windows only.
 
 ### Linux x86_64
 
@@ -99,7 +103,7 @@ When installation fails, **Install report** selects a local `install-*.txt` file
 
 ## Devices
 
-You need Android 10 or newer, a 64-bit ARM system and a compatible Vulkan 1.3 driver. For Mali-G57 try the system driver and the optional graphics preset after first launch.
+You need Android 10 or newer, a 64-bit ARM system and a compatible Vulkan 1.3 driver. Check the Vulkan version exposed by the GPU driver. Android's system loader can report a higher version. Start with the system driver on Mali. After the first launch, try **Settings → Graphics → Mali-G57** for a 30 FPS target. [Driver requirements](pc/dxvk/README.md)
 
 We tested Windows-built APKs from [RunnerBuilder 0.5.0](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.0) on the Lenovo and Redmi with the system GPU drivers. Both completed 20 minutes of movement and camera turns without a crash. The FPS figures are averages for different scenes and graphics settings.
 
@@ -109,11 +113,14 @@ We tested Windows-built APKs from [RunnerBuilder 0.5.0](https://github.com/singl
 | Lenovo Legion Y700 Gen 4 (TB322FC) | Snapdragon 8 Elite, Adreno 830 | **55.31 FPS** on the Prologue rooftops at 2024×1264. 62 FPS cap, 2× MSAA, 4× anisotropic filtering, dynamic shadows and bloom enabled. |
 | Redmi Note 14 Pro 4G | Helio G100 Ultra, Mali-G57 MC2 | **27.03 FPS** in the Training Area at 960×432. Mali-G57 preset with a 30 FPS cap, no MSAA, 2× anisotropic filtering, low world detail, dynamic shadows and bloom disabled. Occasional stutters. |
 | Retroid Pocket G2 | QTI SG6275P | [@nbgwp reported](https://github.com/singlemate/RunnerRecompiled/issues/3#issuecomment-8262166613) a steady 30 FPS on the lowest settings |
+| Samsung Galaxy A34 5G (SM-A346E) | Mali-G68 MC4 | **29.87 FPS** in the Training Area over 20 minutes at 936×432, 30 FPS cap, SGSR. Android 16, system driver r49p1. [Experimental build and test conditions](pc/dxvk/README.md#galaxy-a34-5g) |
 | Samsung Galaxy Z Fold6 | Snapdragon 8 Gen 3, Adreno 750 | Works with a Mesa Turnip driver chosen in the app's settings |
+
+On the Galaxy A34, the Android 14 firmware we tested exposed Vulkan 1.1 and failed the launch check. The Android 16 firmware exposed Vulkan 1.3.278. If you see a Vulkan version error, check for a firmware update and include your phone model, firmware and driver version in any bug report.
 
 ## What works
 
-- The game itself, its PhysX 2.8 physics, audio and Bink videos, all from recompiled code.
+- The game, PhysX 2.8, audio and Bink videos. See [Shatter](SHATTER.md) for experimental physics options.
 - Touch controls and Android gamepads. A DualSense was tested, with rumble and PlayStation
   button icons in the game. Nintendo-style layouts are available.
 - Fills the whole screen on displays wider than 16:9, without black bars.

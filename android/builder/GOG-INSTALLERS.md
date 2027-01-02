@@ -1,6 +1,6 @@
 # Android offline installer import (issue 6)
 
-RunnerBuilder 0.4.5 for Android accepts the GOG 1.01 JPfix (41238) offline release.
+Starting with 0.4.5, RunnerBuilder for Android accepts the GOG 1.01 JPfix (41238) offline release.
 Save all four original files together in a selectable subfolder such as
 `Downloads/Mirror` on your device.
 

@@ -15,7 +15,7 @@ The program itself holds no game code and no game files. **What it produces does
 
 ## Why it builds instead of shipping an APK
 
-The app around the game (launcher, runtime, DXVK, controls) is open source and comes inside the program ready-made. What it cannot ship is `libmepc.so`: the game's own x86 code translated to ARM, about 230 MB. That is a derived copy of EA's code, so it is made on the PC of someone who owns the game, from their copy, and nowhere else.
+The app around the game (launcher, runtime, DXVK, controls) is open source and comes inside the program ready-made. What it cannot ship is `libmepc.so`: the game's own x86 code translated to ARM, about 230 MB. That is a derived copy of EA's code, so the desktop builder generates it locally from your copy. The [standalone Android builder](../android/builder/README.md) can also compile it on the device.
 
 ## What it does
 
@@ -80,11 +80,6 @@ python -I pc/tools/builder-gui/make_exe.py --shell RunnerRecompiled-shell.apk --
 
 The desktop template reads version-builder.json. The standalone mobile APK reads version-pc.json. Validate the EXE, personal APK and installation before [publishing the Windows feed](../updates/README.md).
 
-## Linux and macOS (planned)
+## Linux and macOS previews
 
-The window runs under Wine and Proton; that is not tested on a real system yet. A native version needs:
-
-1. **Tools.** A `HOSTS` entry in `builder.py` with the Linux or macOS NDK and an LLVM that has `libLLVM.so`/`.dylib`; `remotezip.py` has to keep the executable bit.
-2. **Disassembler.** `x86cfg.LLVMDisasm` loads `libLLVM-*.dll`; it has to find `.so` or `.dylib` too.
-3. **The game.** Provide a verified native innoextract binary for each host.
-4. **Window.** A small Python and tkinter window over the same core.
+[Download and setup instructions](../README.md#linux-and-macos-previews) cover the separately packaged 0.3.7 previews. Use an installed GOG folder. The Windows 0.5.2 installer import and updater instructions above apply to the Windows EXE. Keep your original signing key when switching build hosts.

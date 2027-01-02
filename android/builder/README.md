@@ -1,45 +1,10 @@
 # Android RunnerBuilder 0.5.2 (build 30)
 
-This build uses [experimental Mali-G57 D3D9 fallbacks](../../pc/dxvk/README.md).
-Use a shell containing both the rebuilt DXVK library and updated Vulkan probe.
-After updating, keep your import and tap Build game once. The on-device compiler
-selects an ARM target based on CPU features and reuses compatible objects.
+[Download the stable APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.2/RunnerBuilder-0.5.2.apk) · [Tested devices](../../README.md#devices) · [0.5.3 preview](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.3)
 
-On the Training Area, try Settings → Graphics → Mali-G57 after first launch.
-Apply sets a 30 FPS cap, 2/5 resolution (960x432 on 2400x1080), 2x anisotropic
-filtering and the Economy effects settings. It also disables dynamic shadows,
-bloom, static and dynamic decals and enhanced PhysX, and sets world detail
-to 0. These are one-time changes to regular controls. Selecting 2/5 limits
-the redraw frequency of moving on-screen sticks to about 15 Hz. Touch
-input and button presses still use their original update path.
-Note your old settings before applying. To keep higher detail, try 1/2
-resolution first. The CPU scheduling and BC upload improvements are automatic.
+You need your own supported GOG copy, a 64-bit ARM device running Android 10 or later and a compatible Vulkan 1.3 GPU driver. Check the [driver requirements](../../pc/dxvk/README.md) before importing. A Vulkan 1.3 system loader alone does not guarantee that the GPU meets them.
 
-After updating from 0.4.5, tap **Build game** once. The existing import
-and compatible compiled modules are reused. The runtime reapplies the
-selected game language and frame cap when UE3 regenerates TdEngine.ini
-after a change in base configuration timestamps.
-
-The Cheats tab offers experimental single-player invincibility, bullet
-protection, fall protection and rapid recovery. They default to off and
-apply at next game start. Disable all and restart to restore normal play.
-Any active option disables Runner achievement recording for that session.
-Scripted deaths and out-of-bounds resets can still occur.
-
-After upgrading from 0.4.0 or 0.4.1, tap **Build game** once. The existing
-import is reused. Further updates compare runtime and cache identifiers.
-Changes to the launcher alone no longer require a new runtime. Changing
-a cheat does not require recompilation.
-
-[Automatic updates and signing](../../updates/README.md)
-
-[REDLINE feasibility review](REDLINE.md)
-
-This variant installs as org.mirrorsedge.research.mobile. It has separate saves
-and storage. The existing Windows builder and the desktop shell keep their own
-package, provider and transfer socket. Use build.py for the mobile variant.
-
-## Tablet test
+## First installation
 
 1. Install the ARM64 APK on Android 10 or later. Keep the app in the foreground
    and connect power. After saving the source, allow 21 GiB free for offline installers
@@ -73,11 +38,45 @@ The app needs an ARM64 device with a compatible Vulkan driver.
 The on-device builder does not create a second APK to share.
 Never publish an archive of your game, the generated files or the signing key.
 
+## Updating and keeping saves
+
+Install the standalone APK over your existing standalone installation. Keep your import and tap **Build game** once. The compiler selects an ARM target based on CPU features and reuses compatible modules. If UE3 regenerates `TdEngine.ini`, the runtime reapplies your language and frame cap.
+
+The standalone package (`org.mirrorsedge.research.mobile`) has its own files and saves. If you installed a personal APK from Windows, update it through [the desktop builder](../../pc/BUILDER.md) with the original signing key.
+
+Stable updates are the default in 0.5.2. Your previous explicit choice is preserved. To try the 0.5.3 preview, enable **Updates → Pre-release channel**. See [automatic updates and signing](../../updates/README.md).
+
+## Graphics and controls
+
+On the Training Area, try Settings → Graphics → Mali-G57 after first launch.
+Apply sets a 30 FPS cap, 2/5 resolution (960x432 on 2400x1080), 2x anisotropic
+filtering and the Economy effects settings. It also disables dynamic shadows,
+bloom, static and dynamic decals and enhanced PhysX, and sets world detail
+to 0. These are one-time changes to regular controls. Selecting 2/5 limits
+the redraw frequency of moving on-screen sticks to about 15 Hz. Touch
+input and button presses still use their original update path.
+Note your old settings before applying. To keep higher detail, try 1/2
+resolution first. The CPU scheduling and BC upload improvements are automatic.
+
+If launch fails with a Vulkan version error, check for system updates. Reducing the rendering resolution cannot add missing driver features. After a failed launch, open **Settings → Support → Send logs** and review the report before sharing it.
+
+In the **0.5.3 preview**, open **Settings → Controls** to choose **Swipe** or the default right stick, adjust sensitivity and dead zones, or use **Edit touch layout**. Enable **Performance monitor** for FPS, 1% lows and available temperature readings. A dash means the device did not provide that reading.
+
+## Single-player options
+
+The Cheats tab offers experimental single-player invincibility, bullet
+protection, fall protection and rapid recovery. They default to off and
+apply at next game start. Disable all and restart to restore normal play.
+Any active option disables Runner achievement recording for that session.
+Scripted deaths and out-of-bounds resets can still occur.
+
+Changing cheats does not require recompilation. See also [Shatter physics](../../SHATTER.md) and the [REDLINE feasibility review](REDLINE.md).
+
 ## Building the development APK
 
 Development host inputs used for testing were Python 3, Java with ECJ, Android
 SDK platform 35 and build tools with aapt2 and lib/d8.jar, the ARM64 parts of
-NDK 30 (Clang 21), an empty shell rebuilt with the 0.4.7 DXVK and probe and a dedicated
+NDK 30 (Clang 21), an empty shell rebuilt with matching DXVK and Vulkan probe libraries and a dedicated
 Android signing key. Keep the same key
 for updates. Run from the repository root, substituting your local paths.
 

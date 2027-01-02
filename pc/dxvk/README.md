@@ -178,3 +178,29 @@ Build with the updated probe, select the system driver and keep the original set
 - If the service exits during probing, include the crash record for the `:vulkan` process. Remove private information before sharing logs.
 
 [The native regression test](../../android/tests/VulkanProbeTest.c) injects synthetic device queries. It exercises each flag separately, missing extensions, split queues, push constant limits, combined failures and both maintenance paths. Run it again after changing the requirements.
+
+### Galaxy A34 5G
+
+On Samsung SM-A346E (Mali-G68 MC4), the system loader and the physical device reported different Vulkan versions. These are observations for the specific firmware builds below.
+
+| Firmware | Android | Mali driver | Loader | GPU Vulkan | Observed result |
+|---|---|---|---|---|---|
+| A346EXXU8CXG8 | 14 | r32p1 | 1.3 | 1.1.177 | Launch check rejected the driver before rendering. |
+| A346EXXSADYG1 | 15 | r49p1 | 1.3 | 1.3.278 | Driver queried only. |
+| A346EXXUAEYI7 | 16 | r49p1 | 1.4 | 1.3.278 | Driver queried only. |
+| A346EXXSEEZC7 | 16 | r49p1 | 1.4 | 1.3.278 | Launch check passed and gameplay tested. |
+
+The last driver lacks all five features in [dxvk_limited.inc](../../android/native/dxvk_limited.inc). The Android D3D9 fallback handled this configuration. The Vulkan 1.3 requirement still applies.
+
+We used an **experimental Runner GPU Test build** with the 0.5.3 launcher, a 0.5.0 game library and development DXVK optimizations. These measurements do not establish the performance of the published 0.5.2 or 0.5.3 packages.
+
+We repeated forward and backward movement and camera turns on the Training Area rooftop over USB. SurfaceFlinger presentation timestamps exclude loading. The Mali-G57 preset was applied with SGSR, 2× anisotropic filtering, no MSAA, dynamic shadows, bloom or enhanced PhysX. The short runs used a warm cache in the order shown.
+
+| Render size | Cap | Duration | Mean FPS | 99th percentile frame time | Frames over 100 ms |
+|---|---|---|---|---|---|
+| 936×432 (2/5) | 30 | 20 min | 29.87 | 41.88 ms | 0 |
+| 1168×536 (1/2) | 62 | 3 min | 37.79 | 33.47 ms | 1 |
+| 1560×720 (2/3) | 62 | 3 min | 33.08 | 33.54 ms | 0 |
+| 936×432 (2/5) | 62 | 3 min | 39.63 | 33.43 ms | 0 |
+
+The 20-minute run completed without a crash. Battery temperature rose from 28.4 to 30.5 °C and the skin sensor from 36.1 to 39.0 °C. On the next launch DXVK read 4,878,493 bytes of pipeline cache and loaded 423 pipeline states. Background workers created 420 pipelines. Combat and other chapters were outside this test.
