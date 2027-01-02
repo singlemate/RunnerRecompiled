@@ -2,7 +2,9 @@
 
 The universal launcher targets Apple Silicon and Intel Macs running macOS 12 or later. The app is ad hoc signed and has no Apple notarization. macOS may block it. If that happens, record the exact message and macOS version. Keep system security settings enabled.
 
-## Проверка на Mac
+Для тестовой версии с выбором ADB см. [Skyline preview](#skyline-preview).
+
+## Проверка на Mac (стабильная версия)
 
 1. [Скачайте DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg), откройте его и перетащите **RunnerBuilder** на значок **Программы** (Applications). Дождитесь окончания копирования и извлеките образ.
 2. Запустите RunnerBuilder из папки «Программы» и проверьте номер 0.5.4-1. Для проверки обновлений нужен Python 3. До публикации первого канала сообщение **No published feed yet** ожидаемо. Проверьте Stable и Pre-release кнопкой **Check for updates**.
@@ -12,7 +14,7 @@ The universal launcher targets Apple Silicon and Intel Macs running macOS 12 or 
 
 При ошибке укажите модель и процессор Mac, версию macOS, тип источника и последний этап. Удалите личные пути из фрагмента ошибки.
 
-## Quick start
+## Quick start (stable release)
 
 Open the [DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg), drag RunnerBuilder to Applications and eject the image. Launch the app from Applications. The PKG and ZIP are alternatives. Choose **Launch builder** and keep Terminal open. The launcher can install missing build dependencies through Homebrew after confirmation. Use an installed GOG folder, an installed ZIP or the four-part 41238 installer. Choose **APK + ZIP**, USB or Wi-Fi. Keep your original personal key in `~/Library/Application Support/RunnerBuilder` when switching hosts. Keep all personal builds private.
 
@@ -22,8 +24,22 @@ The GitHub runner checks the universal binary, package installation and launcher
 
 ## Skyline preview
 
-The preview uses the same version number as stable. Sign in to GitHub and download the temporary [test-macos artifact](https://github.com/singlemate/RunnerRecompiled/actions/runs/53261362564/artifacts/18450118314) from commit `3bb31d1`. Extract the outer ZIP and open the DMG. Preview SHA-256 is `a01f0389a88d2322152f99d3024fc0cb6e9a1ce9b23bbdda2b03008f4330f93c`.
+### Проверка устройств и компонентов
+
+Откройте **Устройства и сборка**. В этой версии журнал отображается в приложении. Выбор режима и проверка компонентов не запускают сборку. При поиске устройств команда `adb devices -l` может запустить локальную службу ADB.
+
+1. В режиме **Установить через ADB** подключите планшет по USB и подтвердите отладку. Список обновляется каждые три секунды. Выберите строку нужной модели и проверьте серийный номер. Устройства без разрешения и без связи выбрать нельзя.
+2. Для Wi-Fi нажмите **Wi-Fi…**. Для первого сопряжения введите адрес с портом и код из диалога сопряжения Android. Затем подключитесь с адресом и портом с главного экрана беспроводной отладки, оставив код пустым.
+3. Для сборки без устройства выберите **Только APK + ZIP**. В этом режиме ADB не требуется.
+4. Укажите папку игры, ZIP или папку с установщиком GOG и выберите папку результата. Проверка учитывает источник и режим. Нажмите **Установить…**, чтобы просмотреть список недостающих пакетов Homebrew и подтвердить установку. Если Homebrew отсутствует, приложение предложит открыть его сайт. После установки вернитесь и нажмите **Проверить**.
+5. Нажмите **Собрать и установить** или **Собрать APK + ZIP**. В первом режиме перед сборкой повторно проверяется выбранный серийный номер. Если устройство отключилось, выберите его заново. Не публикуйте журнал с личными путями и идентификаторами.
+
+### Testing on Mac
+
+Use **Devices and build** in the preview. Select a ready device by serial or choose **APK + ZIP only**. Scanning may start the local ADB server. Select a source and output folder, review missing components and confirm Homebrew installation of the listed packages. If Homebrew itself is missing, install it from its official site and click **Check**. Only the final build button starts work. The app displays progress and output in the window. The separate command-line launcher remains available.
+
+The preview uses the same version number as stable. Sign in to GitHub and download the temporary [test-macos artifact](https://github.com/singlemate/RunnerRecompiled/actions/runs/53262644350/artifacts/18451457421) from commit `5eca355`. Extract the outer ZIP and open the DMG. Preview SHA-256 is `c2e25709e19ee26bea94b0ee622ead902f4a4dbd5d57f50e376e47f11e78eb76`.
 
 Check icon alignment, localized captions and the arrow in Finder. To keep the installed version, copy the app to a separate folder. Open it and check the header, launch button, channel selector, update mode and status text. The preview shares preferences and signing keys with stable. Avoid installing updates during visual checks.
 
-For development, check out `release/mac-design-preview` and open `packaging/Launcher.swift` (app), `DiskLayout.swift` and `dmg-settings.py` (Finder). The artwork is `packaging/Skyline.svg`. Export it to `packaging/Skyline.png` at 1520 × 880 after edits. The README image is a mockup. The actual icons and captions come from Finder.
+For development, check out `release/mac-design-preview` and open `packaging/Launcher.swift` (app), `packaging/Devices.swift` (device selection, dependencies and build progress), `DiskLayout.swift` and `dmg-settings.py` (Finder). The artwork is `packaging/Skyline.svg`. Export it to `packaging/Skyline.png` at 1520 × 880 after edits. The README image is a mockup. The actual icons and captions come from Finder.

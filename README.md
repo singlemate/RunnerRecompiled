@@ -4,9 +4,9 @@
 
 ### macOS design preview · 0.5.4
 
-[Download test-macos](https://github.com/singlemate/RunnerRecompiled/actions/runs/53261362564/artifacts/18450118314) · [Verified build](https://github.com/singlemate/RunnerRecompiled/actions/runs/53261362564) · [Mac testing notes](pc/MACOS.md#skyline-preview)
+[Download test-macos](https://github.com/singlemate/RunnerRecompiled/actions/runs/53262644350/artifacts/18451457421) · [Verified build](https://github.com/singlemate/RunnerRecompiled/actions/runs/53262644350) · [Mac testing notes](pc/MACOS.md#skyline-preview)
 
-Войдите в GitHub на Mac, скачайте **test-macos** и распакуйте архив. Откройте **DMG** для просмотра оформления. Для проверки окна запуска можно скопировать приложение в отдельную папку, сохранив установленную версию. Ссылки ниже ведут на стабильный выпуск.
+В этой сборке есть экран **Устройства и сборка**, установка компонентов и журнал без Terminal. Войдите в GitHub на Mac, скачайте **test-macos** и распакуйте архив. Откройте **DMG** для просмотра оформления. Для проверки окна запуска можно скопировать приложение в отдельную папку, сохранив установленную версию. Ссылки ниже ведут на стабильный выпуск.
 
 ![Installer design mockup. Finder supplies the actual icons and labels.](.github/mac-preview.png)
 
