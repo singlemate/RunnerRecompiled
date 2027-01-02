@@ -34,11 +34,17 @@ The GitHub runner checks the universal binary, package installation and launcher
 4. Укажите папку игры, ZIP или папку с установщиком GOG и выберите папку результата. Проверка учитывает источник и режим. Нажмите **Установить…**, чтобы просмотреть список недостающих пакетов Homebrew и подтвердить установку. На Apple Silicon без Homebrew приложение предложит установить его вместе с компонентами. Подтвердите установку Command Line Tools, если macOS попросит, и завершите установку Homebrew в системном окне. Закройте установщик, чтобы RunnerBuilder продолжил автоматически. «Не продолжать» отменяет следующие шаги, само окно установщика нужно закрыть отдельно. На Intel нужен ранее установленный Homebrew или готовые инструменты.
 5. Нажмите **Собрать и установить** или **Собрать APK + ZIP**. В первом режиме перед сборкой повторно проверяется выбранный серийный номер. Если устройство отключилось, выберите его заново. Не публикуйте журнал с личными путями и идентификаторами.
 
+### Обновление личного APK с другого компьютера
+
+При ошибке `INSTALL_FAILED_UPDATE_INCOMPATIBLE` с текстом `signatures do not match` сохраните установленное приложение и его данные. Нужен прежний ключ подписи. Если исходная установка делалась на Windows, проверьте `%LOCALAPPDATA%\RunnerBuilder` и `C:\RunnerBuilder`. Сверьте SHA-256 сертификата установленного APK и APK, собранного с исходным ключом, через [apksigner verify --print-certs](https://developer.android.com/tools/apksigner).
+
+На Mac закройте сборщик и сохраните резервную копию текущих ключей в отдельной личной папке. Перенесите подтверждённый ключ через защищённый локальный носитель в `~/Library/Application Support/RunnerBuilder/`. Оставьте там только нужный файл ключа. При наличии обоих файлов сборщик предпочитает `personal-key.p12` перед `personal-key.json`. Выберите **Build** для новой подписи. **Retry** использует уже собранный APK. Никому не отправляйте файлы ключей.
+
 ### Testing on Mac
 
 Use **Devices and build** in the preview. Select a ready device by serial or choose **APK + ZIP only**. Scanning may start the local ADB server. Select a source and output folder, review missing components and confirm Homebrew installation of the listed packages. On Apple Silicon, approve setup of missing Command Line Tools and Homebrew, then close Installer to continue automatically. RunnerBuilder checks the official Homebrew 7.0.25 package digest and signature before opening Installer. Use an existing Homebrew installation or preinstalled tools on Intel Macs. Only the final build button starts work. The app displays progress and output in the window. The separate command-line launcher remains available.
 
-The preview uses the same version number as stable. Sign in to GitHub and download the temporary [test-macos artifact](https://github.com/singlemate/RunnerRecompiled/actions/runs/53262644350/artifacts/18451457421) from commit `5eca355`. Extract the outer ZIP and open the DMG. Preview SHA-256 is `c2e25709e19ee26bea94b0ee622ead902f4a4dbd5d57f50e376e47f11e78eb76`.
+The preview uses the same version number as stable. Sign in to GitHub and download the temporary [test-macos artifact](https://github.com/singlemate/RunnerRecompiled/actions/runs/53263574372/artifacts/18452475480) from commit `7363978`. Extract the outer ZIP and open the DMG. Preview SHA-256 is `39811d30e849d10d4bba901b9af76ecfe826c4c7d025250c254a1224f3c6c1dc`.
 
 Check icon alignment, localized captions and the arrow in Finder. To keep the installed version, copy the app to a separate folder. Open it and check the header, launch button, channel selector, update mode and status text. The preview shares preferences and signing keys with stable. Avoid installing updates during visual checks.
 
