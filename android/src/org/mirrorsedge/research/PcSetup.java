@@ -30,7 +30,7 @@ final class PcSetup {
     /** MirrorsEdge.exe of the supported copy (GOG); the recompiled code matches only it. */
     private static final String EXE_SHA256 = "58de3df21f40e9953e00be92f7749097832bad02e5b657d8485cdb61f360a3dd";
     /** Name, image base of the lifted copy, SHA-256 of the rebased file. */
-    private static final String[][] REBASE = {
+    static final String[][] REBASE = {
         {"PhysXLoader.dll", "20000000", "f2ae5f04911a781c4e5b4fd800a0819d9d3c34690ff1be3536a809039fbfbc49"},
         {"NxCooking.dll", "23000000", "ca57712c0234e1d51acd81aea05cf7ef4ca333e76c7b191319e0fe3c8b881603"},
         {"PhysXExtensions.dll", "24000000", "01942e506440658b628bdbf2e85bfbde47fcd2ac4725323543e8234d6ed82909"},
@@ -115,7 +115,7 @@ final class PcSetup {
         return -1;
     }
 
-    private static String hex(byte[] d) {
+    static String hex(byte[] d) {
         StringBuilder s = new StringBuilder();
         for (byte x : d) s.append(String.format(Locale.ROOT, "%02x", x & 0xFF));
         return s.toString();
@@ -360,7 +360,7 @@ final class PcSetup {
         return null;
     }
 
-    private static String sha256(File f) throws Exception {
+    static String sha256(File f) throws Exception {
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         try (InputStream in = new FileInputStream(f)) {
             byte[] buf = new byte[1 << 20];
@@ -661,6 +661,7 @@ final class PcSetup {
      * Only adbd may connect (shell uid); any other local client is turned away.
      * Protocol (big-endian): server and client "RRX3" (also "RRX2"/"RRX1"), then 'T' total, 'C' path size crc32 (reply
      * 0 = already there, 1 = send; after the bytes 1 = written), 'E' (reply 1).
+     * RRX4 replaces 'E' with 'R', a SHA-256, the RR06 runtime, a length-prefixed save and its SHA-256.
      * RRX3 'S' sends the CRC after the body for files without a cached checksum.
      * Legacy 'F' has no checksum and always sends the file again.
      * Any error is 3 + message, then the connection is closed.
@@ -731,6 +732,8 @@ final class PcSetup {
         byte[] buf = new byte[1 << 20];
         String version = a.getIntent().getBooleanExtra("receiveCrc", false) ? "RRX2" : "RRX1";
         if (a.getIntent().getBooleanExtra("streamCrc", false)) version = "RRX3";
+        boolean unified = !testing && BuilderActivity.enabled(a) && a.getIntent().getBooleanExtra("receiveRuntime", false);
+        if (unified) version = "RRX4";
         out.writeBytes(version);
         out.flush();
         byte[] magic = new byte[4];
@@ -789,12 +792,13 @@ final class PcSetup {
                     out.write(1);
                     out.flush();
                     return true;
-                } else if (cmd == 'E') {
+                } else if (cmd == (unified ? 'R' : 'E')) {
                     say(Tr.t("Проверяю копию игры…"), "", 1);
                     File exe = new File(root, "Binaries/MirrorsEdge.exe");
                     if (!exe.isFile()) throw new IOException(Tr.t("в Binaries нет MirrorsEdge.exe"));
                     checkExe(exe);
                     finish(pc, a.pcDir(), buf);
+                    if (unified) DesktopRuntime.receive(a, in, buf);
                     out.write(1);
                     out.flush();
                     return true;
@@ -821,7 +825,7 @@ final class PcSetup {
         return new File(root, p);
     }
 
-    private static void deleteAll(File f) {
+    static void deleteAll(File f) {
         File[] list = f.listFiles();
         if (list != null) for (File c : list) deleteAll(c);
         f.delete();

@@ -27,16 +27,3 @@ replace(doc/'main.cpp', [
 ])
 replace(doc/'test.cpp', [('window.updateMode.count() == 3','window.updateMode.count() == 1 && !window.updateMode.isEnabled()')])
 replace(app/'updates/client.py', [('choices=("notify", "download", "install")', 'choices=("notify",)')])
-replace(app/'pc/tools/x86cfg.py', [
-    ('        from ctypes.util import find_library','''        local = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../lib/libLLVM-15.so.1"))
-        if os.path.isfile(local):
-            return local
-        from ctypes.util import find_library'''),
-    ('        raise FileNotFoundError("Install libLLVM (Ubuntu 24.04: sudo apt install libllvm18)")',
-     '''        # Some distributions expose only a versioned SONAME, e.g. libLLVM.so.22.1.
-        for directory in ("/usr/lib64", "/usr/lib", "/usr/lib/x86_64-linux-gnu"):
-            for pattern in ("libLLVM.so.*", "libLLVM-*.so*"):
-                for path in sorted(glob.glob(os.path.join(directory, pattern)), reverse=True):
-                    if os.path.isfile(path):
-                        return path
-        raise FileNotFoundError("Install llvm-libs")''')])

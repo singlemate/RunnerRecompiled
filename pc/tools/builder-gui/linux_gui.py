@@ -13,7 +13,7 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent.parent
 HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "RunnerBuilder"
-APK = "RunnerRecompiled-pc-personal.apk"
+APK = "RunnerBuilder.apk"
 TERMS = "https://developer.android.com/studio/terms"
 
 

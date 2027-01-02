@@ -22,7 +22,7 @@ jobs:
         with: {python-version: '3.12'}
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '21'}
-      - name: Build a test APK and shared desktop shell
+      - name: Verify the locally signed universal APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -30,18 +30,17 @@ jobs:
           python packaging/version.py
           mkdir dist
           gh release download builder-0.5.3 -p RunnerBuilder-0.5.3.apk
-          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.26.0/ecj-3.26.0.jar -o ecj.jar
-          echo "ac0ba5876eaf7ebb47749a0d1be179c51f194b9dd0b875d1c09e1b530f5a2db5  ecj.jar" | sha256sum -c -
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0' >/dev/null
           tools="$ANDROID_HOME/build-tools/35.0.0"
           version=$(python -c 'import json;print(json.load(open("version-pc.json"))["versionName"])')
           apk="dist/RunnerBuilder-$version.apk"
-          python -I android/builder/build.py --ecj ecj.jar --android-jar "$ANDROID_HOME/platforms/android-35/android.jar" --build-tools "$tools" --shell packaging/native.zip --desktop-shell-out RunnerRecompiled-shell.apk --compiler-apk RunnerBuilder-0.5.3.apk --key "$RUNNER_TEMP/test-only.json" --out "$apk"
+          python packaging/signed_apk.py restore RunnerBuilder-0.5.3.apk "$apk"
           python -I android/builder/check_apk.py "$apk"
-          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee verified.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 24c5d20500ceafbbe1daf3f4d4e3c995ef4d62758a25cd6f3ceb65e46ff08f5d' verified.txt
+          "$tools/aapt2" dump badging "$apk" > manifest.txt
+          grep -F "package: name='org.mirrorsedge.research.mobile' " manifest.txt
           "$tools/zipalign" -c -P 16 4 "$apk"
-      - uses: actions/upload-artifact@v4
-        with: {name: shell, path: RunnerRecompiled-shell.apk, if-no-files-found: error}
       - uses: actions/upload-artifact@v4
         with: {name: test-android, path: 'dist/*.apk', if-no-files-found: error}
   desktop:
@@ -61,7 +60,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - uses: actions/download-artifact@v4
-        with: {name: shell}
+        with: {name: test-android}
+      - run: python -c "from pathlib import Path; next(Path('.').glob('RunnerBuilder-*.apk')).rename('RunnerRecompiled-shell.apk')"
+      - run: python -X utf8 -m unittest discover -s pc/tests -p test_unified.py
       - run: python packaging/icon.py
       - run: mkdir dist
       - if: matrix.host == 'windows'

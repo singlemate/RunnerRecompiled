@@ -4,6 +4,17 @@
 
 # RunnerRecompiled
 
+## 0.6.0 preview
+
+[Builds from main](https://github.com/singlemate/RunnerRecompiled/actions/workflows/build-all.yml?query=branch%3Amain) include Android, Windows, macOS and all five Linux formats. Use artifacts from the same successful 0.6.0 run. Check the [downloads](#downloads) for the latest public release. The signed 0.6.0 APK updates standalone Android 0.5.4 in place. Earlier temporary previews (`.mobile.preview`) and personal desktop builds have different storage.
+
+1. Close the old game and keep it installed. Connect the unlocked device and authorize ADB. Allow space for another copy of the game.
+2. Select your GOG source and device. The computer installs the shared APK once and builds the ARM64 runtime locally. Keep `RunnerRuntime.rr` beside `RunnerBuilder.apk` for retries.
+3. Compare the 16 hex digits on Android with your own builder log before accepting native code. If available, tick **Import previous Runner.dat** before playing. Verify progress before retiring the old app.
+4. If Android blocks the legacy save, use **Files → Import Runner.dat** with a backup before starting a new game. Existing progress stays in place. Use **Export Runner.dat** to keep a copy outside the app before changing previews.
+
+[Save migration and installation guide](pc/BUILDER.md#save-migration)
+
 Play *Mirror’s Edge* (2009) on **Android ARM64** using your own **GOG PC** copy. RunnerBuilder compiles the game on your Android device or on a computer. The game runs natively on Android. No game files are included.
 
 [Quick start](#quick-start) · [Tested devices](#devices) · [Updates](#updates) · [Troubleshooting](#troubleshooting) · [Developer guide](#how-it-works)
@@ -57,14 +68,14 @@ Only the GOG edition is supported. Choose one source and leave the space shown *
 3. Choose **APK + ZIP** for a manual install or connect an Android device for installation via ADB. Start the build.
 4. For a manual install, copy the APK and `MirrorsEdge-GOG.zip` to Android. Install the APK, open it and select the ZIP. Allow about 12 GB on Android for the installed game.
 
-**Keep your personal APK, game archive and signing key private.**
+**Keep your private runtime, game archive and backups private.**
 
 <details>
 <summary>Windows, Linux and macOS installation notes</summary>
 
 - **Windows** may warn about the unsigned EXE. For direct installation, enable USB or Wi-Fi debugging and authorize the computer.
 - **Linux** users can find the [installation commands](#linux-x86_64) below.
-- **macOS** may block the app because it lacks Apple notarization. Install [Homebrew](https://brew.sh/), click **Launch builder** and leave Terminal open. The launcher passed automated checks. A full personal game build on Mac hardware still needs testing.
+- **macOS** may block the app because it lacks Apple notarization. The preview offers to install Homebrew and missing tools before building. The launcher passed automated checks. A full personal game build on Mac hardware still needs testing.
 
 </details>
 
@@ -103,18 +114,14 @@ Review any missing packages and approve installation if prompted. The builder ch
 It downloads the NDK on first use and ADB only for device installs.
 Only DEB supports automatic installation of future updates. For other formats, download the matching file when notified.
 
-If you built on Windows, copy your original `personal-key.json` or `personal-key.p12`
-to `~/.local/share/RunnerBuilder/` (or `$XDG_DATA_HOME/RunnerBuilder/`) before the
-first Linux build to keep the same signing key.
+For 0.6.0 use the same build on all computers. Keep older keys for legacy installations.
 
 </details>
 
 ## Updates
 
-Stay with your original build method to keep your saves. The standalone Android app and desktop-built APKs use separate storage.
+For 0.6.0 the same APK supports on-device builds and desktop transfers. Desktop installations made before 0.6.0 have separate storage. Keep your legacy signing key and export your saves before changing packages.
 
-- **Android** — update the standalone app, keep the import and tap **Build game** once.
-- **Desktop** — update RunnerBuilder, then rebuild your APK with the original signing key. Before switching computers, copy your `personal-key.json` or `personal-key.p12` to `~/.local/share/RunnerBuilder/` on Linux or `~/Library/Application Support/RunnerBuilder/` on macOS.
 - **Linux and macOS** — upgrade manually from the 0.3.7 previews. AppImage, RPM, Arch and TAR.XZ users should update manually using the same format.
 
 [Update channels and automatic installation](updates/README.md#update-support-by-platform)

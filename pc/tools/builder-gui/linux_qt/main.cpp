@@ -4,7 +4,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-constexpr auto packageVersion = "0.5.4-1";
+constexpr auto packageVersion = "0.6.0-1";
 constexpr auto releases = "https://github.com/singlemate/RunnerRecompiled/releases";
 
 class Builder : public QWidget {
@@ -269,8 +269,9 @@ public:
                          "--home",home,"--game",path(game.text()),"--lang",lang};
         QString target = path(out.text());
         if (retry) {
-            QString apk = target + "/RunnerRecompiled-pc-personal.apk";
+            QString apk = target + "/RunnerBuilder.apk";
             if (!QFileInfo(apk).isFile()) return status.setText("APK_NOT_FOUND • " + apk);
+            if (!QFileInfo(target + "/RunnerRuntime.rr").isFile()) return status.setText("RunnerRuntime.rr missing");
             args << "--apk" << apk;
         } else {
             args << "--out" << target << "--accept-android-terms";

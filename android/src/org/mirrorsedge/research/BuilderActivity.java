@@ -42,6 +42,8 @@ public final class BuilderActivity extends Activity {
         return new File(c.getNoBackupFilesDir(), buildId(c).split("/")[0]);
     }
     static File library(Context c) {
+        File desktop = DesktopRuntime.active(c);
+        if (desktop != null) return desktop;
         return new File(enabled(c) ? root(c) : new File(c.getApplicationInfo().nativeLibraryDir), enabled(c) ? "libmepc-" + buildId(c).split("/")[1] + ".so" : "libmepc.so");
     }
     static String tr(Context c, String ru, String en) {

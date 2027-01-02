@@ -55,8 +55,32 @@ def check(folder, test=False, channel=None):
         image.seek(-512, 2)
         if image.read(4) != b'koly':
             raise ValueError('Invalid macOS disk image')
+    # The Windows executable embeds payload.zip as a .NET resource.
+    import io
+    apk_name = "prebuilt/RunnerRecompiled-shell.apk"
+    apk_hash = digest(folder/names["android"])
+
+    expected = (ROOT/"packaging"/(names["android"]+".sha256")).read_text(encoding="ascii").strip()
+    if apk_hash != expected:
+        raise ValueError("Unexpected universal APK hash")
+
+    def same_apk(stream, host):
+        if stream is None or hashlib.file_digest(stream, "sha256").hexdigest() != apk_hash:
+            raise ValueError(host + " embeds a different APK")
+        print(host, "APK SHA-256", apk_hash)
+
+    binary = (folder/names["windows"]).read_bytes()
+    end = binary.rfind(b"PK\x05\x06")
+    if end < 0:
+        raise ValueError("Missing Windows payload")
+    with zipfile.ZipFile(io.BytesIO(binary[:end + 22])) as payload:
+        with payload.open(apk_name) as stream:
+            same_apk(stream, "Windows")
+    del binary
     with zipfile.ZipFile(folder/(mac+'.zip')) as z:
         prefix = 'RunnerBuilder.app/Contents/Resources/RunnerBuilder/'
+        with z.open(prefix+apk_name) as stream:
+            same_apk(stream, "macOS")
         if json.loads(z.read(prefix+'version-builder.json')) != version:
             raise ValueError('macOS version mismatch')
         for f in ('updates/client.py','updates/update-public.pem','pc/tools/builder.py'):
@@ -68,15 +92,22 @@ def check(folder, test=False, channel=None):
     value = subprocess.check_output(['dpkg-deb','-f',str(deb),'Version'],text=True).strip()
     if value != version['versionName']+'-1':
         raise ValueError('Debian version mismatch')
+    sys.path.insert(0, str(ROOT/"pc/tools/builder-gui"))
+    from make_linux import linux_builder
     import tarfile
     import tempfile
     with tempfile.TemporaryFile() as binary:
         subprocess.run(["dpkg-deb", "--fsys-tarfile", str(deb)],stdout=binary,check=True)
         binary.seek(0)
         with tarfile.open(fileobj=binary) as archive:
+            with archive.extractfile("./usr/lib/runnerbuilder/"+apk_name) as stream:
+                same_apk(stream, "Linux")
             for name in ("version-builder.json", "updates/client.py", "updates/update-public.pem", "pc/tools/builder.py"):
                 stream = archive.extractfile("./usr/lib/runnerbuilder/"+name)
-                if stream is None or stream.read().replace(b"\r\n",b"\n") != (ROOT/name).read_bytes().replace(b"\r\n",b"\n"):
+                source = (ROOT/name).read_bytes().replace(b"\r\n",b"\n")
+                if name == "pc/tools/builder.py":
+                    source = linux_builder(source)
+                if stream is None or stream.read().replace(b"\r\n",b"\n") != source:
                     raise ValueError("Linux payload mismatch: "+name)
     if not test:
         cert = subprocess.check_output(["apksigner", "verify", "--print-certs", str(folder/names["android"])], text=True)

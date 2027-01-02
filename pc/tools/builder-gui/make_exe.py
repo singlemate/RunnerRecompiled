@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 CSC = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe")
 TREES = ("pc/runtime", "pc/shatter")
-FILES = ("pc/dxvk/THIRD-PARTY.md", "LICENSE")
+FILES = ("android/builder/runner.py", "pc/dxvk/THIRD-PARTY.md", "LICENSE")
 
 
 def main():
@@ -32,8 +32,8 @@ def main():
         if any(name.endswith("/libmepc.so") or name.startswith("assets/pcdeps/") for name in shell.namelist()):
             ap.error("--shell must not contain personal game code or runtime DLLs")
         libs = "lib/arm64-v8a/"
-        if libs + "librrpython.so" in shell.namelist():
-            ap.error("use the desktop shell, not the standalone Android builder")
+        if libs + "librrpython.so" not in shell.namelist():
+            ap.error("use the signed universal Android builder")
         for lib in ("libdxvk_d3d9.so", "libmepcjni.so"):
             if libs + lib not in shell.namelist() or b"dxvk_android_d3d9_limited_features" not in shell.read(libs + lib):
                 ap.error("rebuild the desktop shell with Mali support: " + lib)

@@ -11,6 +11,8 @@ import zlib
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "pc/tools"))
 import apk_pack
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from release_signing import signing_key
 import builder
 import selfbuild
 import update_identity
@@ -124,7 +126,7 @@ def main():
     for name in [e[0] for e in entries] + z.namelist():
         if name.lower().endswith((".dll", ".exe", ".apk", ".key", ".p12", ".jks", "libmepc.so")) or "pcdeps/" in name:
             raise ValueError("Unexpected personal file: "+name)
-    a.out.write_bytes(apk_pack.sign(entries, apk_pack.load_key(str(a.key))))
+    a.out.write_bytes(apk_pack.sign(entries, signing_key(a.key)))
     print(a.out, a.out.stat().st_size)
 
 

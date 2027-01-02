@@ -1,13 +1,13 @@
-"""Builds your own PC-version APK of RunnerRecompiled from your own GOG copy of Mirror's Edge.
+"""Builds a private RunnerRuntime.rr from your own GOG copy of Mirror's Edge.
 
 See pc/SELFBUILD.md for Windows, pc/LINUX.md for Linux and pc/MACOS.md for macOS.
 
-  python -I pc/tools/selfbuild.py --game "C:/GOG Games/Mirror's Edge" --dxvk libdxvk_d3d9.so \
-      --toolchain <llvm-mingw> --ndk <android-ndk> --sdk <android-sdk> --jdk <jdk> --workspace selfbuild
+  python -I pc/tools/selfbuild.py --game "C:/GOG Games/Mirror's Edge" --shell RunnerBuilder.apk \
+      --toolchain <llvm-mingw> --ndk <android-ndk> --workspace selfbuild
 
 Every input is checked by SHA-256 before anything is built: the lifted code only fits this exact
 build of the game and of the runtime libraries. Everything derived from the game goes into the
-workspace folder and into the APK, which are yours alone: never publish or share them.
+private workspace and RunnerRuntime.rr. The shared APK stays unchanged.
 """
 import argparse
 import glob
@@ -106,7 +106,7 @@ def require_dir(path, what):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Build a personal PC-version APK from your own GOG copy.")
+    ap = argparse.ArgumentParser(description="Build a private ARM64 runtime from your own GOG copy.")
     ap.add_argument("--game", required=True, help="GOG install folder (holds Binaries, Engine, TdGame)")
     ap.add_argument("--shell", required=True, help="RunnerRecompiled-shell.apk: the published app without game code")
     ap.add_argument("--toolchain", required=True, help="llvm-mingw, /usr on Linux or macOS LLVM prefix")
@@ -114,8 +114,6 @@ def main():
     ap.add_argument("--workspace", default="selfbuild", help="output folder (about 2 GB)")
     ap.add_argument("--physx", help="folder with PhysXCore.dll and PhysXCooking.dll 2.8.0, if not installed")
     ap.add_argument("--crt", help="folder with msvcr80.dll and msvcp80.dll, if not in WinSxS")
-    ap.add_argument("--keystore", help="signing key; created if missing (default: in the workspace). "
-                    "Keep the same one, or a new APK will not install over the old one.")
     ap.add_argument("--android-cpu", choices=("armv8-a", "armv8.2-a+rcpc", "armv8.4-a"), default="armv8-a")
     ap.add_argument("--jobs", type=int, help="override automatic worker count")
     args = ap.parse_args()
@@ -217,17 +215,14 @@ def main():
                     *(["--jobs", str(args.jobs)] if args.jobs else [])], cwd=work, check=True)
     lib = os.path.join(work, recomp, "bin-android", "libmepc.so")
 
-    timer.start('APK packaging')
-    print("[5/6] Packing the APK")
-    apk = os.path.join(work, "RunnerRecompiled-pc-personal.apk")
-    keystore = os.path.abspath(args.keystore) if args.keystore else os.path.join(work, "personal-key.json")
-    import apk_pack
-    apk_pack.pack(args.shell, lib, deps, keystore, apk)
-
+    timer.start("Runtime packaging")
+    import runtime_bundle as bundle
+    print("[5/6] Packaging private runtime")
+    identity, _ = bundle.inspect_apk(args.shell)
+    bundle.make_bundle(os.path.join(work, bundle.BUNDLE), identity, args.android_cpu, lib, deps)
+    shutil.copyfile(args.shell, os.path.join(work, bundle.APK))
     timer.start(None)
-    print(f"\n[6/6] Done: {apk}")
-    print("Install it, then choose a ZIP of your game folder (or the unpacked folder) in the app.")
-    print("This APK contains code derived from your copy of the game: keep it to yourself, do not publish or share it.")
+    print("[6/6] Universal APK and private runtime ready")
 
 
 if __name__ == "__main__":

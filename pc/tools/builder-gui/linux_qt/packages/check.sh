@@ -8,6 +8,7 @@ base=pathlib.Path(sys.argv[1])
 assert pathlib.Path(sys.prefix).resolve()==base.resolve(), sys.prefix
 sys.path.insert(0,str(base/"pc/tools"))
 import builder, device, x86cfg
+assert pathlib.Path(x86cfg.llvm_library("/usr/bin")).samefile(base/"lib/libLLVM-15.so.1")
 dec=x86cfg.LLVMDisasm("/usr/bin")
 dec.bind(b"\x90",0)
 assert dec.decode(0)[0]==1

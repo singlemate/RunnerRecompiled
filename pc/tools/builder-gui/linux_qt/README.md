@@ -1,16 +1,16 @@
-# RunnerBuilder 0.5.4 for Linux x86_64
+# RunnerBuilder 0.6.0 for Linux x86_64
 
 Install the DEB package on a Debian-compatible x86_64 system from the download directory.
 
 ```sh
-sudo apt install ./runnerbuilder_0.5.4-1_amd64.deb
+sudo apt install ./runnerbuilder_0.6.0-1_amd64.deb
 ```
 
 Open RunnerBuilder from the desktop or run `runnerbuilder` as a regular user. Qt 6 is included. Select an installed GOG folder, an installed ZIP or the four-part offline installer (41238). Allow 16, 28 or 37 GiB respectively in addition to the source. Choose APK + ZIP, USB or Wi-Fi. Read and accept the Android SDK terms before the first tool download. The command line is available through `runnerbuilder --help`.
 
-При первом запуске выберите источник игры GOG и папку результата. Для ручной установки выберите **APK + ZIP**. Для подключения по USB или Wi-Fi включите отладку на Android и подтвердите подключение. Сохраняйте персональный ключ при смене компьютера.
+При первом запуске выберите источник игры GOG и папку результата. Для ручной установки выберите **APK + ZIP**. Для подключения по USB или Wi-Fi включите отладку на Android и подтвердите подключение. Для повторной установки оставьте RunnerRuntime.rr рядом с RunnerBuilder.apk.
 
-The original signing key and build cache live in `$XDG_DATA_HOME/RunnerBuilder` or `~/.local/share/RunnerBuilder`. Keep your personal APK, game files and key private. The updater checks the stable feed by default. Select **Pre-release** for previews. **Notify** only checks, **Auto-download** saves the package under Downloads/RunnerBuilder and **Auto-install** requests system authorization via pkexec. Restart the application after installation. On desktops without a policy agent use the manual APT command above.
+The build cache lives in `$XDG_DATA_HOME/RunnerBuilder` or `~/.local/share/RunnerBuilder`. Keep your game files and RunnerRuntime.rr private. The APK already carries the official release signature. The updater checks the stable feed by default. Select **Pre-release** for previews. **Notify** only checks, **Auto-download** saves the package under Downloads/RunnerBuilder and **Auto-install** requests system authorization via pkexec. Restart the application after installation. On desktops without a policy agent use the manual APT command above.
 
 ## Building all five formats
 

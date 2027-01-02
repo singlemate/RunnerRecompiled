@@ -13,6 +13,33 @@ exec python3 -I -X utf8 "$(dirname "$0")/pc/tools/builder-gui/linux_gui.py" "$@"
 """
 
 
+def linux_builder(source):
+    """Add Linux tool checks only to the desktop copy of the signed compiler source."""
+    text = source.decode("utf-8").replace("\r\n", "\n")
+    anchor = '        required = [binary, listing_mark(folder, listing)]'
+    if text.count(anchor) != 1:
+        raise ValueError("Check Linux tool validation against the current builder")
+    text = text.replace(anchor, """        required = [binary, listing_mark(folder, listing)]
+        if folder == "android-ndk":
+            for name in ("clang", "ld.lld"):
+                path = os.path.join(root, os.path.dirname(binary), name)
+                if not os.path.isfile(path) or not os.access(path, os.X_OK) or not os.stat(path).st_size:
+                    return False""")
+    anchor = '    llvm, ndk = ensure_tools(home, args.accept_android_terms)'
+    if text.count(anchor) != 1:
+        raise ValueError("Check Linux tool validation against the current builder")
+    text = text.replace(anchor, """    llvm, ndk = ensure_tools(home, args.accept_android_terms)
+    bindir = os.path.join(ndk, "toolchains/llvm/prebuilt/linux-x86_64/bin")
+    for name in ("clang", "ld.lld"):
+        subprocess.run([os.path.join(bindir, name), "--version"], check=True, timeout=30)
+    if args.device:
+        import device
+        device.builder.set_language(args.lang)
+        adb = device.ensure_adb(home)
+        subprocess.run([adb, "version"], check=True, timeout=30)""")
+    return text.encode("utf-8")
+
+
 def package(shell, notices, out):
     with zipfile.ZipFile(shell) as apk:
         names = apk.namelist()
@@ -43,7 +70,9 @@ def package(shell, notices, out):
             for path in sorted(ROOT.glob(pattern)):
                 if not path.is_file() or "__pycache__" in path.parts:
                     continue
-                add(path.relative_to(ROOT).as_posix(), path.read_bytes())
+                name = path.relative_to(ROOT).as_posix()
+                data = path.read_bytes()
+                add(name, linux_builder(data) if name == "pc/tools/builder.py" else data)
     return target
 
 

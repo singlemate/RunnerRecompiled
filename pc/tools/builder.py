@@ -23,6 +23,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_metrics import PhaseTimer  # noqa: E402
+import runtime_bundle as bundle
 import gog_import
 import redist  # noqa: E402
 import remotezip  # noqa: E402
@@ -69,24 +70,14 @@ PHYSX = ("https://us.download.nvidia.com/Windows/9.23.1019/PhysX_9.23.1019_Syste
 GAME_DIRS = ("Binaries", "Engine", "TdGame")
 NEED_FREE_GB = 16  # tools 0.3, build about 2, the ZIP of the game 11.5, plus room
 
-README = """\
-Mirror's Edge для Android — подготовлено из вашей копии игры
-
-В этой папке:
-  RunnerRecompiled-pc-personal.apk  приложение
-  MirrorsEdge-GOG.zip               файлы вашей игры
-
-Что сделать:
-1. Скопируйте APK и MirrorsEdge-GOG.zip на устройство, например в папку Download.
-2. Установите APK. Android попросит разрешить установку из этого источника.
-3. Откройте приложение и выберите MirrorsEdge-GOG.zip, когда оно попросит архив игры.
-4. Начните с системного драйвера. На Mali попробуйте профиль Mali-G57 в настройках графики.
-   Turnip предназначен для совместимых устройств Adreno.
-
-Android 10+, ARM64, Vulkan 1.3. Совместимость зависит от драйвера.
-
-APK и архив содержат данные вашей лицензионной копии игры. Держите их у себя:
-не публикуйте и не передавайте другим людям.
+README = """RunnerBuilder.apk — единое приложение Android. Для установки через ADB
+оставьте RunnerRuntime.rr рядом с APK и выберите установку в RunnerBuilder.
+Без ADB импортируйте MirrorsEdge-GOG.zip в приложении и соберите игру на Android.
+Не передавайте другим людям RunnerRuntime.rr, архив игры или сохранения.
+"""
+README_EN = """Install RunnerBuilder.apk. For ADB, keep RunnerRuntime.rr next to it and
+use RunnerBuilder to transfer the game. Without ADB, import MirrorsEdge-GOG.zip
+and compile on Android. Keep the runtime, game archive and saves private.
 """
 
 
@@ -241,11 +232,6 @@ def ensure_tools(home, accepted):
         folder, binary, _, listing, *_ = spec
         root = os.path.join(tools, folder)
         required = [binary, listing_mark(folder, listing)]
-        if sys.platform == "linux" and folder == "android-ndk":
-            for name in ("clang", "ld.lld"):
-                path = os.path.join(root, os.path.dirname(binary), name)
-                if not os.path.isfile(path) or not os.access(path, os.X_OK) or not os.stat(path).st_size:
-                    return False
         if folder == "android-ndk":
             libs = "toolchains/llvm/prebuilt/" + ("linux" if sys.platform=="linux" else "windows") + "-x86_64/sysroot/usr/lib/aarch64-linux-android/"
             required.extend(libs + name for name in ("29/libc++.a", "libc++_static.a", "libc++abi.a"))
@@ -308,15 +294,12 @@ def zip_game(game, target):
 
 
 class DeviceJob(threading.Thread):
-    """Puts the app on the device while the game code is being built: the user's own libraries in the
-    published app first (no game code: the build has not made it yet), then the game files through it,
-    and the finished app over it at the end. Runs beside selfbuild.py; its lines start with
-    device.PREFIX."""
+    """Install once and transfer content while the local compiler works."""
 
-    def __init__(self, args, home, game, workspace, shell, key, final, built):
+    def __init__(self, args, home, game, workspace, shell, built):
         super().__init__(daemon=True)
         self.args, self.home, self.game, self.workspace = args, home, game, workspace
-        self.shell, self.key, self.final, self.built = shell, key, final, built
+        self.shell, self.built = shell, built
         self.ok = self.ok_build = False
         self.cpu_ready = threading.Event()
         self.target = "armv8-a"
@@ -332,22 +315,13 @@ class DeviceJob(threading.Thread):
                 self.target = device.cpu_target(adb)
             finally:
                 self.cpu_ready.set()
-            deps = os.path.join(self.workspace, "work", "pc-deps")
-            ready = os.path.join(deps, ".ready")
-            while not os.path.exists(ready):  # selfbuild.py makes the libraries in its first seconds
-                if self.built.wait(1):
-                    if not os.path.exists(ready):
-                        return
-            import apk_pack
-            first = os.path.join(self.workspace, "RunnerRecompiled-first.apk")
-            apk_pack.pack(self.shell, None, deps, self.key, first)
-            device.install(adb, first, self.home, "bootstrap")
-            device.send_game(adb, self.game, self.home)
-            device.say(t("Копирование закончено, ждёт сборки приложения"))
-            self.built.wait()
-            if not self.ok_build or not os.path.isfile(self.final):
-                return
-            device.install(adb, self.final, self.home, "final")
+            device.install(adb, self.shell, self.home, "universal")
+            def runtime():
+                self.built.wait()
+                if not self.ok_build:
+                    raise RuntimeError("Runtime compilation failed")
+                return os.path.join(self.workspace, bundle.BUNDLE)
+            device.send_game(adb, self.game, self.home, runtime=runtime, apk=self.shell)
             device.say(t("Готово: откройте приложение на устройстве"))
             self.ok = True
         except SystemExit:
@@ -417,15 +391,6 @@ def build(args, timer, game, home, out):
 
     timer.start("tool setup")
     llvm, ndk = ensure_tools(home, args.accept_android_terms)
-    if sys.platform == "linux":
-        bindir = os.path.join(ndk, "toolchains/llvm/prebuilt/linux-x86_64/bin")
-        for name in ("clang", "ld.lld"):
-            subprocess.run([os.path.join(bindir, name), "--version"], check=True, timeout=30)
-        if args.device:
-            import device
-            device.builder.set_language(args.lang)
-            adb = device.ensure_adb(home)
-            subprocess.run([adb, "version"], check=True, timeout=30)
     crt, physx = ensure_crt(home), ensure_physx(home)
 
     stage(t("Сборка приложения из вашей копии игры (от 5 минут до получаса)"))
@@ -436,22 +401,12 @@ def build(args, timer, game, home, out):
     # reused by content (build_pc_runtime.py), so an update builds in a minute or two.
     from update_identity import CACHE
     workspace = os.path.join(home, "build" if CACHE == "arm64-040-2" else "build-" + CACHE)
-    # Keep the key of earlier builds (keytool), so that a new APK installs over the old one.
-    key = os.path.join(home, "personal-key.p12")
-    if not os.path.isfile(key):
-        key = os.path.join(home, "personal-key.json")
-    if not os.path.isfile(key):
-        import apk_pack  # the key must exist before the first app goes to the device
-        apk_pack.load_key(key)
-    final = os.path.join(workspace, "RunnerRecompiled-pc-personal.apk")
+    bundle.inspect_apk(shell)
+    final = os.path.join(workspace, "RunnerBuilder.apk")
     built = threading.Event()
     device_job = None
     if args.device:
-        # Do not let a previous build's ready marker race the new library checks.
-        ready = os.path.join(workspace, "work", "pc-deps", ".ready")
-        if os.path.isfile(ready):
-            os.remove(ready)
-        device_job = DeviceJob(args, home, game, workspace, shell, key, final, built)
+        device_job = DeviceJob(args, home, game, workspace, shell, built)
         device_job.start()
     try:
         # A failed or slow device connection must not block a portable build.
@@ -461,7 +416,7 @@ def build(args, timer, game, home, out):
                         *(["--crt", crt] if crt else []), *(["--physx", physx] if physx else []),
                         "--shell", shell,
                         "--toolchain", llvm, "--ndk", ndk,
-                        "--workspace", workspace, "--keystore", key,
+                        "--workspace", workspace,
                         *(["--jobs", str(args.jobs)] if args.jobs else [])], check=True)
         if device_job:
             device_job.ok_build = True
@@ -473,7 +428,8 @@ def build(args, timer, game, home, out):
     timer.start("output")
     stage(t("Подготовка папки для устройства"))
     try:
-        shutil.copyfile(final, os.path.join(out, "RunnerRecompiled-pc-personal.apk"))
+        shutil.copyfile(os.path.join(workspace, bundle.BUNDLE), os.path.join(out, bundle.BUNDLE))
+        shutil.copyfile(final, os.path.join(out, bundle.APK))
     finally:
         if device_job:
             if device_job.is_alive():
@@ -489,7 +445,7 @@ def build(args, timer, game, home, out):
         if name.startswith("turnip-") and name.endswith(".zip"):
             shutil.copyfile(os.path.join(prebuilt, name), os.path.join(out, name))
     with open(os.path.join(out, t("КАК УСТАНОВИТЬ.txt")), "w", encoding="utf-8-sig", newline="\r\n") as f:
-        f.write(README if LANG == "ru" else t("README"))
+        f.write(README if LANG == "ru" else README_EN)
     if args.clean_build:
         shutil.rmtree(workspace, ignore_errors=True)
     if device_job and not device_job.ok:

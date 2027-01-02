@@ -13,6 +13,10 @@ build/
 *.p12
 *.jks
 *.keystore
+android-mobile-release.json
+mobile-release.json
+test-only.json
+updates-signing.pem
 *.so
 *.o
 *.a

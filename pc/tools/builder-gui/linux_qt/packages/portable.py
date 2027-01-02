@@ -27,3 +27,16 @@ for pkg in sorted(packages):
     shutil.copyfile(Path("/usr/share/doc")/pkg/"copyright", credits/(pkg+".copyright"))
 for path, rpath in [(app/"RunnerBuilder", "$ORIGIN/lib"), (binary/"python3.11", "$ORIGIN/../lib")]:
     subprocess.run(["patchelf","--force-rpath","--set-rpath",rpath,str(path)],check=True)
+
+# The shared compiler sources must stay byte-identical across all hosts.
+# Resolve LLVM in the private Python distribution, without changing system Python.
+with (lib/"python3.11/ctypes/util.py").open("a") as helper:
+    helper.write("""
+# RunnerBuilder portable Python uses the LLVM distributed with this executable.
+_system_find_library = find_library
+def find_library(name):
+    if name == "LLVM":
+        import sys
+        return os.path.join(sys.prefix, "lib", "libLLVM-15.so.1")
+    return _system_find_library(name)
+""")

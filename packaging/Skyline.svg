@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="760" height="440" viewBox="0 0 760 440">
+  <defs>
+    <linearGradient id="sky" x2="0.88" y2="0.32">
+      <stop stop-color="#f8fcff"/><stop offset=".58" stop-color="#e4f3fc"/><stop offset="1" stop-color="#b2d8ef"/>
+    </linearGradient>
+    <linearGradient id="mist" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".76" stop-color="#fff" stop-opacity=".94"/><stop offset="1" stop-color="#eef6fb"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".1" y2="1">
+      <stop stop-color="#255477"/><stop offset="1" stop-color="#acd6ed"/>
+    </linearGradient>
+    <pattern id="strips" width="8" height="7" patternUnits="userSpaceOnUse">
+      <rect width="8" height="1.5" fill="#fff" opacity=".8"/>
+    </pattern>
+    <pattern id="windows" width="10" height="8" patternUnits="userSpaceOnUse">
+      <rect width="7" height="4" fill="#4a87ad" opacity=".55"/>
+    </pattern>
+    <g id="tower">
+      <path fill="#fff" d="M0 9 44 0V228H0Z"/>
+      <path fill="url(#glass)" d="M44 0 72 8V228H44Z"/>
+      <path fill="url(#windows)" transform="skewY(-11)" d="M4 13H40V210H4Z"/>
+      <path fill="url(#strips)" transform="skewY(16)" d="M44 -9H72V190H44Z"/>
+      <path stroke="#527c95" d="M10 6V-8M14 5V-19"/>
+    </g>
+    <g id="ridge" fill="#91bdd8">
+      <path d="M0 180V61H12V44H18V60H35V96H44V89H69V40H76V36H98V45H106V81H128V70H156V75H162V22H171V18H180V23H187V94H210V65H232V72H244V180Z"/>
+      <path stroke="#91bdd8" d="M175 19V0M80 40V24M24 64V41"/>
+    </g>
+  </defs>
+  <rect width="760" height="440" fill="url(#sky)"/>
+  <path d="M0 153 526 0H401L0 92ZM336 104 658 0H628Z" fill="#fff" opacity=".45"/>
+  <g opacity=".56">
+    <use xlink:href="#ridge" x="228" y="146"/><use xlink:href="#ridge" x="445" y="64"/>
+    <use xlink:href="#tower" transform="translate(518 90) scale(.71)"/>
+    <use xlink:href="#tower" transform="translate(702 48) scale(.6)"/>
+  </g>
+  <!-- Antenna array and cantilevered observation deck -->
+  <g transform="translate(598 39)">
+    <path d="M16 7V-11H47V7" fill="#6999b7"/>
+    <path stroke="#244969" stroke-width="1.5" d="M28 -10V-35M37 -8V-22M44 -8V-14"/>
+    <path stroke="#f32f39" stroke-width="2" d="M28 -31V-36M37 -18V-22"/>
+    <path fill="white" d="M0 11 56 0V221H0Z"/>
+    <path fill="url(#glass)" d="M56 0 98 13V221H56Z"/>
+    <path fill="#ef253b" d="M7 10 16 8V190H7Z"/>
+    <path fill="url(#windows)" transform="skewY(-11)" d="M22 18H52V200H22Z"/>
+    <path fill="url(#strips)" transform="skewY(17)" d="M56 -12H98V170H56Z"/>
+    <path fill="#1e455d" d="M-5 41 56 30 103 43V51L56 40 -5 50Z"/>
+    <path fill="#f43142" d="M-5 38 56 27V33L-5 44Z"/>
+    <path fill="#c61c33" d="M56 27 103 41V46L56 33Z"/>
+  </g>
+  <use xlink:href="#tower" transform="translate(684 111) scale(1.28)"/>
+  <use xlink:href="#tower" transform="translate(547 124) scale(.92)"/>
+  <rect y="58" width="760" height="292" fill="url(#mist)"/>
+  <rect y="232" width="760" height="208" fill="#f1f8fc"/>
+  <rect y="128" width="760" height="104" fill="url(#mist)"/>
+  <g opacity=".26">
+    <use xlink:href="#ridge" x="-54" y="276"/><use xlink:href="#ridge" x="160" y="348"/>
+    <use xlink:href="#ridge" x="396" y="340"/><use xlink:href="#ridge" x="619" y="295"/>
+  </g>
+  <use xlink:href="#tower" transform="translate(34 264) scale(.86)"/>
+  <use xlink:href="#tower" transform="translate(-65 203) scale(1.38)"/>
+  <use xlink:href="#tower" transform="translate(674 296) scale(1.25)"/>
+  <use xlink:href="#tower" transform="translate(607 359) scale(.95)"/>
+  <use xlink:href="#tower" transform="translate(242 385) scale(.65)"/>
+  <path fill="#9dc5dc" d="M0 322 162 380V440H0Z"/>
+  <path fill="#fff" d="M0 307 162 380 64 375 0 351Z"/>
+  <path fill="#4e7c9a" d="M0 347 64 375 162 380 0 391Z"/>
+  <path fill="#86b2cd" d="M408 440 760 346V440Z"/>
+  <path fill="#fff" d="M417 429 760 330V388Z"/>
+  <path fill="#376387" d="M535 440 760 389V440Z"/>
+  <path fill="#153e5e" d="M0 440V378L305 415 472 440Z"/>
+  <path fill="#fff" d="M0 373 326 404 471 440H412Z"/>
+  <!-- Red roof line runs through the foreground in perspective. -->
+  <path fill="#ef233c" d="M0 350 312 395 428 395 760 310V328L429 401H309L0 387Z"/>
+  <path fill="#bd1730" d="M0 387 309 401 429 401 760 328V341L429 404H309L0 409Z"/>
+  <path fill="#fff" opacity=".75" d="M0 363 263 393 0 371Z"/>
+  <path fill="#173955" d="M739 321V268H742V320ZM691 333V288H693V333Z"/>
+  <path stroke="#173955" stroke-width="2" d="m665 310 95-38m-95 50 95-32"/>
+</svg>

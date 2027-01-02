@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'pc/tools'))
 import apk_pack
+from release_signing import signing_key
 import update_identity
 
 
@@ -54,4 +55,6 @@ def package(a, temp):
     add('assets/compiler.zip', payload.getvalue())
     add('assets/update-info.json', (ROOT/'version-pc.json').read_bytes())
     add('assets/build-id', identity)
-    a.out.write_bytes(apk_pack.sign(entries, apk_pack.load_key(str(a.key))))
+    if a.preview:
+        add("assets/preview", b"1")
+    a.out.write_bytes(apk_pack.sign(entries, signing_key(a.key, a.preview)))

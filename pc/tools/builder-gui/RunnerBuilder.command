@@ -6,9 +6,9 @@ if [[ $(uname -s) != Darwin ]]; then
     exit 1
 fi
 if [[ $(uname -m) == arm64 ]]; then
-    export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+    export PATH="${RUNNER_ADB_DIR:+$RUNNER_ADB_DIR:}/opt/homebrew/bin:/usr/local/bin:$PATH"
 else
-    export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+    export PATH="${RUNNER_ADB_DIR:+$RUNNER_ADB_DIR:}/usr/local/bin:/opt/homebrew/bin:$PATH"
 fi
 
 lang=en
@@ -31,14 +31,37 @@ end run
 APPLESCRIPT
 }
 cancel=$(message "Отмена" "Cancel")
-kind=$(dialog "$(message "Источник игры" "Game source")" "$cancel" "ZIP" "GOG / Setup") || exit 0
-if [[ $kind == ZIP ]]; then
-    game=$(/usr/bin/osascript -e 'POSIX path of (choose file of type {"zip"})') || exit 0
+# The app supplies explicit paths and a serial, never a shell command string.
+serial=""
+cancel_status=0
+if [[ ${1:-} == --probe || ${1:-} == --install-tools ]]; then
+    game=$2
+    mode=$3
+elif [[ ${1:-} == --gui ]]; then
+    [[ $# == 5 ]] || exit 2
+    game=$2
+    out=$3
+    serial=$4
+    lang=$5
+    cancel_status=130
+    mode="APK + ZIP"
+    if [[ -n "$serial" ]]; then
+        mode=ADB
+        [[ $(adb -s "$serial" get-state) == device ]] || {
+            message "Устройство отключено. Проверьте подключение." "Device disconnected. Check the connection."
+            exit 1
+        }
+    fi
 else
-    game=$(dialog "$(message "Выберите папку игры или установщика GOG" "Choose the game or GOG installer folder")") || exit 0
+    kind=$(dialog "$(message "Источник игры" "Game source")" "$cancel" "ZIP" "GOG / Setup") || exit "$cancel_status"
+    if [[ $kind == ZIP ]]; then
+        game=$(/usr/bin/osascript -e 'POSIX path of (choose file of type {"zip"})') || exit "$cancel_status"
+    else
+        game=$(dialog "$(message "Выберите папку игры или установщика GOG" "Choose the game or GOG installer folder")") || exit "$cancel_status"
+    fi
+    out=$(dialog "$(message "Куда сохранить результат?" "Choose the output folder")") || exit "$cancel_status"
+    mode=$(dialog "$(message "Сохранить APK и архив или установить через ADB на подключённое устройство?" "Save the APK and ZIP or install on a connected device via ADB?")" "$cancel" "ADB" "APK + ZIP") || exit "$cancel_status"
 fi
-out=$(dialog "$(message "Куда сохранить результат?" "Choose the output folder")") || exit 0
-mode=$(dialog "$(message "Сохранить APK и архив или установить через ADB на подключённое устройство?" "Save the APK and ZIP or install on a connected device via ADB?")" "$cancel" "ADB" "APK + ZIP") || exit 0
 
 prefix=/usr/local
 if command -v brew >/dev/null; then prefix=$(brew --prefix); fi
@@ -50,22 +73,47 @@ if [[ $(uname -m) != arm64 && -f "$game/setup_mirrors_edge_1.01_jpfix_(41238).ex
 if ! command -v python3 >/dev/null || [[ $(command -v python3) == /usr/bin/python3 ]] || ! python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
     missing+=(python)
 fi
-[[ -d "$LLVM_PREFIX/lib" ]] || missing+=(llvm)
-[[ -d "$ANDROID_NDK_HOME/toolchains" ]] || missing+=(android-ndk)
+if ! compgen -G "$LLVM_PREFIX/lib/libLLVM*.dylib" >/dev/null; then missing+=(llvm); fi
+ndk_bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin"
+[[ -x "$ndk_bin/clang" && -x "$ndk_bin/ld.lld" ]] || missing+=(android-ndk)
+if [[ $mode == ADB ]] && ! command -v adb >/dev/null; then missing+=(android-platform-tools); fi
+
+install_missing() {
+    for tool in "${missing[@]}"; do
+        echo "== Homebrew · $tool"
+        case "$tool" in
+            android-*) brew install --cask "$tool" ;;
+            *) brew install "$tool" ;;
+        esac
+    done
+    hash -r
+}
+
+if [[ ${1:-} == --probe ]]; then
+    echo "TOOLS ${missing[*]-}"
+    exit 0
+elif [[ ${1:-} == --install-tools ]]; then
+    # Only install the exact set shown in the confirmation dialog.
+    [[ ${missing[*]-} == "$4" ]] || { echo "Tools changed. Refresh and retry."; exit 1; }
+    if (( ${#missing[@]} )); then install_missing; fi
+    exit 0
+fi
 args=()
 if [[ $mode == ADB ]]; then
-    connection=$(dialog "$(message "Подключение" "Connection")" "$cancel" "Wi-Fi" "USB") || exit 0
-    if [[ $connection == Wi-Fi ]]; then
-        address=$(/usr/bin/osascript -e 'text returned of (display dialog "Wireless debugging IP:port" default answer "")') || exit 0
-        args+=(--connect "$address")
-        pair=$(/usr/bin/osascript -e 'text returned of (display dialog "Pairing IP:port (leave blank if paired)" default answer "")') || exit 0
-        if [[ -n $pair ]]; then
-            code=$(/usr/bin/osascript -e 'text returned of (display dialog "Pairing code" default answer "" with hidden answer)') || exit 0
-            args+=(--pair "$pair" --code "$code")
+    if [[ -n "$serial" ]]; then
+        args+=("--serial=$serial")
+    else
+        connection=$(dialog "$(message "Подключение" "Connection")" "$cancel" "Wi-Fi" "USB") || exit "$cancel_status"
+        if [[ $connection == Wi-Fi ]]; then
+            address=$(/usr/bin/osascript -e 'text returned of (display dialog "Wireless debugging IP:port" default answer "")') || exit "$cancel_status"
+            args+=(--connect "$address")
+            pair=$(/usr/bin/osascript -e 'text returned of (display dialog "Pairing IP:port (leave blank if paired)" default answer "")') || exit "$cancel_status"
+            if [[ -n $pair ]]; then
+                code=$(/usr/bin/osascript -e 'text returned of (display dialog "Pairing code" default answer "" with hidden answer)') || exit "$cancel_status"
+                args+=(--pair "$pair" --code "$code")
+            fi
         fi
     fi
-    args+=(--device)
-    command -v adb >/dev/null || missing+=(android-platform-tools)
 fi
 if (( ${#missing[@]} )); then
     if ! command -v brew >/dev/null; then
@@ -75,24 +123,19 @@ if (( ${#missing[@]} )); then
     fi
     dialog "$(message "Установить через Homebrew" "Install via Homebrew") — ${missing[*]}?
 
-Android SDK Terms: https://developer.android.com/studio/terms" "$cancel" "$(message "Принимаю, установить" "Accept and install")" >/dev/null || exit 0
-    for tool in "${missing[@]}"; do
-        case "$tool" in
-            android-*) brew install --cask "$tool" ;;
-            *) brew install "$tool" ;;
-        esac
-    done
-    hash -r
+Android SDK Terms: https://developer.android.com/studio/terms" "$cancel" "$(message "Принимаю, установить" "Accept and install")" >/dev/null || exit "$cancel_status"
+    install_missing
 fi
 umask 077
-if [[ $mode == ADB && -f "$out/RunnerRecompiled-pc-personal.apk" ]]; then
-    action=$(dialog "$(message "В папке уже есть APK. Повторить установку с тем же источником?" "Existing APK found. Retry installation using the same game source?")" "$cancel" "Build" "Retry") || exit 0
+if [[ $mode == ADB && -f "$out/RunnerBuilder.apk" && -f "$out/RunnerRuntime.rr" ]]; then
+    action=$(dialog "$(message "В папке уже есть APK. Повторить установку с тем же источником?" "Existing APK found. Retry installation using the same game source?")" "$cancel" "Build" "Retry") || exit "$cancel_status"
     if [[ $action == Retry ]]; then
-        python3 -I -X utf8 -u pc/tools/device.py --game "$game" --apk "$out/RunnerRecompiled-pc-personal.apk" \
-            --home "$HOME/Library/Application Support/RunnerBuilder" --lang "$lang" "${args[@]:1}"
+        python3 -I -X utf8 -u pc/tools/device.py --game "$game" --apk "$out/RunnerBuilder.apk" \
+            --home "$HOME/Library/Application Support/RunnerBuilder" --lang "$lang" "${args[@]+"${args[@]}"}"
         exit
     fi
 fi
+if [[ $mode == ADB ]]; then args+=(--device); fi
 python3 -I -X utf8 -u pc/tools/builder.py --game "$game" --out "$out" \
     --home "$HOME/Library/Application Support/RunnerBuilder" --lang "$lang" "${args[@]+"${args[@]}"}"
-open "$out"
+if [[ ${1:-} != --gui ]]; then open "$out"; fi
