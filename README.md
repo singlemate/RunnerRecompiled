@@ -2,61 +2,74 @@
   <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
 </p>
 
-**RunnerBuilder 0.5.4 stable** · [Release notes](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.4) · [SHA-256 checksums](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS.txt)
-
-| Platform | Download | Guide |
-|---|---|---|
-| Android ARM64 | [Standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4.apk) | [Build on the device](android/builder/README.md) |
-| Windows x64 | [RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder.exe) | [Windows](pc/BUILDER.md) |
-| Linux x86_64 | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-2_amd64.deb) · [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2.x86_64.rpm) · [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst) · [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.AppImage) · [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.tar.xz) | [Install](#linux-x86_64) · [Linux](pc/LINUX.md) |
-| macOS 12+ · Intel and Apple Silicon | **[DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg)** · [PKG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.pkg) · [App ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.zip) | [macOS](pc/MACOS.md) |
-
-[How to update](updates/README.md) · [Tested devices](#devices) · [Report a bug](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml)
-
 # RunnerRecompiled
 
-An unofficial, fan-made static recompilation of the **Windows PC (GOG)** version of
-*Mirror's Edge* (2009) to native **Android ARM64**. No emulator runs at play time: the
-game's x86 code is translated to C ahead of time, on Android or Windows, from your own copy.
-Windows, Direct3D 9 and the other system services the game expects are provided by a
-runtime in this repository, and the graphics go to Vulkan through DXVK.
+Play *Mirror’s Edge* (2009) on **Android ARM64** using your own **GOG PC** copy. RunnerBuilder compiles the game on your Android device or on a computer. The game runs natively on Android. No game files are included.
 
-**No game files or game code are included or linked.** You need your own copy of the game
-from GOG; other releases do not work.
+[Quick start](#quick-start) · [Tested devices](#devices) · [Updates](#updates) · [Troubleshooting](#troubleshooting) · [Developer guide](#how-it-works)
 
-## Android without a PC
+## Downloads
 
-Check [device compatibility](#devices) before copying the game. Install the standalone APK and keep the app open during the build.
+**RunnerBuilder 0.5.4 stable** · [Release notes](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.4)
 
-1. Select the [GOG 41238 installer folder](android/builder/GOG-INSTALLERS.md) containing the EXE and all three BIN files, or import an installed copy as a folder or ZIP containing `Binaries`, `Engine` and `TdGame`.
-2. After saving the source, leave **21 GiB free** for the installer or **16 GiB free** for an installed copy. Tap **Build game**. The first build downloads Microsoft and NVIDIA runtime files and compiles locally.
-3. When the build finishes, tap **Back → Play**. No PC, Termux or Winlator is required.
+| Build on | Download | Setup |
+|---|---|---|
+| Android 10+ ARM64 | **[Standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4.apk)** | [No PC needed](android/builder/README.md) |
+| Windows x64 | **[RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder.exe)** | [Windows guide](pc/BUILDER.md) |
+| macOS 12+ · Intel & Apple Silicon | **[DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg)** | [Drag to Applications](pc/MACOS.md) |
+| Linux x86_64 | [DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-2_amd64.deb) · [RPM](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2.x86_64.rpm) · [Arch](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder-0.5.4-2-x86_64.pkg.tar.zst) · [AppImage](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.AppImage) · [TAR.XZ](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-2-x86_64.tar.xz) | [Linux guide](pc/LINUX.md) |
 
-[Android setup and troubleshooting](android/builder/README.md) · [Windows builder guide](pc/BUILDER.md)
+<details>
+<summary>Other Mac downloads and SHA-256 checksums</summary>
 
-**Updating an existing installation?** Stay with the same build method. The standalone app and a personal APK built on a PC use separate storage and saves. On Android, keep the import and tap **Build game** once after upgrading. On Windows, rebuild with the original signing key.
+The macOS updater uses the [PKG installer](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.pkg). You can also download the [app ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.zip).
 
-## Windows 0.5.4
+- [APK, EXE, original DEB (0.5.4-1), PKG and ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS.txt)
+- [macOS DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg.sha256)
+- [All five Linux packages (0.5.4-2)](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt)
 
-Use a Windows x64 PC. Allow 16 GiB free for an installed game folder,
-28 GiB for a ZIP or 37 GiB for the GOG 41238 offline installer folder.
-The initial build needs Internet access for the tools.
+</details>
 
-1. Download [RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe).
-   It is not signed, so Windows may warn you the first time.
-2. Choose the game folder, the folder containing the setup EXE and three BIN parts, or use **ZIP**. Accept the Android SDK terms and press **Build**.
-3. Choose where it goes: to your device over USB or Wi-Fi debugging, or to a folder only.
-   With a device, the game files are copied to it while the app is being built, and the app
-   is installed at the end. A first build takes about 5 minutes on a fast PC (up to half an
-   hour on a slow one); building again after an update of the program takes a minute or two.
-   Without a device you get the APK and `MirrorsEdge-GOG.zip`: copy them to the device,
-   install the APK and choose the ZIP in the app. The game needs about 12 GB on the device.
+## Quick start
 
-## Linux and macOS
+**Check your phone or tablet first.** You need Android 10 or later, a 64-bit ARM system and a compatible [Vulkan 1.3 GPU driver](pc/dxvk/README.md). The Android system loader alone can report a higher version than the driver supports.
 
-Install 0.5.4 manually when upgrading from a 0.3.7 preview. Future updates use signed Stable or Pre-release feeds. [Compare update options](updates/README.md#update-support-by-platform).
+Only the GOG edition is supported. Choose one source and leave the space shown **after** copying it to the device that will build the game. The first build needs internet access.
+
+| Game source | Free on Android | Free on computer |
+|---|---:|---:|
+| Installed folder with `Binaries`, `Engine` and `TdGame` | 16 GiB | 16 GiB |
+| ZIP of that folder | 16 GiB | 28 GiB |
+| [GOG offline installer 41238](android/builder/GOG-INSTALLERS.md) · EXE and all three BIN files | 21 GiB | 37 GiB |
+
+### Android without a PC
+
+1. Install the standalone APK and select your game source.
+2. Tap **Build game** and keep the app open. RunnerBuilder downloads the Microsoft and NVIDIA runtime files and compiles locally.
+3. Tap **Back → Play**. You can do this without Termux or Winlator.
+
+### Build on a computer
+
+1. Open RunnerBuilder using the [setup guide for your platform](#downloads). On Mac, open the DMG, drag RunnerBuilder to **Applications**, eject the image and launch the app from Applications.
+2. Select your game source and output folder. Review the Android SDK terms and allow the required tools to download.
+3. Choose **APK + ZIP** for a manual install or connect an Android device for installation via ADB. Start the build.
+4. For a manual install, copy the APK and `MirrorsEdge-GOG.zip` to Android. Install the APK, open it and select the ZIP. Allow about 12 GB on Android for the installed game.
+
+**Keep your personal APK, game archive and signing key private.**
+
+<details>
+<summary>Windows, Linux and macOS installation notes</summary>
+
+- **Windows** may warn about the unsigned EXE. For direct installation, enable USB or Wi-Fi debugging and authorize the computer.
+- **Linux** users can find the [installation commands](#linux-x86_64) below.
+- **macOS** may block the app because it lacks Apple notarization. Install [Homebrew](https://brew.sh/), click **Launch builder** and leave Terminal open. The launcher passed automated checks. A full personal game build on Mac hardware still needs testing.
+
+</details>
 
 ### Linux x86_64
+
+<details>
+<summary>Installation commands for all five Linux formats</summary>
 
 **RunnerBuilder 0.5.4-2** · [Linux SHA-256](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt) · [Инструкция на русском](pc/LINUX.md#установка)
 
@@ -86,48 +99,43 @@ If you built on Windows, copy your original `personal-key.json` or `personal-key
 to `~/.local/share/RunnerBuilder/` (or `$XDG_DATA_HOME/RunnerBuilder/`) before the
 first Linux build to keep the same signing key.
 
-### macOS
+</details>
 
-1. [Download the DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg), open it and drag **RunnerBuilder** onto **Applications**. Eject the disk image, then launch RunnerBuilder from Applications. The universal app runs on Intel and Apple Silicon Macs with macOS 12 or later. It is not notarized by Apple, so macOS may block it.
-2. Install [Homebrew](https://brew.sh/) for build dependencies. Click **Launch builder**. See the [macOS guide](pc/MACOS.md) for other installation options.
-3. Choose the game and output folders. Select **APK + ZIP** for manual installation or **ADB** for one connected device with USB debugging enabled and authorized.
-4. Approve missing tools in the prompt and leave Terminal open until the build finishes. A full game build on Mac hardware remains unverified.
+## Updates
 
-### Installing from APK + ZIP
+Stay with your original build method to keep your saves. The standalone Android app and desktop-built APKs use separate storage.
 
-Copy the APK and `MirrorsEdge-GOG.zip` to Android, install the APK, then open the app
-and select the ZIP. Keep your signing key for future updates. If you previously built on
-Windows, copy your signing key before the first build. Use the Linux path above or
-`~/Library/Application Support/RunnerBuilder/` on macOS.
+- **Android** — update the standalone app, keep the import and tap **Build game** once.
+- **Desktop** — update RunnerBuilder, then rebuild your APK with the original signing key. Before switching computers, copy your `personal-key.json` or `personal-key.p12` to `~/.local/share/RunnerBuilder/` on Linux or `~/Library/Application Support/RunnerBuilder/` on macOS.
+- **Linux and macOS** — upgrade manually from the 0.3.7 previews. AppImage, RPM, Arch and TAR.XZ users should update manually using the same format.
 
-**The result contains code and files from your copy of the game. Keep it to yourself: do not
-publish or share it.**
-
-RunnerBuilder is described in [pc/BUILDER.md](pc/BUILDER.md). To do the same by hand, see
-[pc/SELFBUILD.md](pc/SELFBUILD.md).
-
-## Diagnosing APK installation failures
-
-In builds with **Install report**, retry through RunnerBuilder over USB or Wi-Fi. A manual tap on the APK in Android's file manager cannot produce a RunnerBuilder report. If the APK was built successfully, use the install button to retry without recompiling.
-
-When installation fails, **Install report** selects a local `install-*.txt` file in Explorer. It identifies the failed step (bootstrap, final update or standalone install), the Android or ADB error code, available device details and APK checks. The ZIP integrity check does not verify signing certificates. Review the report before attaching it to an issue. Keep the APK, signing key and full console log private. Nothing is sent automatically.
+[Update channels and automatic installation](updates/README.md#update-support-by-platform)
 
 ## Devices
 
-You need Android 10 or newer, a 64-bit ARM system and a compatible Vulkan 1.3 driver. Check the Vulkan version exposed by the GPU driver. Android's system loader can report a higher version. Start with the system driver on Mali. After the first launch, try **Settings → Graphics → Mali-G57** for a 30 FPS target. [Driver requirements](pc/dxvk/README.md)
+Start with the system driver on Mali. On a Mali-G57, try **Settings → Graphics → Mali-G57** for a 30 FPS target. Results below come from different scenes and settings.
+
+| Device | GPU or chipset | Observed result |
+|---|---|---|
+| Lenovo Legion Y700 Gen 4 (TB322FC) | Adreno 830 | **55.31 FPS** · Prologue, 2024×1264 |
+| Redmi Note 14 Pro 4G | Mali-G57 MC2 | **27.03 FPS** · Training Area, 960×432 |
+| Samsung Galaxy A34 5G (SM-A346E) | Mali-G68 MC4 | **29.87 FPS** · Training Area, 936×432, Android 16 |
+| Retroid Pocket G2 | QTI SG6275P | [30 FPS on lowest settings](https://github.com/singlemate/RunnerRecompiled/issues/3#issuecomment-8262166613) |
+| AYN Odin 2 Portal Pro | Adreno 740 | [Language selection and invincibility confirmed](https://github.com/singlemate/RunnerRecompiled/issues/4#issuecomment-8263043828) |
+| Samsung Galaxy Z Fold6 | Adreno 750 | Runs with Mesa Turnip |
+
+<details>
+<summary>Test versions, graphics settings and firmware</summary>
 
 We tested Windows-built APKs from [RunnerBuilder 0.5.0](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.0) on the Lenovo and Redmi with the system GPU drivers. Both completed 20 minutes of movement and camera turns without a crash. The FPS figures are averages for different scenes and graphics settings.
 
-| Device | Chip | Result |
-|---|---|---|
-| AYN Odin 2 Portal Pro | Snapdragon 8 Gen 2, Adreno 740 | [@athinconnu-creator confirmed](https://github.com/singlemate/RunnerRecompiled/issues/4#issuecomment-8263043828) that the game runs and both language selection and invincibility work. |
-| Lenovo Legion Y700 Gen 4 (TB322FC) | Snapdragon 8 Elite, Adreno 830 | **55.31 FPS** on the Prologue rooftops at 2024×1264. 62 FPS cap, 2× MSAA, 4× anisotropic filtering, dynamic shadows and bloom enabled. |
-| Redmi Note 14 Pro 4G | Helio G100 Ultra, Mali-G57 MC2 | **27.03 FPS** in the Training Area at 960×432. Mali-G57 preset with a 30 FPS cap, no MSAA, 2× anisotropic filtering, low world detail, dynamic shadows and bloom disabled. Occasional stutters. |
-| Retroid Pocket G2 | QTI SG6275P | [@nbgwp reported](https://github.com/singlemate/RunnerRecompiled/issues/3#issuecomment-8262166613) a steady 30 FPS on the lowest settings |
-| Samsung Galaxy A34 5G (SM-A346E) | Mali-G68 MC4 | **29.87 FPS** in the Training Area over 20 minutes at 936×432, 30 FPS cap, SGSR. Android 16, system driver r49p1. [Experimental build and test conditions](pc/dxvk/README.md#galaxy-a34-5g) |
-| Samsung Galaxy Z Fold6 | Snapdragon 8 Gen 3, Adreno 750 | Works with a Mesa Turnip driver chosen in the app's settings |
+- **Lenovo Legion Y700 Gen 4 (TB322FC)** (Snapdragon 8 Elite, Adreno 830) — **55.31 FPS** on the Prologue rooftops at 2024×1264. 62 FPS cap, 2× MSAA, 4× anisotropic filtering, dynamic shadows and bloom enabled.
+- **Redmi Note 14 Pro 4G** (Helio G100 Ultra, Mali-G57 MC2) — **27.03 FPS** in the Training Area at 960×432. Mali-G57 preset with a 30 FPS cap, no MSAA, 2× anisotropic filtering, low world detail, dynamic shadows and bloom disabled. Occasional stutters.
+- **Samsung Galaxy A34 5G (SM-A346E)** (Mali-G68 MC4) — **29.87 FPS** in the Training Area over 20 minutes at 936×432, 30 FPS cap, SGSR. Android 16, system driver r49p1. [Experimental build and test conditions](pc/dxvk/README.md#galaxy-a34-5g)
 
 On the Galaxy A34, the Android 14 firmware we tested exposed Vulkan 1.1 and failed the launch check. The Android 16 firmware exposed Vulkan 1.3.278. If you see a Vulkan version error, check for a firmware update and include your phone model, firmware and driver version in any bug report.
+
+</details>
 
 ## What works
 
@@ -153,9 +161,19 @@ On the Galaxy A34, the Android 14 firmware we tested exposed Vulkan 1.1 and fail
 - Not checked yet: Switch Pro controllers, the sniper scope with a gamepad, in-engine
   cutscenes on wide screens, the quality and heat impact of the upscalers.
 
-To report a problem, use **Settings → Support → Send logs** right after it happens.
+## Troubleshooting
+
+- **Game fails the Vulkan check** — check for a firmware update. Include your device model, firmware and GPU driver version in the report.
+- **Android crash or visual issue** — open **Settings → Support → Send logs** immediately after reproducing it.
+- **APK installation failed** — retry from RunnerBuilder over USB or Wi-Fi. On Windows, select **Install report** and review the local `install-*.txt` file before attaching it. Installing from a file manager cannot generate this report. Keep full console logs private.
+
+[Report a bug](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml) · [Browse existing issues](https://github.com/singlemate/RunnerRecompiled/issues)
 
 ## How it works
+
+RunnerBuilder translates the game's x86 code to C ahead of time. The runtime provides Windows services and sends Direct3D 9 rendering to Vulkan through DXVK. No emulator runs during play.
+
+[Manual build](pc/SELFBUILD.md) · [Lifter design](pc/LIFTER-DESIGN.md)
 
 | Path | Contents |
 |---|---|
@@ -165,8 +183,7 @@ To report a problem, use **Settings → Support → Send logs** right after it h
 | `pc/harness/` | Small test programs |
 | `android/` | The Android app: launcher, first-run setup, game screen, controls |
 
-The design of the lifter is in [pc/LIFTER-DESIGN.md](pc/LIFTER-DESIGN.md). Generated code,
-game data and build outputs stay in a private `work/` folder and are never committed.
+Generated code, game data and build outputs stay in a private `work/` folder and are never committed.
 
 ## Credits and licenses
 
