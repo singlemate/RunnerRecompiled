@@ -200,23 +200,29 @@ final class PcSetup {
         overlay.addView(new LauncherUi.Backdrop(a, step == WELCOME ? LauncherUi.Backdrop.CITY : LauncherUi.Backdrop.HORIZON, 0), new FrameLayout.LayoutParams(-1, -1));
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(Color.WHITE);
-        card.setPadding(dp(a, 32), dp(a, 28), dp(a, 32), dp(a, 24));
+        boolean compact = a.getResources().getConfiguration().screenHeightDp < 480;
+        int inset = dp(a, compact ? 20 : 32);
+        LinearLayout panel = new LinearLayout(a);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(Color.WHITE);
+        panel.setPadding(0, 0, 0, dp(a, compact ? 12 : 24));
+        card.setPadding(inset, dp(a, compact ? 12 : 28), inset, 0);
         ScrollView scroll = new ScrollView(a);
         scroll.addView(card);
+        // Only the content shrinks when the window is short or the font is large.
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1f));
         int width = a.getResources().getDisplayMetrics().widthPixels;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.min(dp(a, 620), width - dp(a, 32)), -2);
         lp.leftMargin = dp(a, 16) + Math.max(0, (width - dp(a, 620)) / 8);
-        lp.topMargin = dp(a, 24);
-        lp.bottomMargin = dp(a, 24);
-        overlay.addView(scroll, lp);
+        lp.topMargin = lp.bottomMargin = dp(a, compact ? 10 : 24);
+        overlay.addView(panel, lp);
         card.addView(wordmark(a, 15));
         switch (step) {
             case WELCOME:
-                card.addView(kicker(a, Tr.t("MIRROR'S EDGE · ПК-ВЕРСИЯ")), gap(22));
+                card.addView(kicker(a, Tr.t("MIRROR'S EDGE · ПК-ВЕРСИЯ")), gap(compact ? 10 : 22));
                 card.addView(text(a, BuilderActivity.enabled(a) ? BuilderActivity.tr(a,"Сборка на этом устройстве","Build on this device") : Tr.t("Настроим за пару минут"), 26, INK, true), gap(6));
                 card.addView(body(Tr.t("Приложение запускает ПК-версию игры на Android. Файлы игры берутся из вашей копии GOG, в приложении их нет.")), gap(8));
-                card.addView(row(a, text(a, Tr.t("Язык игры"), 15, INK, false), a.languageBox()), wide(16));
+                card.addView(row(a, text(a, Tr.t("Язык игры"), 15, INK, false), a.languageBox()), wide(compact ? 6 : 16));
                 if (BuilderActivity.enabled(a)) {
                     card.addView(body(BuilderActivity.tr(a,
                         "При первой сборке нужен интернет для загрузки Visual C++ и PhysX с сайтов Microsoft и NVIDIA. После сохранения ZIP или папки игры оставьте ещё 16 ГиБ (21 ГиБ для установщика GOG) для копии игры, компилятора и кеша. Подключите питание.",
@@ -228,7 +234,7 @@ final class PcSetup {
                 break;
             case DATA:
                 card.addView(ghost(a, a.storageLabel(), v -> new StorageDialog(a, this::render).open()), gap(14));
-                card.addView(kicker(a, Tr.t("ФАЙЛЫ ИГРЫ")), gap(22));
+                card.addView(kicker(a, Tr.t("ФАЙЛЫ ИГРЫ")), gap(compact ? 10 : 22));
                 card.addView(text(a, Tr.t("Подключите свою копию"), 26, INK, true), gap(6));
                 if (BuilderActivity.enabled(a)) {
                     card.addView(body(BuilderActivity.tr(a,
@@ -275,7 +281,7 @@ final class PcSetup {
                 updateData();
                 break;
             default:
-                card.addView(kicker(a, Tr.t("НАСТРОЙКИ")), gap(22));
+                card.addView(kicker(a, Tr.t("НАСТРОЙКИ")), gap(compact ? 10 : 22));
                 card.addView(text(a, Tr.t("Почти готово"), 26, INK, true), gap(6));
                 card.addView(body(Tr.t("Это можно изменить позже в разделе «Настройки».")), gap(8));
                 String[] fps = new String[PcLauncherActivity.FPS.length];
@@ -289,7 +295,9 @@ final class PcSetup {
                 next = cta(a, Tr.t("Готово"), v -> go(STEPS));
                 break;
         }
-        card.addView(next, gap(20));
+        LinearLayout.LayoutParams action = gap(compact ? 10 : 20);
+        action.leftMargin = action.rightMargin = inset;
+        panel.addView(next, action);
         if (step == DATA) next.setVisibility(imported() ? View.VISIBLE : View.GONE);
     }
 
