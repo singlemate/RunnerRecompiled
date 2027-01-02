@@ -691,7 +691,9 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
             int upscaler = prefs.getInt("upscaler", 0);
             if (upscaler > 0) env.add("ME_PC_UPSCALER=" + (upscaler == 1 ? "fsr" : "sgsr"));
             GpuDriver.Info gpu = GpuDriver.current(this, prefs);
-            env.add("ME_PC_PIPELINE_CACHE=" + new File(pc, "pipeline-" + (gpu == null ? "system" : gpu.folder) + ".cache"));
+            String driver = gpu == null ? "system" : gpu.folder;
+            env.add("ME_PC_PIPELINE_CACHE=" + new File(pc, "pipeline-" + driver + ".cache"));
+            env.add("ME_PC_WARMUP=" + new File(getCacheDir(), "warmup-v1-" + driver + ".bin"));
             if (prefs.getInt("intro", 0) == 1) env.add("ME_PC_NO_INTRO=1");
             // Button strings are read at start: the pad connected now decides them.
             for (int id : InputDevice.getDeviceIds()) {

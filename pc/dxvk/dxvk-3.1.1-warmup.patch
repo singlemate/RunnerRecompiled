@@ -1,0 +1,405 @@
+diff --git a/src/dxvk/dxvk_device.cpp b/src/dxvk/dxvk_device.cpp
+--- a/src/dxvk/dxvk_device.cpp
++++ b/src/dxvk/dxvk_device.cpp
+@@ -47,24 +47,36 @@
+         std::fseek(f, 0, SEEK_END);
+         long size = std::ftell(f);
+         std::fseek(f, 0, SEEK_SET);
+-        data.resize(size > 0 ? size_t(size) : 0u);
++        data.resize(size > 0 && size <= (64 << 20) ? size_t(size) : 0u);
+         if (!data.empty() && std::fread(data.data(), 1, data.size(), f) != data.size())
+           data.clear();
+         std::fclose(f);
+       }
+ 
++      if (!data.empty()) {
++        VkPipelineCacheHeaderVersionOne h = {};
++        if (data.size() >= sizeof(h)) std::memcpy(&h, data.data(), sizeof(h));
++        auto& props = m_properties.core.properties;
++        if (h.headerSize != sizeof(h) || h.headerVersion != VK_PIPELINE_CACHE_HEADER_VERSION_ONE
++         || h.vendorID != props.vendorID || h.deviceID != props.deviceID
++         || std::memcmp(h.pipelineCacheUUID, props.pipelineCacheUUID, VK_UUID_SIZE))
++          data.clear();
++      }
++
+       VkPipelineCacheCreateInfo info = { VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
+       info.initialDataSize = data.size();
+       info.pInitialData = data.empty() ? nullptr : data.data();
+ 
+       if (m_vkd->vkCreatePipelineCache(m_vkd->device(), &info, nullptr, &m_pipelineCache) != VK_SUCCESS) {
+         /* The driver may refuse old data: start with an empty cache. */
++        data.clear();
+         info.initialDataSize = 0u;
+         info.pInitialData = nullptr;
+         if (m_vkd->vkCreatePipelineCache(m_vkd->device(), &info, nullptr, &m_pipelineCache) != VK_SUCCESS)
+           m_pipelineCache = VK_NULL_HANDLE;
+       }
+ 
++      if (!data.empty()) m_cacheHash = bit::fnv1a_hash(data.data(), data.size());
+       Logger::info(str::format("Pipeline cache: ", path, ", ", data.size(), " bytes loaded"));
+     }
+ 
+@@ -90,43 +102,52 @@
+     if (!m_pipelineCache)
+       return;
+ 
+-    m_pipelineCacheDirty.store(true);
+-
+-    if (m_pipelineCacheBusy.exchange(true))
+-      return;
+-
+-    /* One thread for the life of the process: a compile must not also wait for the file, compiles come
+-       in bursts, and the process may end at any time, so the file is replaced only when complete. */
+-    std::thread([this] {
+-      for (;;) {
+-        std::this_thread::sleep_for(std::chrono::seconds(10));
+-
+-        if (!m_pipelineCacheDirty.exchange(false))
+-          continue;
+-
+-        size_t size = 0u;
+-        std::vector<char> data;
+-
+-        if (m_vkd->vkGetPipelineCacheData(m_vkd->device(), m_pipelineCache, &size, nullptr) != VK_SUCCESS || !size)
+-          continue;
+-
+-        data.resize(size);
+-
+-        if (m_vkd->vkGetPipelineCacheData(m_vkd->device(), m_pipelineCache, &size, data.data()) != VK_SUCCESS)
+-          continue;
+-
+-        std::string path = std::getenv("ME_PC_PIPELINE_CACHE");
+-        std::string temp = path + ".tmp";
+-
+-        if (FILE* f = std::fopen(temp.c_str(), "wb")) {
+-          bool ok = std::fwrite(data.data(), 1, size, f) == size;
+-          ok = (std::fclose(f) == 0) && ok;
+-
+-          if (ok)
+-            std::rename(temp.c_str(), path.c_str());
++    std::lock_guard lock(m_cacheLock);
++    m_pipelineCacheDirty = true;
++    if (!m_cacheWriter.joinable()) {
++      m_cacheWriter = std::thread([this] {
++        std::unique_lock lock(m_cacheLock);
++        while (!m_cacheStop) {
++          m_cacheCond.wait(lock, [this] { return m_cacheStop || m_pipelineCacheDirty.load(); });
++          // Coalesce bursts. After four seconds checkpoint even during long loads.
++          auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(4);
++          while (!m_cacheStop && std::chrono::steady_clock::now() < deadline
++              && m_cacheCond.wait_for(lock, std::chrono::milliseconds(750)) != std::cv_status::timeout) {}
++          if (!m_pipelineCacheDirty.exchange(false)) continue;
++          lock.unlock();
++          if (!flushCache()) m_pipelineCacheDirty = true;
++          lock.lock();
+         }
++      });
++    }
++    m_cacheCond.notify_one();
++  }
++
++  bool DxvkDevice::flushCache() {
++    m_objects.pipelineManager().saveWarmup();
++    size_t size = 0;
++    if (m_vkd->vkGetPipelineCacheData(m_vkd->device(), m_pipelineCache, &size, nullptr) != VK_SUCCESS
++        || !size || size > (64u << 20)) return true;
++    std::vector<char> data(size);
++    if (m_vkd->vkGetPipelineCacheData(m_vkd->device(), m_pipelineCache, &size, data.data()) != VK_SUCCESS)
++      return false;
++    uint64_t hash = bit::fnv1a_hash(data.data(), size);
++    if (hash == m_cacheHash) {
++      if (rr::enabled()) Logger::info("Pipeline cache: unchanged");
++      return true;
++    }
++    std::string path = std::getenv("ME_PC_PIPELINE_CACHE");
++    auto temp = path + ".tmp";
++    if (FILE* f = std::fopen(temp.c_str(), "wb")) {
++      bool ok = std::fwrite(data.data(), 1, size, f) == size;
++      if (!std::fclose(f) && ok && !std::rename(temp.c_str(), path.c_str())) {
++        m_cacheHash = hash;
++        Logger::info(str::format("Pipeline cache: checkpoint ", size, " bytes"));
++        return true;
+       }
+-    }).detach();
++    }
++    Logger::warn("Pipeline cache: checkpoint failed");
++    return true;
+   }
+ 
+ 
+@@ -151,6 +172,13 @@
+     // Stop workers explicitly in order to prevent
+     // access to structures that are being destroyed.
+     m_objects.pipelineManager().stopWorkerThreads();
++    {
++      std::lock_guard lock(m_cacheLock);
++      m_cacheStop = true;
++      m_cacheCond.notify_one();
++    }
++    if (m_cacheWriter.joinable()) m_cacheWriter.join();
++    if (m_pipelineCache) m_vkd->vkDestroyPipelineCache(m_vkd->device(), m_pipelineCache, nullptr);
+   }
+ 
+ 
+diff --git a/src/dxvk/dxvk_device.h b/src/dxvk/dxvk_device.h
+--- a/src/dxvk/dxvk_device.h
++++ b/src/dxvk/dxvk_device.h
+@@ -1,4 +1,6 @@
+ #pragma once
++#include <thread>
++#include <condition_variable>
+ 
+ #include "dxvk_adapter.h"
+ #include "dxvk_buffer.h"
+@@ -782,7 +784,12 @@
+     DxvkDevicePerfHints         m_perfHints;
+     VkPipelineCache             m_pipelineCache = VK_NULL_HANDLE;
+     std::atomic<bool>           m_pipelineCacheDirty = { false };
+-    std::atomic<bool>           m_pipelineCacheBusy = { false };
++    std::mutex                  m_cacheLock;
++    std::condition_variable     m_cacheCond;
++    std::thread                 m_cacheWriter;
++    bool                        m_cacheStop = false;
++    uint64_t                    m_cacheHash = 0;
++    bool flushCache();
+ 
+     DxvkObjects                 m_objects;
+     DxvkCheckpointBuffer        m_checkpoints;
+diff --git a/src/dxvk/dxvk_pipemanager.cpp b/src/dxvk/dxvk_pipemanager.cpp
+--- a/src/dxvk/dxvk_pipemanager.cpp
++++ b/src/dxvk/dxvk_pipemanager.cpp
+@@ -7,6 +7,7 @@
+ 
+ #include "dxvk_device.h"
+ #include "dxvk_pipemanager.h"
++#include "runner_warmup.h"
+ 
+ namespace dxvk {
+   
+@@ -199,6 +200,22 @@
+       m_specLayout = createSpecDataSetLayout();
+ 
+     createNullFsPipelineLibrary()->compilePipeline();
++    if (!device->canUseGraphicsPipelineLibrary()) {
++      if (auto path = std::getenv("ME_PC_WARMUP"))
++        m_warmup = std::make_unique<RunnerWarmup>(path, device->properties().core.properties);
++    }
++  }
++
++  void DxvkPipelineManager::recordWarmup(const DxvkGraphicsPipelineShaders& shaders,
++      const DxvkGraphicsPipelineStateInfo& state) {
++    if (m_warmup) m_warmup->record(shaders, state);
++  }
++
++  void DxvkPipelineManager::saveWarmup() {
++    if (m_warmup) {
++      m_warmup->save();
++      Logger::info(str::format("Runner warmup: queued ", m_queued.load(), ", worker-created ", m_prepared.load()));
++    }
+   }
+   
+   
+@@ -323,6 +340,14 @@
+ 
+     auto library = createShaderPipelineLibrary(key);
+     m_workers.compilePipelineLibrary(library, DxvkPipelinePriority::Normal);
++    if (m_warmup) {
++      m_warmup->registered(shader, [this](const auto& pair, const auto& state) {
++        if (auto pipe = createGraphicsPipeline(pair)) {
++          m_workers.compileGraphicsPipeline(pipe, state, DxvkPipelinePriority::Normal);
++          m_queued++;
++        }
++      });
++    }
+   }
+ 
+ 
+diff --git a/src/dxvk/dxvk_pipemanager.h b/src/dxvk/dxvk_pipemanager.h
+--- a/src/dxvk/dxvk_pipemanager.h
++++ b/src/dxvk/dxvk_pipemanager.h
+@@ -159,6 +159,7 @@
+    * because DXVK does not expose the concept of shader
+    * pipeline objects to the client API.
+    */
++  class RunnerWarmup;
+   class DxvkPipelineManager {
+     friend class DxvkComputePipeline;
+     friend class DxvkGraphicsPipeline;
+@@ -169,6 +170,8 @@
+             DxvkDevice*         device);
+     
+     ~DxvkPipelineManager();
++    void saveWarmup();
++    void recordWarmup(const DxvkGraphicsPipelineShaders&, const DxvkGraphicsPipelineStateInfo&);
+     
+     /**
+      * \brief Retrieves a compute pipeline object
+@@ -292,6 +295,8 @@
+   private:
+     
+     DxvkDevice*               m_device;
++    std::unique_ptr<RunnerWarmup> m_warmup;
++    std::atomic<uint32_t> m_queued {0}, m_prepared {0};
+     DxvkPipelineWorkers       m_workers;
+     DxvkPipelineStats         m_stats;
+ 
+diff --git a/src/dxvk/dxvk_graphics.cpp b/src/dxvk/dxvk_graphics.cpp
+--- a/src/dxvk/dxvk_graphics.cpp
++++ b/src/dxvk/dxvk_graphics.cpp
+@@ -1138,8 +1138,10 @@
+       std::unique_lock<dxvk::mutex> lock(m_mutex);
+       instance = this->findInstance(state);
+ 
+-      if (!instance)
++      if (!instance) {
+         instance = this->createInstance(state, false);
++        if (instance->fastHandle.load()) m_manager->m_prepared++;
++      }
+     }
+ 
+     // Exit if another thread is already compiling
+@@ -1214,6 +1216,10 @@
+     if (!fastHandle && !baseHandle)
+       this->logPipelineState(LogLevel::Error, state);
+ 
++    if (fastHandle) {
++      m_manager->recordWarmup(m_shaders, state);
++      m_device->pipelineCompiled();
++    }
+     m_stats->numGraphicsPipelines += 1;
+     return m_pipelines.add(state, baseHandle, fastHandle, computeAttachmentMask(state));
+   }
+@@ -1500,8 +1506,6 @@
+     uint64_t compileStart = meTraceOn() ? meNowUs() : 0u;
+     VkResult vr = m_device->createPipeline(m_device->pipelineCache(), info, &pipeline);
+ 
+-    if (vr == VK_SUCCESS)
+-      m_device->pipelineCompiled();
+ 
+     if (compileStart) {
+       uint64_t us = meNowUs() - compileStart;
+diff --git a/src/dxvk/runner_warmup.h b/src/dxvk/runner_warmup.h
+new file mode 100644
+--- /dev/null
++++ b/src/dxvk/runner_warmup.h
+@@ -0,0 +1,120 @@
++#pragma once
++#include "dxvk_graphics.h"
++#include <cstdio>
++#include <unordered_set>
++
++namespace dxvk {
++  // Private to this build's packed graphics state ABI. Never persist pointers.
++  class RunnerWarmup {
++    struct Entry {
++      char vs[64] = {}, fs[64] = {};
++      DxvkGraphicsPipelineStateInfo state;
++    };
++    struct Header {
++      uint32_t version = 1, stride = sizeof(Entry), count = 0, driver = 0;
++      uint8_t uuid[VK_UUID_SIZE] = {};
++      uint64_t checksum = 0;
++    };
++    static constexpr size_t limit = 1024;
++    std::string path;
++    Header header;
++    std::mutex mutex;
++    std::vector<Entry> entries;
++    std::unordered_set<uint64_t> seen;
++    std::unordered_map<std::string, Rc<DxvkShader>> shaders;
++    std::unordered_multimap<std::string, size_t> pending;
++    bool dirty = false;
++
++    static uint64_t hash(const void* data, size_t bytes) {
++      return bit::fnv1a_hash(static_cast<const unsigned char*>(data), bytes);
++    }
++  public:
++    RunnerWarmup(const char* file, const VkPhysicalDeviceProperties& props) : path(file) {
++      header.driver = props.driverVersion;
++      std::memcpy(header.uuid, props.pipelineCacheUUID, VK_UUID_SIZE);
++      FILE* f = std::fopen(file, "rb");
++      if (!f) return;
++      Header h;
++      if (std::fread(&h, sizeof(h), 1, f) == 1 && h.count && h.count <= limit
++       && h.version == header.version && h.stride == sizeof(Entry)
++       && h.driver == header.driver && !std::memcmp(h.uuid, header.uuid, VK_UUID_SIZE)) {
++        entries.resize(h.count);
++        if (std::fread(entries.data(), sizeof(Entry), h.count, f) != h.count
++         || hash(entries.data(), h.count * sizeof(Entry)) != h.checksum)
++          entries.clear();
++      }
++      std::fclose(f);
++      for (size_t i = 0; i < entries.size(); i++) {
++        const auto& e = entries[i];
++        if (e.vs[63] || e.fs[63]) continue;
++        seen.insert(hash(&e, sizeof(e)));
++        pending.emplace(e.vs, i);
++        pending.emplace(e.fs, i);
++      }
++      Logger::info(str::format("Runner warmup: loaded ", entries.size(), " pipeline states"));
++    }
++
++    void record(const DxvkGraphicsPipelineShaders& s, const DxvkGraphicsPipelineStateInfo& state) {
++      if (!s.vs || !s.fs || s.gs || s.tcs || s.tes) return;
++      auto vs = s.vs->debugName(), fs = s.fs->debugName();
++      if (vs.size() >= 64 || fs.size() >= 64 || vs.find("vs.") || fs.find("fs.")) return;
++      Entry e;
++      std::memcpy(e.vs, vs.data(), vs.size());
++      std::memcpy(e.fs, fs.data(), fs.size());
++      e.state = state;
++      std::lock_guard lock(mutex);
++      if (entries.size() < limit && seen.insert(hash(&e, sizeof(e))).second) {
++        entries.push_back(e);
++        dirty = true;
++      }
++    }
++
++    // Only schedule when both current-run shader objects exist. Never guess options.
++    template<typename Queue>
++    void registered(const Rc<DxvkShader>& shader, Queue queue) {
++      std::unique_lock lock(mutex);
++      if (pending.empty()) return;
++      auto name = shader->debugName();
++      auto range = pending.equal_range(name);
++      if (range.first == range.second) return;
++      shaders.emplace(name, shader);
++      struct Job { DxvkGraphicsPipelineShaders pair; DxvkGraphicsPipelineStateInfo state; };
++      std::vector<Job> jobs;
++      for (auto i = range.first; i != range.second; ++i) {
++        const auto& e = entries[i->second];
++        auto vs = shaders.find(e.vs), fs = shaders.find(e.fs);
++        if (vs == shaders.end() || fs == shaders.end()) continue;
++        Job job;
++        job.pair.vs = vs->second;
++        job.pair.fs = fs->second;
++        job.state = e.state;
++        jobs.push_back(job);
++      }
++      pending.erase(range.first, range.second);
++      lock.unlock();
++      for (const auto& job : jobs) queue(job.pair, job.state);
++    }
++
++    void save() {
++      std::unique_lock lock(mutex);
++      if (!dirty) return;
++      auto copy = entries;
++      dirty = false;
++      lock.unlock();
++      Header h = header;
++      h.count = copy.size();
++      h.checksum = hash(copy.data(), copy.size() * sizeof(Entry));
++      auto temp = path + ".tmp";
++      if (FILE* f = std::fopen(temp.c_str(), "wb")) {
++        bool ok = std::fwrite(&h, sizeof(h), 1, f) == 1
++               && std::fwrite(copy.data(), sizeof(Entry), copy.size(), f) == copy.size();
++        if (!std::fclose(f) && ok && !std::rename(temp.c_str(), path.c_str())) {
++          Logger::info(str::format("Runner warmup: saved ", h.count, " pipeline states"));
++          return;
++        }
++      }
++      lock.lock();
++      dirty = true;
++    }
++  };
++}

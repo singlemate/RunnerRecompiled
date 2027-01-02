@@ -24,6 +24,7 @@ patch -p1 < dxvk-3.1.1-maintenance-compat.patch
 patch -p1 < dxvk-3.1.1-mobile.patch
 patch -p1 < dxvk-3.1.1-g57.patch  # Android D3D9 only, includes dxbc-spirv SM3 sources
 patch -p1 < dxvk-3.1.1-profile.patch  # Android only
+patch -p1 < dxvk-3.1.1-warmup.patch  # Android only
 meson setup build-android --cross-file android-arm64.cross.txt --buildtype=release \
   -Denable_dxgi=false -Denable_d3d8=false -Denable_d3d10=false -Denable_d3d11=false \
   -Dnative_sdl2=disabled -Dnative_sdl3=disabled -Dnative_glfw=disabled
@@ -215,3 +216,29 @@ the latest sample on a worker and shows counts and waits per frame.
 - `gpu_waits` and `gpu_wait_ms` total explicit DXVK fence/resource waits only.
   Zero does not exclude other blocking. Used and allocated bytes are DXVK
   heap snapshots, not total device memory consumption.
+
+## Android pipeline warmup
+
+On drivers without graphics pipeline libraries, DXVK records successful
+vertex/fragment pairs and their packed graphics state in the app-private
+cache directory (`ME_PC_WARMUP`). On later launches, registration of the
+second shader schedules the combination on DXVK's existing compiler workers.
+This uses the actual shaders registered by the game and DXVK's normal
+untrusted-state validation. The normal draw path remains available on misses.
+No shaders from other installations are distributed. A new scene still pays
+for first use. Drivers with GPL retain their native library path.
+
+The record file holds up to 1024 combinations per driver. A mismatched
+schema, stride, driver version, pipeline UUID or checksum discards the list.
+Increment the record version whenever DXVK's packed state ABI changes,
+including changes that preserve its size. Omit `ME_PC_WARMUP` to disable
+replay independently of the Vulkan cache and DXVK shader IR cache.
+
+The Vulkan cache is capped at 64 MiB. Check the Vulkan header, vendor,
+device and pipeline UUID before passing data to the driver. A joinable
+background writer checkpoints after 750 ms of quiet or roughly four seconds
+of continuous compilation. It replaces files via temporary siblings and
+skips unchanged Vulkan data. Android can kill the game before a checkpoint.
+The DXVK log reports loaded bytes, queued jobs and pipeline instances
+successfully created on workers. Worker creation does not guarantee that a
+draw never waited. Compare Present gaps as well as cumulative compiler time.
