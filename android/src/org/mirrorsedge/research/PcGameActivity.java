@@ -396,8 +396,8 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         new android.app.AlertDialog.Builder(this)
             .setTitle(Tr.t("Не удалось запустить DXVK"))
             .setMessage(report + "\n" + BuilderActivity.tr(this,
-                "Сохраните отчёт через «Настройки» → «Отправить логи». Для сравнения проверьте системный драйвер.",
-                "Use Settings → Send logs to save a report. If using a custom driver, try the system driver for comparison."))
+                "Сохраните отчёт через «Настройки» → «Поддержка» → «Сообщить о баге». Для сравнения проверьте системный драйвер.",
+                "Use Settings → Support → Report a bug to save a report. If using a custom driver, try the system driver for comparison."))
             .setNeutralButton(BuilderActivity.tr(this,"Скопировать","Copy report"), (dialog, which) -> {
                 android.content.ClipboardManager clipboard = getSystemService(android.content.ClipboardManager.class);
                 if (clipboard != null) clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Vulkan", report));

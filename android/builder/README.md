@@ -109,7 +109,7 @@ input and button presses still use their original update path.
 Note your old settings before applying. To keep higher detail, try 1/2
 resolution first. The CPU scheduling and BC upload improvements are automatic.
 
-If launch fails with a Vulkan version error, check for system updates. Reducing the rendering resolution cannot add missing driver features. After a failed launch, open **Settings → Support → Send logs** and review the report before sharing it.
+If launch fails with a Vulkan version error, check for system updates. Reducing the rendering resolution cannot add missing driver features. After a failed launch, open **Settings → Support → Report a bug** and review the report before sharing it.
 
 Open **Settings → Controls** to choose **Swipe** or the default right stick, adjust sensitivity and dead zones, or use **Edit touch layout**. Enable **Performance monitor** for FPS, 1% lows and available temperature readings. A dash means the device did not provide that reading.
 

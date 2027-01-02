@@ -152,4 +152,4 @@ body:
     id: logs
     attributes:
       label: Logs or installation report
-      description: In the app, open Settings → Support → Send logs right after the problem, before starting the game again. Then drag the ZIP here. For desktop builds, attach a reviewed installation report or paste only the relevant error.
+      description: Review any diagnostic excerpt filled in by Android. Optionally attach a reviewed ZIP from Settings → Support → Report a bug → Full ZIP (in 0.6.0 use Send logs). For desktop builds, attach a reviewed installation report or paste only the relevant error.

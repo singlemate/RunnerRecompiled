@@ -331,7 +331,21 @@ public class PcLauncherActivity extends Activity {
     }
 
     /** The issue form with what the app already knows filled in (its fields are named in the form's ids). */
-    private void reportBug(View ignored) {
+    private void reportBug(View button) {
+        button.setEnabled(false);
+        boolean custom = GpuDriver.current(this, prefs()) != null;
+        File dir = pcDir();
+        new Thread(() -> {
+            String excerpt = BugExcerpt.collect(dir, custom);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                button.setEnabled(true);
+                previewBug(excerpt);
+            });
+        }, "bug-excerpt").start();
+    }
+
+    private void previewBug(String excerpt) {
         GpuDriver.Info driver = GpuDriver.current(this, prefs());
         String chip = android.os.Build.VERSION.SDK_INT >= 31
             ? android.os.Build.SOC_MANUFACTURER + " " + android.os.Build.SOC_MODEL : android.os.Build.HARDWARE;
@@ -347,6 +361,32 @@ public class PcLauncherActivity extends Activity {
             .appendQueryParameter("driver", driver == null ? "System driver" : driver.label())
             .appendQueryParameter("settings", settings)
             .build();
+        // Keep only whole entries within a conservative encoded URL budget.
+        while (!excerpt.isEmpty() && uri.buildUpon().appendQueryParameter("logs", excerpt)
+                .build().toString().length() > 1900) {
+            int end = excerpt.lastIndexOf('\n');
+            excerpt = end < 0 ? "" : excerpt.substring(0, end);
+        }
+        final android.net.Uri report = excerpt.isEmpty() ? uri :
+            uri.buildUpon().appendQueryParameter("logs", excerpt).build();
+        String message = soloText(
+            "При открытии формы GitHub получит данные устройства, настройки и выдержку ниже. Обращение станет публичным после отправки. Полный ZIP прикладывается вручную.",
+            "Opening the form sends device details, settings and the excerpt below to GitHub. Submitting makes the report public. Attach a full ZIP manually if needed.");
+        message += "\n\n" + (excerpt.isEmpty()
+            ? soloText("Подходящих записей в логах нет.", "No matching log entries.")
+            : excerpt);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+            .setTitle(Tr.t("Сообщить о баге"))
+            .setMessage(message)
+            .setPositiveButton(Tr.t("Открыть форму…"), (dlg, which) -> openBug(report))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setNeutralButton(soloText("Полный ZIP…", "Full ZIP…"), null)
+            .show();
+        Button zip = dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL);
+        zip.setOnClickListener(this::sendLogs);
+    }
+
+    private void openBug(android.net.Uri uri) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, uri));
         } catch (android.content.ActivityNotFoundException e) {
@@ -680,10 +720,9 @@ public class PcLauncherActivity extends Activity {
             12, MUTED, false), gap(8));
         updateDriverInfo(null);
         c.addView(kicker(this, Tr.t("ПОДДЕРЖКА")), gap(22));
-        c.addView(row(this, label(Tr.t("Сообщить о баге"), Tr.t("Откроет форму на GitHub, данные устройства уже подставлены")),
-            ghost(this, Tr.t("Открыть форму…"), this::reportBug)));
-        c.addView(row(this, label(Tr.t("Логи для разработчика"), Tr.t("Модель устройства, настройки и журналы игры")),
-            ghost(this, Tr.t("Отправить логи…"), this::sendLogs)));
+        c.addView(row(this, label(Tr.t("Сообщить о баге"),
+            soloText("Проверить диагностику перед отправкой на GitHub", "Review diagnostics before reporting on GitHub")),
+            ghost(this, soloText("Подготовить отчёт", "Prepare report"), this::reportBug)));
         c.addView(text(this, Tr.t("Качество графики, сглаживание и PhysX настраиваются в самой игре: Options → Video.\n")
             + Tr.t("При первом запуске выставляются средние настройки с высокими текстурами; дальше они ваши и приложение их не меняет."),
             12, MUTED, false), gap(18));
