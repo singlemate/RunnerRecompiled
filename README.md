@@ -9,7 +9,7 @@
 | Android ARM64 | [Standalone APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4.apk) | [Build on the device](android/builder/README.md) |
 | Windows x64 | [RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder.exe) | [Windows](pc/BUILDER.md) |
 | Linux x86_64 | [Qt 6 DEB](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/runnerbuilder_0.5.4-1_amd64.deb) | [Linux](pc/LINUX.md) |
-| macOS 12+ · Intel and Apple Silicon | [PKG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.pkg) · [App ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.zip) | [macOS](pc/MACOS.md) |
+| macOS 12+ · Intel and Apple Silicon | **[DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg)** · [PKG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.pkg) · [App ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.zip) | [macOS](pc/MACOS.md) |
 
 [How to update](updates/README.md) · [Tested devices](#devices) · [Report a bug](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml)
 
@@ -80,10 +80,8 @@ first Linux build to keep the same signing key.
 
 ### macOS
 
-1. Install [Homebrew](https://brew.sh/). Download the [macOS installer](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.pkg)
-   or the [app ZIP](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.zip)
-   for macOS 12 or later (Intel and Apple Silicon). The app and package lack Apple Developer ID signing and notarization. macOS may block them.
-2. Run the installer or extract the ZIP, then open **RunnerBuilder** and click **Launch builder**.
+1. [Download the DMG](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4-1-macOS.dmg), open it and drag **RunnerBuilder** onto **Applications**. Eject the disk image, then launch RunnerBuilder from Applications. The universal app runs on Intel and Apple Silicon Macs with macOS 12 or later. It is not notarized by Apple, so macOS may block it.
+2. Install [Homebrew](https://brew.sh/) for build dependencies. Click **Launch builder**. See the [macOS guide](pc/MACOS.md) for other installation options.
 3. Choose the game and output folders. Select **APK + ZIP** for manual installation or **ADB** for one connected device with USB debugging enabled and authorized.
 4. Approve missing tools in the prompt and leave Terminal open until the build finishes. A full game build on Mac hardware remains unverified.
 
