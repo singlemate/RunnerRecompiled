@@ -81,14 +81,26 @@ jobs:
           python -m unittest discover -s updates -p test_desktop.py
           python -I pc/tools/builder-gui/make_linux.py --shell RunnerRecompiled-shell.apk --notices packaging/NOTICES.txt --out pc/tools/builder-gui/linux_qt
           cp runner.png pc/tools/builder-gui/linux_qt/
-          docker run --rm -v "$PWD/pc/tools/builder-gui/linux_qt:/src" -w /src debian:bookworm-slim bash -ec 'apt-get update -qq && apt-get install -y --no-install-recommends qt6-base-dev qt6-wayland dpkg-dev g++ pkg-config python3 libllvm15 xz-utils && bash build.sh'
-          cp pc/tools/builder-gui/linux_qt/*.deb dist/
+          cd pc/tools/builder-gui/linux_qt
+          curl -fsSL --retry 3 https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 -o runtime-x86_64
+          docker run --rm -v "$PWD:/src" -w /src debian:bookworm-slim bash -ec '
+            apt-get update -qq
+            apt-get install -y --no-install-recommends qt6-base-dev qt6-wayland dpkg-dev g++ pkg-config python3 libllvm15 xz-utils rpm libarchive-tools zstd squashfs-tools patchelf fonts-dejavu-core ca-certificates openssl libgomp1 libnsl2 libreadline8 libproxy1v5
+            bash build.sh
+            bash packages/build.sh
+            bash packages/verify.sh'
+          cp out/* "$GITHUB_WORKSPACE/dist/"
       - uses: actions/upload-artifact@v4
         with:
           name: test-${{ matrix.host }}
           if-no-files-found: error
           path: |
             dist/*.deb
+            dist/*.rpm
+            dist/*.pkg.tar.zst
+            dist/*.AppImage
+            dist/*.tar.xz
+            dist/SHA256SUMS-linux-*.txt
             dist/*.exe
             dist/*.dmg
             dist/*.dmg.sha256

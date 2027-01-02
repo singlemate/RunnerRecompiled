@@ -1,8 +1,16 @@
 #!/bin/sh
 set -eu
-base=/usr/lib/runnerbuilder
-if [ "$#" -gt 0 ]; then
-    exec /usr/bin/python3 -I -X utf8 -u "$base/pc/tools/builder.py" --home "${XDG_DATA_HOME:-$HOME/.local/share}/RunnerBuilder" "$@"
+base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+if [ "$base" = /usr/bin ]; then base=/usr/lib/runnerbuilder; fi
+if [ -x "$base/bin/python3.11" ]; then
+    unset QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH
+    if [ -z "${SSL_CERT_FILE:-}" ]; then
+        for cert in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/cert.pem; do
+            if [ -r "$cert" ]; then export SSL_CERT_FILE="$cert"; break; fi
+        done
+    fi
 fi
-unset QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH
-exec "$base/RunnerBuilder"
+if [ "$#" -gt 0 ]; then
+    exec /bin/bash "$base/prepare" cli "$@"
+fi
+exec /bin/bash "$base/prepare" launch

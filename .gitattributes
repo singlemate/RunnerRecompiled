@@ -22,4 +22,5 @@ pc/shatter/** text eol=lf
 *.sh text eol=lf
 *.command text eol=lf
 **/linux_qt/runnerbuilder text eol=lf
+**/linux_qt/prepare text eol=lf
 *.swift text eol=lf

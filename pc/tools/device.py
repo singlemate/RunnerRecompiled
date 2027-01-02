@@ -69,7 +69,7 @@ def ensure_adb(home, override=None):
         url, listing, inside = PLATFORM_TOOLS
         pattern = ADB_FILES
     mark = os.path.join(folder, ".listing-" + (listing or "")[:16])
-    if os.path.isfile(adb) and os.path.isfile(mark):
+    if os.path.isfile(adb) and os.path.isfile(mark) and (sys.platform != "linux" or (os.access(adb, os.X_OK) and os.stat(adb).st_size)):
         return adb
     if not listing:
         stop(t("В этой сборке программы не указан adb. Сообщите об ошибке."))

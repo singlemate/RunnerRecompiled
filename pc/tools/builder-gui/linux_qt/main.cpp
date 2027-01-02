@@ -210,6 +210,15 @@ public:
 
     void consume(const QString &line) {
         log.appendPlainText(line);
+        if (line.startsWith("RB_PACKAGES ")) {
+            const QString question = lang == "ru"
+                ? "Установить недостающие системные пакеты и продолжить?\n\n"
+                : "Install missing system packages and continue?\n\n";
+            auto answer = QMessageBox::question(this, "RunnerBuilder", question + line.mid(12),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+            child.write(answer == QMessageBox::Yes ? "yes\n" : "no\n");
+            return;
+        }
         static const QRegularExpression count("^(compiled|lifted) (\\d+)/(\\d+)");
         auto match = count.match(line);
         if (match.hasMatch()) {
@@ -284,7 +293,9 @@ public:
         install.setEnabled(false);
         status.setText(t("Подготовка"));
         progress.setRange(0,0);
-        child.start("/usr/bin/python3",args);
+        args.prepend(retry ? "retry" : "build");
+        args.prepend(QCoreApplication::applicationDirPath()+"/prepare");
+        child.start("/bin/bash",args);
     }
 
     void closeEvent(QCloseEvent *event) override {

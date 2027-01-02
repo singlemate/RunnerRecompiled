@@ -20,6 +20,25 @@ int main(int argc, char **argv) {
     assert(window.child.waitForFinished(10000));
     assert(window.build.isEnabled());
     assert(window.log.toPlainText().contains("MirrorsEdge.exe"));
+    for (auto button : {QMessageBox::No, QMessageBox::Yes}) {
+        QEventLoop loop;
+        QObject::connect(&window.child, &QProcess::finished, &loop, &QEventLoop::quit);
+        QTimer::singleShot(10000, &loop, &QEventLoop::quit);
+        QTimer click;
+        QObject::connect(&click, &QTimer::timeout, [&]{
+            auto *box = dynamic_cast<QMessageBox *>(QApplication::activeModalWidget());
+            if (!box) return;
+            click.stop();
+            assert(box->text().contains("ca-certificates"));
+            box->button(button)->click();
+        });
+        click.start(25);
+        window.child.start("/bin/bash", {"-c",
+            "echo 'RB_PACKAGES apt — ca-certificates'; read -r response; echo reply-$response"});
+        loop.exec();
+        assert(window.child.state() == QProcess::NotRunning);
+        assert(window.log.toPlainText().contains(button == QMessageBox::Yes ? "reply-yes" : "reply-no"));
+    }
     window.consume("compiled 35/243");
     assert(window.progress.value() == 35 && window.progress.maximum() == 243);
     window.consume("INSTALL_REPORT install-test.txt");

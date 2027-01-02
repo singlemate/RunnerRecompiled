@@ -241,6 +241,11 @@ def ensure_tools(home, accepted):
         folder, binary, _, listing, *_ = spec
         root = os.path.join(tools, folder)
         required = [binary, listing_mark(folder, listing)]
+        if sys.platform == "linux" and folder == "android-ndk":
+            for name in ("clang", "ld.lld"):
+                path = os.path.join(root, os.path.dirname(binary), name)
+                if not os.path.isfile(path) or not os.access(path, os.X_OK) or not os.stat(path).st_size:
+                    return False
         if folder == "android-ndk":
             libs = "toolchains/llvm/prebuilt/" + ("linux" if sys.platform=="linux" else "windows") + "-x86_64/sysroot/usr/lib/aarch64-linux-android/"
             required.extend(libs + name for name in ("29/libc++.a", "libc++_static.a", "libc++abi.a"))
@@ -412,6 +417,15 @@ def build(args, timer, game, home, out):
 
     timer.start("tool setup")
     llvm, ndk = ensure_tools(home, args.accept_android_terms)
+    if sys.platform == "linux":
+        bindir = os.path.join(ndk, "toolchains/llvm/prebuilt/linux-x86_64/bin")
+        for name in ("clang", "ld.lld"):
+            subprocess.run([os.path.join(bindir, name), "--version"], check=True, timeout=30)
+        if args.device:
+            import device
+            device.builder.set_language(args.lang)
+            adb = device.ensure_adb(home)
+            subprocess.run([adb, "version"], check=True, timeout=30)
     crt, physx = ensure_crt(home), ensure_physx(home)
 
     stage(t("Сборка приложения из вашей копии игры (от 5 минут до получаса)"))
