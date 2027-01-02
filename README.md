@@ -4,7 +4,7 @@
 
 # RunnerRecompiled
 
-**English** · [Русский](README.ru.md)
+**English** · [Русский](README.ru.md) · **[Report a bug](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml)** · [Browse existing issues](https://github.com/singlemate/RunnerRecompiled/issues)
 
 Play **Mirror’s Edge (2009)** natively on Android. RunnerBuilder recompiles your own **GOG PC** copy on your phone, tablet or computer. Game files are not included.
 
@@ -210,6 +210,10 @@ On the Galaxy A34, the Android 14 firmware we tested exposed Vulkan 1.1 and fail
 - **Game fails the Vulkan check** — check for a firmware update. Include your device model, firmware and GPU driver version in the report.
 - **Android crash or visual issue** — open **Settings → Support → Send logs** immediately after reproducing it.
 - **APK installation failed** — retry from RunnerBuilder over USB or Wi-Fi. On Windows, select **[Install report](pc/BUILDER.md#installation-report)** and review the local `install-*.txt` file before attaching it. Installing from a file manager cannot generate this report. Keep full console logs private.
+
+On Android, use **Settings → Support → Report a bug** to open GitHub with your app version, device, chip, Android version, driver and settings filled in. Describe what happened and how to reproduce it. If you open the form from this page, enter your device details manually.
+
+**Send logs** saves a ZIP in `Download/RunnerRecompiled` and opens the share sheet. Review the archive and attach it to the issue yourself. Reports are public. Keep game files, APKs, keys and saves private.
 
 [Report a bug](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml) · [Browse existing issues](https://github.com/singlemate/RunnerRecompiled/issues)
 

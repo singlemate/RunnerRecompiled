@@ -4,7 +4,7 @@
 
 # RunnerRecompiled
 
-[English](README.md) · **Русский**
+[English](README.md) · **Русский** · **[Сообщить об ошибке](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml)** · [Все обращения](https://github.com/singlemate/RunnerRecompiled/issues)
 
 Запускайте **Mirror’s Edge (2009)** на Android без эмулятора. RunnerBuilder перекомпилирует вашу копию игры из **GOG для ПК** прямо на телефоне, планшете или компьютере. Игровые файлы в комплект не входят.
 
@@ -167,6 +167,10 @@
 **Игра вылетает или изображение искажено?** Сразу после сбоя откройте **Настройки → Поддержка → Отправить логи**.
 
 **Не устанавливается APK?** Повторите установку через RunnerBuilder по USB или Wi-Fi. В Windows откройте **[Отчёт об установке](pc/BUILDER.md#installation-report)** и проверьте содержимое `install-*.txt` перед отправкой. При установке из файлового менеджера отчёт не создаётся.
+
+На Android откройте **Настройки → Поддержка → Сообщить о баге**. Приложение откроет форму GitHub и подставит версию, модель, чип, Android, драйвер и настройки. Опишите, что произошло и как повторить ошибку. При открытии формы из README заполните данные вручную.
+
+**Отправить логи** сохраняет ZIP в папку `Download/RunnerRecompiled` и открывает меню «Поделиться». Проверьте архив и прикрепите его к обращению вручную. Обращения публичны. Не прикладывайте игру, APK, ключи или сохранения.
 
 [Сообщить об ошибке](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml) · [Все обращения](https://github.com/singlemate/RunnerRecompiled/issues)
 
