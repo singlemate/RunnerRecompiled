@@ -36,12 +36,10 @@ jobs:
           tools="$ANDROID_HOME/build-tools/35.0.0"
           version=$(python -c 'import json;print(json.load(open("version-pc.json"))["versionName"])')
           apk="dist/RunnerBuilder-$version.apk"
-          python -I android/builder/build.py --ecj ecj.jar --android-jar "$ANDROID_HOME/platforms/android-35/android.jar" --build-tools "$tools" --shell packaging/native.zip --desktop-shell-out RunnerRecompiled-shell.apk --compiler-apk RunnerBuilder-0.5.3.apk --key "$RUNNER_TEMP/test-only.json" --out "$apk"
+          python -I android/builder/build.py --ecj ecj.jar --android-jar "$ANDROID_HOME/platforms/android-35/android.jar" --build-tools "$tools" --shell packaging/native.zip --preview --compiler-apk RunnerBuilder-0.5.3.apk --key "$RUNNER_TEMP/test-only.json" --out "$apk"
           python -I android/builder/check_apk.py "$apk"
           "$tools/apksigner" verify --verbose "$apk"
           "$tools/zipalign" -c -P 16 4 "$apk"
-      - uses: actions/upload-artifact@v4
-        with: {name: shell, path: RunnerRecompiled-shell.apk, if-no-files-found: error}
       - uses: actions/upload-artifact@v4
         with: {name: test-android, path: 'dist/*.apk', if-no-files-found: error}
   desktop:
@@ -61,7 +59,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - uses: actions/download-artifact@v4
-        with: {name: shell}
+        with: {name: test-android}
+      - run: python -c "from pathlib import Path; next(Path('.').glob('RunnerBuilder-*.apk')).rename('RunnerRecompiled-shell.apk')"
       - run: python packaging/icon.py
       - run: mkdir dist
       - if: matrix.host == 'windows'

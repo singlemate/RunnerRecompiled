@@ -54,4 +54,6 @@ def package(a, temp):
     add('assets/compiler.zip', payload.getvalue())
     add('assets/update-info.json', (ROOT/'version-pc.json').read_bytes())
     add('assets/build-id', identity)
+    if a.preview:
+        add("assets/preview", b"1")
     a.out.write_bytes(apk_pack.sign(entries, apk_pack.load_key(str(a.key))))

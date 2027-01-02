@@ -114,8 +114,6 @@ def main():
     ap.add_argument("--workspace", default="selfbuild", help="output folder (about 2 GB)")
     ap.add_argument("--physx", help="folder with PhysXCore.dll and PhysXCooking.dll 2.8.0, if not installed")
     ap.add_argument("--crt", help="folder with msvcr80.dll and msvcp80.dll, if not in WinSxS")
-    ap.add_argument("--keystore", help="signing key; created if missing (default: in the workspace). "
-                    "Keep the same one, or a new APK will not install over the old one.")
     ap.add_argument("--android-cpu", choices=("armv8-a", "armv8.2-a+rcpc", "armv8.4-a"), default="armv8-a")
     ap.add_argument("--jobs", type=int, help="override automatic worker count")
     args = ap.parse_args()
@@ -217,17 +215,14 @@ def main():
                     *(["--jobs", str(args.jobs)] if args.jobs else [])], cwd=work, check=True)
     lib = os.path.join(work, recomp, "bin-android", "libmepc.so")
 
-    timer.start('APK packaging')
-    print("[5/6] Packing the APK")
-    apk = os.path.join(work, "RunnerRecompiled-pc-personal.apk")
-    keystore = os.path.abspath(args.keystore) if args.keystore else os.path.join(work, "personal-key.json")
-    import apk_pack
-    apk_pack.pack(args.shell, lib, deps, keystore, apk)
-
+    timer.start("Runtime packaging")
+    import runtime_bundle as bundle
+    print("[5/6] Packaging private runtime")
+    identity, _ = bundle.inspect_apk(args.shell)
+    bundle.make_bundle(os.path.join(work, bundle.BUNDLE), identity, args.android_cpu, lib, deps)
+    shutil.copyfile(args.shell, os.path.join(work, bundle.APK))
     timer.start(None)
-    print(f"\n[6/6] Done: {apk}")
-    print("Install it, then choose a ZIP of your game folder (or the unpacked folder) in the app.")
-    print("This APK contains code derived from your copy of the game: keep it to yourself, do not publish or share it.")
+    print("[6/6] Universal APK and private runtime ready")
 
 
 if __name__ == "__main__":

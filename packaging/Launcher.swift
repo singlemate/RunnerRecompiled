@@ -1,51 +1,97 @@
 import Cocoa
 
-let current = "0.5.4-1"
+let current = "0.6.0-1"
 let releases = "https://github.com/singlemate/RunnerRecompiled/releases"
 let russian = Locale.preferredLanguages.first?.hasPrefix("ru") == true
 func t(_ ru: String, _ en: String) -> String { russian ? ru : en }
 
+final class SkylineHeader: NSView {
+    let image = NSImage(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("Skyline.png"))!
+    override func draw(_ dirtyRect: NSRect) {
+        let height = image.size.width * bounds.height / bounds.width
+        let crop = NSRect(x: 0, y: image.size.height - height, width: image.size.width, height: height)
+        image.draw(in: bounds, from: crop, operation: .copy, fraction: 1)
+    }
+}
+
 final class Launcher: NSObject, NSApplicationDelegate {
-    let window = NSWindow(contentRect: NSRect(x:0,y:0,width:560,height:310),
+    let window = NSWindow(contentRect: NSRect(x:0,y:0,width:620,height:424),
                           styleMask:[.titled,.closable,.miniaturizable], backing:.buffered, defer:false)
     let status = NSTextField(labelWithString: "")
     let link = NSButton(title:"GitHub ↗", target:nil, action:#selector(openPage))
     let check = NSButton(title:t("Проверить обновления","Check for updates"),target:nil,action:#selector(refresh))
     let channel = NSPopUpButton()
     let mode = NSPopUpButton()
-    let start = NSButton(title:t("Запустить сборщик","Launch builder"),target:nil,action:#selector(launch))
+    let start = NSButton(title:t("Устройства и сборка","Devices and build"),target:nil,action:#selector(launch))
     var page = URL(string: releases)!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         window.title = "RunnerBuilder " + current
         window.isReleasedWhenClosed = false
-        let title = NSTextField(labelWithString:"RunnerBuilder")
-        title.font = .boldSystemFont(ofSize:25)
-        let subtitle = NSTextField(labelWithString:"Mirror’s Edge   /   GOG PC   →   Android ARM64")
-        subtitle.textColor = .secondaryLabelColor
+        let view = window.contentView!
+        let header = SkylineHeader(frame: NSRect(x: 0, y: 274, width: 620, height: 150))
+        view.addSubview(header)
+        let ink = NSColor(srgbRed: 0.075, green: 0.20, blue: 0.30, alpha: 1)
+        let red = NSColor(srgbRed: 0.89, green: 0.10, blue: 0.18, alpha: 1)
+        func label(_ text: String, _ parent: NSView, _ x: CGFloat, _ y: CGFloat,
+                   _ font: NSFont, _ color: NSColor) {
+            let field = NSTextField(labelWithString: text)
+            field.font = font
+            field.textColor = color
+            field.sizeToFit()
+            field.setFrameOrigin(NSPoint(x: x, y: y))
+            parent.addSubview(field)
+        }
+        label("RUNNER  /  " + current, header, 29, 109, .monospacedSystemFont(ofSize: 12, weight: .bold), red)
+        label("RunnerBuilder", header, 27, 55, .systemFont(ofSize: 38, weight: .heavy), ink)
+        label("Mirror’s Edge    ·    GOG PC   →   Android ARM64", header, 29, 30,
+              .systemFont(ofSize: 15, weight: .medium), ink)
         start.target = self
-        channel.addItems(withTitles:["Stable", "Pre-release"])
-        mode.addItems(withTitles:["Notify", "Auto-download", "Auto-install"])
+        start.keyEquivalent = "\r"
+        start.bezelStyle = .rounded
+        start.controlSize = .large
+        start.bezelColor = red
+        start.image = NSImage(systemSymbolName: "arrow.right", accessibilityDescription: nil)
+        start.imagePosition = .imageTrailing
+        start.frame = NSRect(x: 23, y: 211, width: 574, height: 48)
+        view.addSubview(start)
+
         let prefs = UserDefaults.standard
         prefs.register(defaults:["mode":1, "channel":0])
-        for (control,key) in [(channel,"channel"), (mode,"mode")] {
-            control.selectItem(at:prefs.integer(forKey:key))
+        channel.addItems(withTitles:[t("Стабильный","Stable"), t("Предварительный","Pre-release")])
+        mode.addItems(withTitles:[t("Уведомлять","Notify"), t("Скачивать","Auto-download"), t("Устанавливать","Auto-install")])
+        let columns: [(NSPopUpButton, String, String, CGFloat)] = [
+            (channel, "channel", t("Канал обновлений","Update channel"), 30),
+            (mode, "mode", t("При выходе версии","When an update is available"), 320)
+        ]
+        for (control, key, caption, x) in columns {
+            label(caption, view, x, 173, .systemFont(ofSize: 13, weight: .semibold), .labelColor)
+            control.selectItem(at: prefs.integer(forKey: key))
             control.target = self
             control.action = #selector(save)
+            control.frame = NSRect(x: x - 3, y: 137, width: 276, height: 30)
+            control.setAccessibilityLabel(caption)
+            view.addSubview(control)
         }
-        start.keyEquivalent = "\r"
+        status.frame = NSRect(x: 30, y: 77, width: 560, height: 50)
+        status.textColor = .secondaryLabelColor
+        status.lineBreakMode = .byWordWrapping
+        status.maximumNumberOfLines = 3
+        status.isSelectable = true
+        view.addSubview(status)
+        let divider = NSBox(frame: NSRect(x: 30, y: 69, width: 560, height: 1))
+        divider.boxType = .separator
+        view.addSubview(divider)
         link.target = self
+        link.isBordered = false
+        link.contentTintColor = .linkColor
+        link.frame = NSRect(x: 28, y: 18, width: 82, height: 30)
         check.target = self
-        let row = NSStackView(views:[link,check])
-        row.spacing = 12
-        let stack = NSStackView(views:[title,subtitle,start,NSStackView(views:[channel,mode]),status,row])
-        stack.orientation = .vertical
-        stack.spacing = 13
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        let view = window.contentView!
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([stack.centerXAnchor.constraint(equalTo:view.centerXAnchor),
-                                     stack.centerYAnchor.constraint(equalTo:view.centerYAnchor)])
+        check.bezelStyle = .rounded
+        check.sizeToFit()
+        check.setFrameOrigin(NSPoint(x: 596 - check.frame.width, y: 16))
+        view.addSubview(link)
+        view.addSubview(check)
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
@@ -58,9 +104,14 @@ final class Launcher: NSObject, NSApplicationDelegate {
     }
     @objc func refresh() {
         let task = Process()
-        let paths = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"]
+        // Apple's Python shim can prompt for developer tools on first launch.
+        var paths = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"]
+        if FileManager.default.isExecutableFile(atPath: "/Library/Developer/CommandLineTools/usr/bin/python3") ||
+            FileManager.default.isExecutableFile(atPath: "/Applications/Xcode.app/Contents/Developer/usr/bin/python3") {
+            paths.append("/usr/bin/python3")
+        }
         guard let python = paths.first(where: { FileManager.default.isExecutableFile(atPath:$0) }) else {
-            status.stringValue = "Install Python 3 to check updates"
+            status.stringValue = t("Установите Python 3 в разделе «Устройства и сборка»", "Install Python 3 in Devices and build to check updates")
             return
         }
         let script = Bundle.main.resourceURL!.appendingPathComponent("RunnerBuilder/updates/client.py")
@@ -70,43 +121,48 @@ final class Launcher: NSObject, NSApplicationDelegate {
         let pipe = Pipe()
         task.standardOutput = pipe
         status.stringValue = t("Проверка обновлений…","Checking for updates…")
+        channel.isEnabled = false
+        mode.isEnabled = false
         check.isEnabled = false
         start.isEnabled = mode.indexOfSelectedItem != 2
         task.terminationHandler = { process in
             let bytes = pipe.fileHandleForReading.readDataToEndOfFile()
             let text = String(decoding: bytes, as: UTF8.self).trimmingCharacters(in:.whitespacesAndNewlines)
             DispatchQueue.main.async {
-                self.status.stringValue = text.isEmpty ? "Update check failed" : text
+                self.status.stringValue = text.isEmpty ? t("Не удалось проверить обновления", "Update check failed") : text
+                self.status.toolTip = self.status.stringValue
+                self.channel.isEnabled = true
+                self.mode.isEnabled = true
                 self.check.isEnabled = true
                 self.start.isEnabled = true
             }
         }
         do { try task.run() } catch {
+            channel.isEnabled = true
+            mode.isEnabled = true
             check.isEnabled = true
             start.isEnabled = true
             status.stringValue = error.localizedDescription
         }
     }
     @objc func openPage() { NSWorkspace.shared.open(page) }
+    private var setup: BuildSetup?
     @objc func launch() {
-        let brew = ["/opt/homebrew/bin/brew","/usr/local/bin/brew"]
-        if !brew.contains(where: { FileManager.default.isExecutableFile(atPath:$0) }) {
-            let alert = NSAlert()
-            alert.messageText = t("Для установки недостающих инструментов нужен Homebrew.",
-                                  "Homebrew is needed to install missing tools.")
-            alert.addButton(withTitle:"Homebrew")
-            alert.addButton(withTitle:t("Продолжить","Continue"))
-            alert.addButton(withTitle:t("Отмена","Cancel"))
-            switch alert.runModal() {
-            case .alertFirstButtonReturn: NSWorkspace.shared.open(URL(string:"https://brew.sh/")!); return
-            case .alertSecondButtonReturn: break
-            default: return
-            }
+        let home = window.contentView!
+        let setup = BuildSetup()
+        self.setup = setup
+        window.contentView = setup.makeView { [weak self] in
+            guard let self = self else { return }
+            self.window.contentView = home
+            self.window.setContentSize(NSSize(width: 620, height: 424))
+            self.setup = nil
         }
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath:"/usr/bin/open")
-        task.arguments = ["-a","Terminal", Bundle.main.resourceURL!.appendingPathComponent("RunnerBuilder/RunnerBuilder.command").path]
-        do { try task.run() } catch { NSAlert(error:error).runModal() }
+        window.setContentSize(NSSize(width: 640, height: 582))
+        window.center()
+    }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if setup?.busy == true { NSSound.beep(); return .terminateCancel }
+        return .terminateNow
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication) -> Bool { true }
 }
@@ -114,6 +170,8 @@ final class Launcher: NSObject, NSApplicationDelegate {
 if CommandLine.arguments.contains("--self-test") {
     let path = Bundle.main.resourceURL!.appendingPathComponent("RunnerBuilder/updates/client.py")
     precondition(FileManager.default.fileExists(atPath:path.path))
+    precondition(NSImage(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("Skyline.png")) != nil)
+    BuildSetup.selfTest()
     print("macOS updater installed")
 } else {
     let app = NSApplication.shared

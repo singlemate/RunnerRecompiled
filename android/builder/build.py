@@ -89,7 +89,12 @@ if __name__ == "__main__":
     parser.add_argument("--desktop-only", action="store_true", help="Build just the Windows template without mobile signing keys")
     parser.add_argument("--desktop-shell-out", type=Path)
     parser.add_argument("--compiler-apk", type=Path, help="Reuse pinned public toolchain instead of local tools and NDK")
+    parser.add_argument("--preview", action="store_true", help="Isolate CI builds from the signed release")
     args = parser.parse_args()
+    if args.preview:
+        MOBILE += ".preview"
+        if not args.compiler_apk:
+            parser.error("--preview needs --compiler-apk")
     if args.desktop_only and not args.desktop_shell_out:
         parser.error("--desktop-only needs --desktop-shell-out")
     if not args.desktop_only and not (args.key and args.out and (args.compiler_apk or (args.tools and args.ndk))):

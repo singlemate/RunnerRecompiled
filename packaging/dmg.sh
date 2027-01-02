@@ -8,6 +8,7 @@ mkdir -p dist
 codesign --verify --strict "$app"
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version"
 swift packaging/DiskLayout.swift
+tiffutil -cathidpicheck install.png install@2x.png -out install.tiff
 dmgbuild -s packaging/dmg-settings.py "RunnerBuilder $version" "$dmg"
 hdiutil verify "$dmg"
 work=$(mktemp -d)

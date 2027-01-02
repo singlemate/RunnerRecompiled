@@ -31,7 +31,8 @@ import remotezip  # noqa: E402
 import install_diagnostics as diagnostics  # noqa: E402
 from builder import stage, stop, t  # noqa: E402
 
-PACKAGE = "org.mirrorsedge.research"
+import runtime_bundle as bundle
+PACKAGE = bundle.MOBILE
 SOCKET = PACKAGE + ".receive"
 GAME_DIRS = ("Binaries", "Engine", "TdGame")
 # platform-tools for Windows: URL, SHA-256 of the archive's list of files, the folder inside it.
@@ -240,7 +241,7 @@ def connect(port, seconds=60):
         try:
             s = socket.create_connection(("127.0.0.1", port), timeout=30)
             version = Link(s).read(4)
-            if version in (b"RRX1", b"RRX2", b"RRX3"):
+            if version in (b"RRX1", b"RRX2", b"RRX3", b"RRX4"):
                 s.settimeout(120)
                 return s, version
         except (OSError, ConnectionError):
@@ -259,7 +260,9 @@ def fingerprint(path, size):
     return f"{info.st_dev}:{info.st_ino}:{info.st_size}:{info.st_mtime_ns}:{info.st_ctime_ns}"
 
 
-def transfer_files(sock, version, files, total, cache):
+def transfer_files(sock, version, files, total, cache, runtime=None):
+    if runtime and version != b"RRX4":
+        raise RuntimeError("Update RunnerBuilder APK to 0.6.0")
     link = Link(sock)
     sock.sendall(version + b"T" + struct.pack(">q", total))
     cache.execute("CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, stamp TEXT, crc INTEGER)")
@@ -270,7 +273,7 @@ def transfer_files(sock, version, files, total, cache):
         stamp = fingerprint(path, size)
         row = cache.execute("SELECT crc FROM files WHERE path=? AND stamp=?", (path, stamp)).fetchone()
         header = modified_utf8(rel) + struct.pack(">q", size)
-        stream = version == b"RRX3" and not row
+        stream = version in (b"RRX3", b"RRX4") and not row
         expected = None
         if version == b"RRX1":
             request = b"F" + header
@@ -326,24 +329,46 @@ def transfer_files(sock, version, files, total, cache):
     cache.commit()
     print(f"{PREFIX}[CRC] {hits}/{len(files)} hits, {sent} bytes sent, {time.monotonic()-started:.1f} s", flush=True)
     say(t("Проверка файлов на устройстве"))
-    sock.sendall(b"E")
+    if runtime:
+        runtime(sock)
+    else:
+        sock.sendall(b"E")
     if link.reply() != 1:
         raise ConnectionError("Missing transfer acknowledgement")
 
 
-def send_game(adb, game, home, test=False):
+def send_game(adb, game, home, test=False, runtime=None, apk=None):
+    import hashlib
+    identity, package = bundle.inspect_apk(apk) if apk else ("", PACKAGE)
+
+    def send_runtime(sock):
+        path = runtime()
+        digest = bundle.validate(path, identity, cpu_target(adb))
+        try:
+            save = bundle.backup_save(adb, home)
+        except (OSError, subprocess.SubprocessError, RuntimeError):
+            save = b""
+        say("Runner.dat → save-backups" if save else "Runner.dat unavailable / старое сохранение не найдено или недоступно")
+        sock.settimeout(300)
+        sock.sendall(b"R" + digest)
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                sock.sendall(chunk)
+        sock.sendall(struct.pack(">I", len(save)) + save + hashlib.sha256(save).digest())
+        say("Confirm on Android / Подтвердите на Android · SHA-256 " + digest.hex()[:16])
+
     say(t("Копирование игры на устройство"))
     files = game_files(game)
     total = sum(size for _, _, size in files)
     # --test-transfer: the app takes the files into a folder of its own and deletes it after counting them.
-    adb.run("shell", "am", "start", "-S", "-n", PACKAGE + "/.PcLauncherActivity", "--ez", "receiveFromPc", "true",
+    adb.run("shell", "am", "start", "-S", "-n", package + "/org.mirrorsedge.research.PcLauncherActivity", "--ez", "receiveRuntime", "true" if runtime else "false", "--ez", "receiveFromPc", "true",
             "--ez", "receiveCrc", "true", "--ez", "streamCrc", "true", *(["--ez", "receiveTest", "true"] if test else []))
-    port = int(adb.run("forward", "tcp:0", "localabstract:" + SOCKET).split()[-1])
+    port = int(adb.run("forward", "tcp:0", "localabstract:" + package + ".receive").split()[-1])
     try:
         sock, version = connect(port)
         with sock, closing(sqlite3.connect(os.path.join(home, "transfer-crc.sqlite"))) as cache:
             try:
-                transfer_files(sock, version, files, total, cache)
+                transfer_files(sock, version, files, total, cache, send_runtime if runtime else None)
             finally:
                 cache.commit()  # Keep acknowledged files even if the connection dropped.
     finally:
@@ -397,9 +422,12 @@ def main():
 def install_game(args, game):
     builder.check_game(game)
     adb = open_device(os.path.abspath(args.home), args.adb, args.serial, args.pair, args.code, args.connect)
+    path = os.path.join(os.path.dirname(args.apk), bundle.BUNDLE)
+    if not args.test_transfer:
+        bundle.validate(path, bundle.inspect_apk(args.apk)[0], cpu_target(adb))
     if not args.skip_install:
         install(adb, os.path.abspath(args.apk), os.path.abspath(args.home))
-    send_game(adb, game, args.home, args.test_transfer)
+    send_game(adb, game, args.home, args.test_transfer, None if args.test_transfer else lambda: path, args.apk)
     stage(t("Готово: откройте приложение на устройстве"))
     print("INSTALLED", flush=True)
 
@@ -407,5 +435,5 @@ def install_game(args, game):
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+    except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as e:
         stop(str(e))
