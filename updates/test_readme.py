@@ -21,6 +21,7 @@ class ReadmeTests(unittest.TestCase):
         linked = re.findall(r"/download/builder-1\.2\.3/([^)]+)", output)
         self.assertEqual(set(linked), {a["name"] for a in self.release["assets"]})
         self.assertNotIn(".AppImage", output)
+        self.assertNotIn("actions/runs/53269587311", output)
         for key in ("downloads", "linux-install"):
             pattern = f"<!-- {key}:start -->.*?<!-- {key}:end -->"
             self.text = re.sub(pattern, "", self.text, flags=re.S)
@@ -78,3 +79,17 @@ class ReadmeTests(unittest.TestCase):
                 render(self.text, self.release | change)
         with self.assertRaises(ValueError):
             render(self.text + "<!-- downloads:start -->", self.release)
+
+    def test_russian_downloads_track_english_and_late_uploads(self):
+        ru = (ROOT / "README.ru.md").read_text(encoding="utf-8")
+        previews = [dict(tag_name="builder-1.3.0", draft=False, prerelease=True)]
+        first = render(ru, self.release, previews, "ru")
+        self.assertIn("Тестовая версия 1.3.0", first)
+        self.assertNotIn(".AppImage", first)
+        self.add("RunnerBuilder-1.2.3-2-x86_64.AppImage", "SHA256SUMS-linux-1.2.3-2.txt")
+        updated = render(first, self.release, previews, "ru")
+        self.assertIn("Если FUSE недоступен", updated)
+        self.assertEqual(updated, render(updated, self.release, previews, "ru"))
+        en = render(self.text, self.release, previews)
+        pattern = r"/releases/download/[^)]+"
+        self.assertEqual(re.findall(pattern, en), re.findall(pattern, updated))

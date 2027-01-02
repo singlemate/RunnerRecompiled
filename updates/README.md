@@ -7,6 +7,8 @@ in a writable directory and replace the old EXE while it is closed.
 
 ## Update support by platform
 
+The table covers published versions. Download [0.6.0 test packages](../README.md#060-preview) manually. Test artifacts do not advance the stable update channel.
+
 | RunnerBuilder package | Checks for updates | Downloads automatically | Installs automatically |
 |---|---|---|---|
 | Linux DEB and macOS, 0.5.4 | At launch and on request | On by default | Opt-in with OS authorization |
@@ -74,7 +76,7 @@ Run `python updates/ship.py stable --dry-run` to test the build and downloads wi
 
 ### Release checklist for all four platforms
 
-The [README workflow](../.github/workflows/readme.yml) reads the latest stable GitHub release when a release is published or edited. It updates only the marked download and Linux command sections in the root README on `main`. Newer previews get a separate link. The stable release needs an APK, EXE, DEB, matching macOS DMG/PKG/ZIP and SHA256SUMS.txt. Optional Linux formats appear when uploaded. The highest numeric packaging revision wins for each Linux format.
+The [README workflow](../.github/workflows/readme.yml) reads the latest stable GitHub release when a release is published or edited. It updates only the marked download and Linux command sections in both [English](../README.md) and [Russian](../README.ru.md) on `main`. Newer previews get a separate link. The temporary build 33 link disappears when the stable version reaches 0.6.0. The stable release needs an APK, EXE, DEB, matching macOS DMG/PKG/ZIP and SHA256SUMS.txt. Optional Linux formats appear when uploaded. The highest numeric packaging revision wins for each Linux format.
 
 The same workflow updates the download table and checksum links in published RunnerBuilder releases from 0.5.4 onward, including previews. Write release notes without a download table. The first run inserts one above the notes. To position it elsewhere, move the whole block including `<!-- runner-downloads:start -->` and `<!-- runner-downloads:end -->`. Keep manual text outside these markers. Incomplete releases are skipped until the required files are available.
 

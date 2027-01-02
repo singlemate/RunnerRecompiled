@@ -40,9 +40,9 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/stable.json"
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.prerelease and (.draft | not)) | {tag_name, prerelease, draft, published_at}] | sort_by(.published_at) | reverse' > "$RUNNER_TEMP/previews.json"
           python3 updates/readme.py "$RUNNER_TEMP/stable.json" "$RUNNER_TEMP/previews.json"
-          git diff --check -- README.md
-          git diff --quiet -- README.md && exit 0
+          git diff --check -- README.md README.ru.md
+          git diff --quiet -- README.md README.ru.md && exit 0
           git config user.name github-actions
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Sync RunnerBuilder downloads with GitHub Releases" -- README.md
+          git commit -m "Sync RunnerBuilder downloads with GitHub Releases" -- README.md README.ru.md
           git push origin HEAD:main

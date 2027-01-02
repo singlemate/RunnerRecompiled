@@ -1,8 +1,22 @@
-# RunnerBuilder 0.6.0 preview for Linux x86_64
+# RunnerBuilder for Linux x86_64
 
-Download test-linux from the [preview build](../README.md#060-preview), then run `sudo apt install ./runnerbuilder_0.6.0-1_amd64.deb`. [Save migration](BUILDER.md#save-migration) works over ADB without a personal signing key.
+[Stable packages and commands](../README.md#linux-x86_64) · [Установка стабильной версии](../README.ru.md#linux-x86_64)
 
-## Earlier 0.5.4-2 packages
+## 0.6.0 preview
+
+Sign in to GitHub, extract `test-linux` from the [test run](https://github.com/singlemate/RunnerRecompiled/actions/runs/53269587311) and verify the files against `test-checksums` from the same run. Choose one format. Run these commands in the extracted directory.
+
+| Format | Install or run |
+|---|---|
+| Debian / Ubuntu | `sudo apt install ./runnerbuilder_0.6.0-1_amd64.deb` |
+| Fedora | `sudo dnf install ./runnerbuilder-0.6.0-1.x86_64.rpm` |
+| Arch Linux | `sudo pacman -U ./runnerbuilder-0.6.0-1-x86_64.pkg.tar.zst` |
+| AppImage | `chmod +x RunnerBuilder-0.6.0-1-x86_64.AppImage` then `./RunnerBuilder-0.6.0-1-x86_64.AppImage` |
+| TAR.XZ | `tar -xJf RunnerBuilder-0.6.0-1-x86_64.tar.xz` then `./RunnerBuilder-0.6.0-1-x86_64/runnerbuilder` |
+
+Run the builder as a regular user. Only DEB supports automatic installation of updates. Use the shared APK and follow [save migration](BUILDER.md#save-migration) for older personal APKs. Keep your old signing key.
+
+## 0.5.4-2 packages
 
 [Installation commands for all five formats](../README.md#linux-x86_64) · [Linux SHA-256](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/SHA256SUMS-linux-0.5.4-2.txt)
 

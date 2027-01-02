@@ -1,6 +1,12 @@
-# RunnerBuilder 0.6.0 Preview для macOS
+# RunnerBuilder для macOS
 
-1. Скачайте **test-macos** из [сборки ветки](https://github.com/singlemate/RunnerRecompiled/actions/workflows/build-all.yml?query=branch%3Arelease%2Funified-0.6.0). Перетащите приложение из DMG в «Программы». Версия для Apple Silicon и Intel требует macOS 12 или новее. У неё нет нотариального заверения Apple.
+Скачайте [стабильный DMG](../README.ru.md#скачать) для Intel или Apple Silicon с macOS 12 и новее. Откройте образ, перетащите RunnerBuilder в «Программы», извлеките образ и запустите приложение из «Программ». Для обновления программа использует PKG. У приложения нет нотариального заверения Apple.
+
+В 0.5.4 выберите источник GOG и папку для результата. Сохраните ключ подписи персонального APK. [Установка на Android](../README.ru.md#на-компьютере)
+
+## Тестовая сборка 0.6.0
+
+1. Скачайте **test-macos** из [тестовой сборки](https://github.com/singlemate/RunnerRecompiled/actions/runs/53269587311) после входа в GitHub и распакуйте архив. Перетащите приложение из DMG в «Программы». Версия для Apple Silicon и Intel требует macOS 12 или новее. У неё нет нотариального заверения Apple.
 2. Выберите папку GOG, ZIP или установщик 41238. Оставьте 16, 28 или 37 ГиБ соответственно. Программа предложит установить Homebrew и недостающие зависимости.
 3. Закройте старую игру. Подключите устройство, разрешите отладку и выберите его в окне. Для повторной установки оставьте RunnerRuntime.rr рядом с RunnerBuilder.apk.
 4. Сверьте код на планшете с журналом Mac. При наличии сохранения отметьте «Перенести сохранение Runner.dat». Резервная копия находится в `~/Library/Application Support/RunnerBuilder/save-backups/`.

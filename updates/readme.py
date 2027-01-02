@@ -47,7 +47,13 @@ class MissingAsset(ValueError):
     pass
 
 
-def downloads_for(release, version):
+def downloads_for(release, version, lang="en"):
+    labels = {
+        "Standalone APK": "APK для Android", "PKG installer": "установщик PKG",
+        "app ZIP": "ZIP с приложением", "Release checksums": "Контрольные суммы релиза",
+        "Additional Linux checksums": "Дополнительные суммы для Linux",
+        "Portable, single file": "Один файл", "Portable, no FUSE required": "Без установки и FUSE",
+    } if lang == "ru" else {}
     tag = release["tag_name"]
     names = {a["name"] for a in release["assets"] if a["state"] == "uploaded" and a["size"] > 0}
 
@@ -59,7 +65,7 @@ def downloads_for(release, version):
     def link(label, name):
         if name not in names:
             raise MissingAsset(f"Missing release asset for {label} ({tag})")
-        return f"[{label}]({BASE}/download/{tag}/{name})"
+        return f"[{labels.get(label, label)}]({BASE}/download/{tag}/{name})"
 
     apk = link("Standalone APK", f"RunnerBuilder-{version}.apk")
     exe = link("RunnerBuilder.exe", "RunnerBuilder.exe")
@@ -82,26 +88,32 @@ def downloads_for(release, version):
         download = link(fmt, name)
         linux_links[fmt] = download
         cmd = command.format(file=name, folder=name.removesuffix(".tar.xz"))
-        rows.append(f"| {system} | {download} | {cmd} |")
+        if lang == "ru":
+            cmd = cmd.replace(" then ", " затем ")
+        rows.append(f"| {labels.get(system, system)} | {download} | {cmd} |")
     return Downloads(apk, exe, mac, pkg, archive, checks, linux_links, rows, newest(LINUX["AppImage"][0]))
 
 
-def render(text, release, previews=()):
+def render(text, release, previews=(), lang='en'):
+    ru = lang == 'ru'
     tag = release["tag_name"]
     match = re.fullmatch(r"builder-(\d+\.\d+\.\d+)", tag)
     if not match or release["draft"] or release["prerelease"]:
         raise ValueError("Expected a published stable RunnerBuilder release")
     version = match[1]
-    files = downloads_for(release, version)
+    files = downloads_for(release, version, lang)
     linux_links = files.linux_links
     linux = " · ".join(linux_links.values())
     heading = f"**RunnerBuilder {version} stable** · [Release notes]({BASE}/tag/{tag})"
+    if ru:
+        heading = f"**Стабильная версия RunnerBuilder {version}** · [Описание релиза]({BASE}/tag/{tag})"
+    preview_label = "Тестовая версия" if ru else "Pre-release"
     for item in previews:
         preview = item["tag_name"]
         m = re.fullmatch(r"builder-(\d+\.\d+\.\d+)(?:[.-][A-Za-z0-9.-]+)?", preview)
         if (m and item["prerelease"] and not item["draft"]
                 and tuple(map(int, m[1].split("."))) > tuple(map(int, version.split(".")))):
-            heading += f" · [Pre-release {preview.removeprefix('builder-')}]({BASE}/tag/{preview})"
+            heading += f" · [{preview_label} {preview.removeprefix('builder-')}]({BASE}/tag/{preview})"
             break
 
     downloads = f"""{heading}
@@ -122,28 +134,69 @@ The macOS updater uses the {files.pkg}. You can also download the {files.archive
 
 </details>"""
     checksum = next((c for c in files.checks if "SHA256SUMS-linux-" in c), files.checks[0])
-    commands = f"""**RunnerBuilder {version}** · {checksum} · [Инструкция на русском](pc/LINUX.md#установка)
+    if ru:
+        downloads = f"""{heading}
+
+| Где собирать | Скачать | Установка |
+|---|---|---|
+| Android 10+ ARM64 | **{files.apk}** | [Без компьютера](#на-android-без-компьютера) |
+| Windows x64 | **{files.exe}** | [Инструкция](#на-компьютере) |
+| macOS 12+ · Intel и Apple Silicon | **{files.mac}** | [Перенос в «Программы»](pc/MACOS.md) |
+| Linux x86_64 | {linux} | [Команды установки](#linux-x86_64) |
+
+<details>
+<summary>Другие форматы для Mac и контрольные суммы SHA-256</summary>
+
+Для обновления macOS используется {files.pkg}. Также доступен {files.archive}.
+
+{" · ".join(files.checks)}
+
+</details>"""
+        commands = f"""**RunnerBuilder {version}** · {checksum} · [Подробнее](pc/LINUX.md#установка)
+
+Выберите один формат. Выполните команды в папке загрузки. Новые ревизии пакета той же версии устанавливаются вручную.
+
+| Система | Скачать | Установить или запустить |
+|---|---|---|
+"""
+    else:
+        commands = f"""**RunnerBuilder {version}** · {checksum} · [Инструкция на русском](pc/LINUX.md#установка)
 
 Choose one format and run the commands from the download directory. Install packaging revisions of the same version manually.
 
 | System | Download | Install or run |
 |---|---|---|
-""" + "\n".join(files.rows)
+"""
+    commands += "\n".join(files.rows)
     if "RPM" in linux_links or "Arch" in linux_links:
-        commands += "\n\nVerify the checksums before installing unsigned RPM or Arch packages."
+        commands += "\n\n" + ("Перед установкой неподписанных пакетов RPM и Arch проверьте контрольные суммы."
+                            if ru else "Verify the checksums before installing unsigned RPM or Arch packages.")
     if "AppImage" in linux_links or "TAR.XZ" in linux_links:
-        commands += "\n\nPortable packages bundle Qt 6, Python and LLVM and require glibc 2.36 or later."
+        commands += "\n\n" + ("В переносные сборки входят Qt 6, Python и LLVM. Требуется glibc 2.36 или новее."
+                            if ru else "Portable packages bundle Qt 6, Python and LLVM and require glibc 2.36 or later.")
     app = files.app
     if app:
-        commands += f"\n\nIf FUSE is unavailable, run `./{app} --appimage-extract-and-run`."
+        hint = "Если FUSE недоступен, выполните" if ru else "If FUSE is unavailable, run"
+        commands += f"\n\n{hint} `./{app} --appimage-extract-and-run`."
+    if tuple(map(int, version.split("."))) < (0, 6, 0):
+        run = "https://github.com/singlemate/RunnerRecompiled/actions/runs/53269587311"
+        if ru:
+            downloads += (f"\n\n**[Тестовая сборка 0.6.0 №33]({run})** · [Перенос сохранений](#переход-на-060)\n\n"
+                          "Войдите в GitHub. В разделе **Artifacts** скачайте и распакуйте архив для своей платформы "
+                          "и `test-checksums`. Срок хранения ограничен.")
+        else:
+            downloads += (f"\n\n**[0.6.0 preview · build 33]({run})** · [Save migration](#060-preview)\n\n"
+                          "Sign in to GitHub. Under **Artifacts**, download and extract your platform archive "
+                          "and `test-checksums`. These files expire.")
     text = replace_block(text, "downloads", downloads)
     return replace_block(text, "linux-install", commands)
 
 
 if __name__ == "__main__":
-    path = ROOT / "README.md"
-    original = path.read_text(encoding="utf-8")
     stable, previews = (json.loads(Path(p).read_text(encoding="utf-8-sig")) for p in sys.argv[1:])
-    result = render(original, stable, previews)
-    if original != result:
-        path.write_text(result, encoding="utf-8", newline="\n")
+    for name, lang in (("README.md", "en"), ("README.ru.md", "ru")):
+        path = ROOT / name
+        original = path.read_text(encoding="utf-8")
+        result = render(original, stable, previews, lang)
+        if original != result:
+            path.write_text(result, encoding="utf-8", newline="\n")

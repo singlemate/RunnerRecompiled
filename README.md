@@ -4,20 +4,13 @@
 
 # RunnerRecompiled
 
-## 0.6.0 preview
+**English** · [Русский](README.ru.md)
 
-[Builds from main](https://github.com/singlemate/RunnerRecompiled/actions/workflows/build-all.yml?query=branch%3Amain) include Android, Windows, macOS and all five Linux formats. Use artifacts from the same successful 0.6.0 run. Check the [downloads](#downloads) for the latest public release. The signed 0.6.0 APK updates standalone Android 0.5.4 in place. Earlier temporary previews (`.mobile.preview`) and personal desktop builds have different storage.
+Play **Mirror’s Edge (2009)** natively on Android. RunnerBuilder recompiles your own **GOG PC** copy on your phone, tablet or computer. Game files are not included.
 
-1. Close the old game and keep it installed. Connect the unlocked device and authorize ADB. Allow space for another copy of the game.
-2. Select your GOG source and device. The computer installs the shared APK once and builds the ARM64 runtime locally. Keep `RunnerRuntime.rr` beside `RunnerBuilder.apk` for retries.
-3. Compare the 16 hex digits on Android with your own builder log before accepting native code. If available, tick **Import previous Runner.dat** before playing. Verify progress before retiring the old app.
-4. If Android blocks the legacy save, use **Files → Import Runner.dat** with a backup before starting a new game. Existing progress stays in place. Use **Export Runner.dat** to keep a copy outside the app before changing previews.
+**Android 10+ · ARM64 · [Vulkan 1.3 GPU driver](pc/dxvk/README.md)**
 
-[Save migration and installation guide](pc/BUILDER.md#save-migration)
-
-Play *Mirror’s Edge* (2009) on **Android ARM64** using your own **GOG PC** copy. RunnerBuilder compiles the game on your Android device or on a computer. The game runs natively on Android. No game files are included.
-
-[Quick start](#quick-start) · [Tested devices](#devices) · [Updates](#updates) · [Troubleshooting](#troubleshooting) · [Developer guide](#how-it-works)
+[Downloads](#downloads) · [Quick start](#quick-start) · [Devices & FPS](#devices) · [Updates](#updates) · [FAQ](#faq) · [Roadmap](#roadmap) · [Developers](#how-it-works)
 
 ## Downloads
 
@@ -41,7 +34,29 @@ The macOS updater uses the [PKG installer](https://github.com/singlemate/RunnerR
 
 </details>
 
+**[0.6.0 preview · build 33](https://github.com/singlemate/RunnerRecompiled/actions/runs/53269587311)** · [Save migration](#060-preview)
+
+Sign in to GitHub. Under **Artifacts**, download and extract your platform archive and `test-checksums`. These files expire.
+
 <!-- downloads:end -->
+
+<a name="060-preview"></a>
+
+### Moving saves to 0.6.0
+
+<details>
+<summary>Shared APK and save migration</summary>
+
+All nine desktop packages use the same Android APK. Standalone 0.5.4 uses the same package ID and signing certificate. Back up your save before trying an upgrade. Personal APKs and `.mobile.preview` store progress separately.
+
+1. Close the old game and keep it installed. Leave room for another copy. Select your GOG source and authorize the computer on the unlocked Android device.
+2. With ADB, the computer builds and transfers a private runtime. Keep `RunnerRuntime.rr` beside `RunnerBuilder.apk` for retries. Only accept it if the 16 hex digits match your own builder log.
+3. Select **Import previous Runner.dat** if offered. Otherwise use **Files → Import Runner.dat** with your backup before starting a new game. Existing progress is preserved. Check your progress before removing the old copy.
+4. Without ADB, copy the APK and `MirrorsEdge-GOG.zip`, then build on Android.
+
+[Save migration](pc/BUILDER.md#save-migration) · [Linux](pc/LINUX.md) · [macOS](pc/MACOS.md)
+
+</details>
 
 ## Quick start
 
@@ -61,7 +76,13 @@ Only the GOG edition is supported. Choose one source and leave the space shown *
 2. Tap **Build game** and keep the app open. RunnerBuilder downloads the Microsoft and NVIDIA runtime files and compiles locally.
 3. Tap **Back → Play**. You can do this without Termux or Winlator.
 
+| Build complete on Android (0.4.0) | Touch controls and performance overlay (Adreno 830) |
+|---|---|
+| ![Return to the launcher after compilation](.github/screens/build.png) | ![Rooftop gameplay with virtual sticks](.github/screens/rooftops.png) |
+
 ### Build on a computer
+
+For **0.5.4** the desktop builder creates a personal APK. Keep its signing key for future updates. For the shared APK follow the [0.6.0 instructions](#060-preview).
 
 1. Open RunnerBuilder using the [setup guide for your platform](#downloads). On Mac, open the DMG, drag RunnerBuilder to **Applications**, eject the image and launch the app from Applications.
 2. Select your game source and output folder. Review the Android SDK terms and allow the required tools to download.
@@ -114,13 +135,13 @@ Review any missing packages and approve installation if prompted. The builder ch
 It downloads the NDK on first use and ADB only for device installs.
 Only DEB supports automatic installation of future updates. For other formats, download the matching file when notified.
 
-For 0.6.0 use the same build on all computers. Keep older keys for legacy installations.
-
 </details>
 
 ## Updates
 
-For 0.6.0 the same APK supports on-device builds and desktop transfers. Desktop installations made before 0.6.0 have separate storage. Keep your legacy signing key and export your saves before changing packages.
+Stable releases are selected by default. Back up your save before changing packages. In 0.6.0 use **Files → Export Runner.dat**.
+
+- **Android and Windows** can download updates automatically. Auto-install is optional. Android may ask you to confirm.
 
 - **Linux and macOS** — upgrade manually from the 0.3.7 previews. AppImage, RPM, Arch and TAR.XZ users should update manually using the same format.
 
@@ -128,7 +149,10 @@ For 0.6.0 the same APK supports on-device builds and desktop transfers. Desktop 
 
 ## Devices
 
-Start with the system driver on Mali. On a Mali-G57, try **Settings → Graphics → Mali-G57** for a 30 FPS target. Results below come from different scenes and settings.
+- **Adreno** — start with the system driver. On supported devices you can compare a Turnip package via AdrenoTools. Keep the scene and resolution fixed.
+- **Mali** — use the system driver. Try **Settings → Graphics → Mali-G57** on G57, or start with a 30 FPS cap, reduced resolution and MSAA off.
+
+The first three rows show 20-minute averages in different scenes. The remaining rows describe compatibility. The overlay in the screenshot shows a separate session.
 
 | Device | GPU or chipset | Observed result |
 |---|---|---|
@@ -154,6 +178,7 @@ On the Galaxy A34, the Android 14 firmware we tested exposed Vulkan 1.1 and fail
 
 ## What works
 
+- Swipe gestures, editable touch layouts and an optional performance monitor.
 - The game, PhysX 2.8, audio and Bink videos. See [Shatter](SHATTER.md) for experimental physics options.
 - Touch controls and Android gamepads. A DualSense was tested, with rumble and PlayStation
   button icons in the game. Nintendo-style layouts are available.
@@ -176,13 +201,25 @@ On the Galaxy A34, the Android 14 firmware we tested exposed Vulkan 1.1 and fail
 - Not checked yet: Switch Pro controllers, the sniper scope with a gamepad, in-engine
   cutscenes on wide screens, the quality and heat impact of the upscalers.
 
+## FAQ
+
+**Do I need a PC or a Windows emulator?** No. Install the standalone APK and import the GOG folder, ZIP or offline installer directly on Android.
+
+**Will a Steam copy work?** Only the listed GOG builds are supported.
+
+**Can I move the game to a memory card?** Android must expose a writable location. Keep a backup and check that the game launches after moving it. Testing on removable media is still needed.
+
 ## Troubleshooting
 
 - **Game fails the Vulkan check** — check for a firmware update. Include your device model, firmware and GPU driver version in the report.
 - **Android crash or visual issue** — open **Settings → Support → Send logs** immediately after reproducing it.
-- **APK installation failed** — retry from RunnerBuilder over USB or Wi-Fi. On Windows, select **Install report** and review the local `install-*.txt` file before attaching it. Installing from a file manager cannot generate this report. Keep full console logs private.
+- **APK installation failed** — retry from RunnerBuilder over USB or Wi-Fi. On Windows, select **[Install report](pc/BUILDER.md#installation-report)** and review the local `install-*.txt` file before attaching it. Installing from a file manager cannot generate this report. Keep full console logs private.
 
 [Report a bug](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml) · [Browse existing issues](https://github.com/singlemate/RunnerRecompiled/issues)
+
+## Roadmap
+
+The next tests focus on save migration between packages, a full build on Mac hardware, [removable storage](https://github.com/singlemate/RunnerRecompiled/issues/10), [import and touch controls](https://github.com/singlemate/RunnerRecompiled/issues/6) and [experimental Shatter effects](https://github.com/singlemate/RunnerRecompiled/issues/1). Reports with the build number, hardware and reproduction steps help us prioritize fixes.
 
 ## How it works
 

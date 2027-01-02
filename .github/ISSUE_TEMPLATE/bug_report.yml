@@ -6,9 +6,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for testing! Any language is fine.
+        Thanks for testing! Any language is fine. Можно писать по-русски.
 
-        **Never attach or link the APK, game files or anything built from your copy of the game.** Logs from the app are fine.
+        **APK install failed?** Retry over USB or Wi-Fi from RunnerBuilder. On Windows choose **[Install report](https://github.com/singlemate/RunnerRecompiled/blob/main/pc/BUILDER.md#installation-report)** and attach the reviewed `install-*.txt` below. File manager installs do not produce this report.
+
+        **Keep APKs, game files, RunnerRuntime.rr, saves, keys and full console logs private.** Remove personal details from reports.
   - type: dropdown
     id: part
     attributes:
@@ -46,6 +48,66 @@ body:
     validations:
       required: true
   - type: dropdown
+    id: platform
+    attributes:
+      label: Where did you build the game?
+      options:
+        - Android
+        - Windows
+        - Linux
+        - macOS
+        - Other or unknown
+  - type: dropdown
+    id: package
+    attributes:
+      label: RunnerBuilder package
+      options:
+        - APK
+        - EXE
+        - DMG
+        - PKG
+        - macOS ZIP
+        - DEB
+        - RPM
+        - Arch
+        - AppImage
+        - TAR.XZ
+        - Source or other
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Update channel or build source
+      options:
+        - Stable
+        - Pre-release
+        - GitHub Actions
+        - Local build
+        - Unknown
+  - type: dropdown
+    id: method
+    attributes:
+      label: Installation method
+      options:
+        - On-device build
+        - Manual APK + ZIP
+        - USB (ADB)
+        - Wi-Fi (ADB)
+        - In-app update
+        - Other
+  - type: dropdown
+    id: stage
+    attributes:
+      label: When did it fail?
+      options:
+        - Download or update
+        - Import or extraction
+        - Compilation
+        - APK installation
+        - Transfer or save migration
+        - Vulkan check or startup
+        - Gameplay
+        - Other
+  - type: dropdown
     id: controls
     attributes:
       label: Controls
@@ -60,11 +122,11 @@ body:
     id: version
     attributes:
       label: App version
-      description: Filled in when you open this form from the app.
+      description: Include the builder version and build number if known. The Android app fills in its version automatically.
   - type: input
     id: device
     attributes:
-      label: Device
+      label: Device or computer model and OS
       placeholder: Lenovo TB322FC
     validations:
       required: true
@@ -89,5 +151,5 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Logs
-      description: In the app, open Settings → Support → Send logs right after the problem, before starting the game again. Then drag the ZIP here. For RunnerBuilder, paste the text from its window.
+      label: Logs or installation report
+      description: In the app, open Settings → Support → Send logs right after the problem, before starting the game again. Then drag the ZIP here. For desktop builds, attach a reviewed installation report or paste only the relevant error.

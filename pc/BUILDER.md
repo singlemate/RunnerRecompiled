@@ -1,5 +1,9 @@
 # RunnerBuilder
 
+[Stable downloads](../README.md#downloads) · [Personal APK guide for 0.5.4](https://github.com/singlemate/RunnerRecompiled/blob/builder-0.5.4/pc/BUILDER.md) · [0.6.0 test packages](../README.md#060-preview)
+
+## Shared APK in 0.6.0
+
 A program that turns **your own GOG copy** of Mirror's Edge into a folder ready to copy to a tablet: the shared APK, a private runtime, a ZIP of your game files and short instructions. Choose the installed folder, a ZIP, or a GOG offline installer folder and press Build.
 
 The program itself holds no game code and no game files. **What it produces does: keep the result to yourself, do not publish or share it.**
@@ -11,7 +15,7 @@ The program itself holds no game code and no game files. **What it produces does
 - Installer import checks four sizes and SHA-256 digests, downloads the pinned [innoextract 1.14.0 Windows AMD64 binary](https://github.com/crazy-max/innoextract/releases/tag/v1.14.0) on first use and verifies it before extraction. It never launches the GOG setup program. The expected output is 4,237 files and 11,480,445,440 bytes.
 - Folder-only builds use portable ARM64. For a direct install the builder reads the common CPU features from the selected device over ADB and selects ARMv8.2+RCpc or ARMv8.4 when available. A missing or slow probe falls back to baseline ARM64. Rebuild for a different CPU. Objects for different targets have separate caches.
 - The shared APK uses the shared Android launcher, language handling, controls, cheats, optional Shatter, diagnostics and the [Mali DXVK changes](dxvk/README.md). Select Settings → Graphics → Mali-G57 after first launch to try the 30 FPS preset. Performance varies.
-- The Windows EXE checks the signed Windows feed. New users default to stable. Existing channel preferences are retained. All three desktop packages include the signed Android builder.
+- The Windows EXE checks the signed Windows feed. New users default to stable. Existing channel preferences are retained. All three desktop platforms include the signed Android builder.
 
 ## Why it builds instead of shipping an APK
 
@@ -72,3 +76,9 @@ After a build the window offers **Install on the device…** (`device.py`): it i
 | `pc/tools/builder-gui/make_exe.py` | Compiles the window with the `csc.exe` of Windows and embeds the scripts, the runtime sources and the shell APK. |
 
 Pass the signed 0.6.0 mobile APK from the same source revision to each desktop packager using `--shell`. The legacy archive path is retained for compatibility. See [the workflow](../.github/workflows/build-all.yml) for Windows, Linux and macOS commands. Verify the resulting packages together with `updates/check_release.py`.
+
+## Installation report
+
+If Android declines an APK, leave the old app installed. Retry over USB or Wi-Fi with the device unlocked and check the confirmation prompt. Open **Install report** in RunnerBuilder on Windows. The Android file manager cannot generate this report.
+
+Review `install-*.txt` and remove personal information before attaching it to a [bug report](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml). Include the package version, installation method and exact error. Keep signing keys, saves, private runtime files and full console logs private.

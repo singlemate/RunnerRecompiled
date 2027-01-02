@@ -1,6 +1,8 @@
-# Android RunnerBuilder 0.5.4 stable (build 32)
+# RunnerBuilder on Android
 
-[Download the stable APK](https://github.com/singlemate/RunnerRecompiled/releases/download/builder-0.5.4/RunnerBuilder-0.5.4.apk) · [Tested devices](../../README.md#devices) · [Release notes](https://github.com/singlemate/RunnerRecompiled/releases/tag/builder-0.5.4)
+[Stable APK](../../README.md#downloads) · [Русская инструкция](../../README.ru.md#на-android-без-компьютера) · [Tested devices](../../README.md#devices)
+
+The standalone APK builds directly on Android. Version 0.5.4 desktop builds produce separate personal APKs. The [0.6.0 preview](../../README.md#060-preview) also accepts transfers from the desktop in the same standalone app. Back up your save and check [migration steps](../../pc/BUILDER.md#save-migration) before changing packages.
 
 You need your own supported GOG copy, a 64-bit ARM device running Android 10 or later and a compatible Vulkan 1.3 GPU driver. Check the [driver requirements](../../pc/dxvk/README.md) before importing. A Vulkan 1.3 system loader alone does not guarantee that the GPU meets them.
 
@@ -130,7 +132,7 @@ Android signing key. Keep the same key
 for updates. Run from the repository root, substituting your local paths.
 
     python -I android/builder/toolchain.py --cache debs --download --out tools.tar
-    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.5.4.apk
+    python -I android/builder/build.py --ecj ecj.jar --android-jar sdk/platforms/android-35/android.jar --build-tools sdk/build-tools/35.0.0 --tools tools.tar --ndk ndk/toolchains/llvm/prebuilt/windows-x86_64 --shell RunnerRecompiled-shell.apk --key mobile-release.json --out RunnerBuilder-0.6.0.apk
 
 The first command verifies the pinned SHA-256 of every Termux ARM64 package.
 Omit --download to use only cached files named PACKAGE.deb. The upstream
@@ -143,9 +145,9 @@ Before publishing, run the following checks on the signed APK with Android
 SDK build tools on PATH. The Python check reads both ZIP layers and checks
 the vendor metadata, known input hashes and toolchain links.
 
-    python -I android/builder/check_apk.py RunnerBuilder-0.5.4.apk
-    apksigner verify --verbose RunnerBuilder-0.5.4.apk
-    zipalign -c -P 16 4 RunnerBuilder-0.5.4.apk
+    python -I android/builder/check_apk.py RunnerBuilder-0.6.0.apk
+    apksigner verify --verbose RunnerBuilder-0.6.0.apk
+    zipalign -c -P 16 4 RunnerBuilder-0.6.0.apk
 
 The installer supplies native executables via nativeLibraryDir. Java expands
 the compiler resources into no_backup, then launches the bundled Python.
