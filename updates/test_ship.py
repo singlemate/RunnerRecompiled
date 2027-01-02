@@ -1,4 +1,5 @@
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -6,6 +7,31 @@ import ship
 
 
 class ShipTests(unittest.TestCase):
+    def test_signed_input_is_pinned(self):
+        with tempfile.TemporaryDirectory() as work, patch.object(ship, "ROOT", Path(work)):
+            (ship.ROOT/"packaging").mkdir()
+            name = "RunnerBuilder-1.2.3.apk"
+            (ship.ROOT/"packaging"/(name+".sha256")).write_text("a"*64+"\n")
+            ship.verify_pin(name, "a"*64)
+            with self.assertRaises(ValueError):
+                ship.verify_pin(name, "b"*64)
+
+    @patch.dict("os.environ", RUNNER_BUILD_TOOLS="tools")
+    @patch("ship.subprocess.run")
+    @patch("ship.subprocess.check_output")
+    def test_only_production_mobile_package(self, output, run):
+        cert = "Signer #1 certificate SHA-256 digest: " + ship.ANDROID_CERT
+        line = b"package: name='org.mirrorsedge.research.mobile' versionCode='33' versionName='0.6.0'"
+        info = dict(versionCode=33, versionName="0.6.0")
+        for manifest in (line.replace(b"mobile", b"mobile.preview"), line.replace(b"33", b"32"),
+                         line.replace(b"0.6.0", b"0.5.4")):
+            output.side_effect = [cert, manifest]
+            with self.assertRaises(ValueError):
+                ship.verify_apk("app.apk", info)
+        output.side_effect = [cert, line]
+        ship.verify_apk("app.apk", info)
+        run.assert_called_once()
+
     def setUp(self):
         self.info = {"versionName": "1.2.3"}
         self.hashes = {n: "a"*64 for n in ship.packages("1.2.3")}

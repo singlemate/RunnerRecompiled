@@ -1,7 +1,6 @@
 """Publish a verified build from the maintainer's checkout. Keys never go to Actions."""
 import argparse
 import base64
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -70,34 +69,37 @@ def prepare(src, out, info):
         require(data["buildId"] == update_identity.identity() and
                 all(data[k] == info[k] for k in ("versionName", "versionCode")), "Build metadata mismatch")
     apk = out/assets(version)["android"]
+    verify_pin(apk.name, hashes[apk.name])
     subprocess.run([sys.executable, "-I", ROOT/"android/builder/check_apk.py", apk], check=True)
     return hashes
 
 
-def verify_apk(apk, production):
+def verify_pin(name, actual):
+    expected = (ROOT/"packaging"/(name + ".sha256")).read_text(encoding="ascii").strip()
+    require(actual == expected, "APK differs from the signed release input")
+
+
+def verify_apk(apk, info):
     tools = Path(os.environ["RUNNER_BUILD_TOOLS"])
     java = Path(os.environ["JAVA_HOME"])/"bin"/"java" if "JAVA_HOME" in os.environ else "java"
     cert = subprocess.check_output([java, "-jar", tools/"lib/apksigner.jar", "verify",
                                     "--print-certs", apk], text=True)
-    if production:
-        require("Signer #1 certificate SHA-256 digest: " + ANDROID_CERT in cert.splitlines(),
-                "Wrong Android signing certificate")
+    require("Signer #1 certificate SHA-256 digest: " + ANDROID_CERT in cert.splitlines(),
+            "Wrong Android signing certificate")
+    manifest = subprocess.check_output([tools/"aapt2", "dump", "badging", apk]).decode("utf-8")
+    package = next((line for line in manifest.splitlines() if line.startswith("package:")), "")
+    for key, value in (("name", "org.mirrorsedge.research.mobile"),
+                       ("versionCode", info["versionCode"]), ("versionName", info["versionName"])):
+        require(f" {key}='{value}'" in package, f"Unexpected Android {key}")
     subprocess.run([tools/"zipalign", "-c", "-P", "16", "4", apk], check=True)
 
 
 def sign(out, hashes, info, channel, tag):
-    import apk_pack
-    android = Path(os.environ["RUNNER_APK_KEY"])
     pem = Path(os.environ["RUNNER_UPDATE_KEY"])
-    require(android.is_file() and pem.is_file(), "Both local signing keys are required")
-    key = apk_pack.load_key(android)
-    require(hashlib.sha256(key[3]).hexdigest() == ANDROID_CERT, "Wrong Android signing key")
     version = info["versionName"]
     names = assets(version)
-    apk = out/names["android"]
-    apk.write_bytes(apk_pack.sign(apk_pack._entries(apk), key))
-    verify_apk(apk, True)
-    hashes[apk.name] = digest(apk)
+    # All desktop installers already contain this exact signed APK.
+    verify_pin(names["android"], digest(out/names["android"]))
     ssl = os.getenv("OPENSSL", "openssl")
     for platform, name in names.items():
         make_feed(out/name, platform, channel, tag, pem, out, ssl, version)
@@ -201,8 +203,8 @@ def main():
     notes = args.notes.read_text(encoding="utf-8-sig") if args.notes else info["notes"]
     require(os.getenv("RUNNER_BUILD_TOOLS"), "Set RUNNER_BUILD_TOOLS to the Android build-tools directory")
     if not args.dry_run:
-        for name in ("RUNNER_APK_KEY", "RUNNER_UPDATE_KEY"):
-            require(os.getenv(name) and Path(os.environ[name]).is_file(), f"Set {name} to the local key path")
+        require(os.getenv("RUNNER_UPDATE_KEY") and Path(os.environ["RUNNER_UPDATE_KEY"]).is_file(),
+                "Set RUNNER_UPDATE_KEY to the local feed key path")
         preflight(sha, info, args.channel)
     run_id = build_run(sha, args.run_id)
     with tempfile.TemporaryDirectory() as work:
@@ -212,7 +214,7 @@ def main():
         subprocess.run(["gh", "run", "download", str(run_id), "-R", REPO,
                         "--pattern", "test-*", "--dir", src], check=True)
         hashes = prepare(src, out, info)
-        verify_apk(out/assets(info["versionName"])["android"], False)
+        verify_apk(out/assets(info["versionName"])["android"], info)
         if args.dry_run:
             print("Verified 10 CI packages. No keys used or release created.")
             return
