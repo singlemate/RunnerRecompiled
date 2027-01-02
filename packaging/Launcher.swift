@@ -104,9 +104,14 @@ final class Launcher: NSObject, NSApplicationDelegate {
     }
     @objc func refresh() {
         let task = Process()
-        let paths = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"]
+        // Apple's Python shim can prompt for developer tools on first launch.
+        var paths = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"]
+        if FileManager.default.isExecutableFile(atPath: "/Library/Developer/CommandLineTools/usr/bin/python3") ||
+            FileManager.default.isExecutableFile(atPath: "/Applications/Xcode.app/Contents/Developer/usr/bin/python3") {
+            paths.append("/usr/bin/python3")
+        }
         guard let python = paths.first(where: { FileManager.default.isExecutableFile(atPath:$0) }) else {
-            status.stringValue = t("Для проверки обновлений нужен Python 3", "Install Python 3 to check updates")
+            status.stringValue = t("Установите Python 3 в разделе «Устройства и сборка»", "Install Python 3 in Devices and build to check updates")
             return
         }
         let script = Bundle.main.resourceURL!.appendingPathComponent("RunnerBuilder/updates/client.py")

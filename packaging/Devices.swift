@@ -199,20 +199,41 @@ final class BuildSetup: ObservableObject {
         }
     }
 
+    private static var brewInstalled: Bool {
+        brewBins.contains { FileManager.default.isExecutableFile(atPath: $0 + "/brew") }
+    }
+    @Published private(set) var waitingForBrew = false
+    private var cancelMarker: URL?
+
+    func stopWaiting() {
+        guard let marker = cancelMarker else { return }
+        do {
+            try Data().write(to: marker, options: .atomic)
+            phase = t("Остановка настройки…", "Stopping setup…")
+        } catch { log += "\n" + error.localizedDescription }
+    }
+
     func installTools() {
         guard !busy, let packages = missing, !packages.isEmpty else { return }
         let alert = NSAlert()
-        if !Self.brewBins.contains(where: { FileManager.default.isExecutableFile(atPath: $0 + "/brew") }) {
-            alert.messageText = t("Для установки нужен Homebrew", "Homebrew required")
-            alert.informativeText = t("Установите Homebrew с официального сайта, затем вернитесь и нажмите «Проверить».",
-                                      "Install Homebrew from the official website, then return and click Check.")
-            alert.addButton(withTitle: t("Открыть сайт", "Open website"))
-            alert.addButton(withTitle: t("Отмена", "Cancel"))
-            if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(URL(string: "https://brew.sh/")!) }
+        let needsBrew = !Self.brewInstalled
+        if needsBrew {
+            #if arch(arm64)
+            alert.messageText = t("Установить Homebrew и компоненты?", "Install Homebrew and tools?")
+            alert.informativeText = t(
+                "Сначала macOS предложит установить Command Line Tools, если их нет, и Homebrew (169 МБ). Может потребоваться пароль администратора. Закройте установщик после завершения. Затем RunnerBuilder установит следующие пакеты.",
+                "macOS will ask to install Command Line Tools if needed and Homebrew (169 MB). Administrator approval may be required. Close Installer when finished. RunnerBuilder will then install the following packages.")
+            #else
+            alert.messageText = t("Нужен Homebrew", "Homebrew required")
+            alert.informativeText = t("Новый установщик Homebrew доступен только на Apple Silicon. На Intel можно использовать ранее установленный Homebrew или указать готовые инструменты.",
+                                      "The new Homebrew installer requires Apple Silicon. On Intel, use an existing Homebrew installation or preinstalled tools.")
+            alert.runModal()
             return
+            #endif
+        } else {
+            alert.messageText = t("Установить компоненты через Homebrew?", "Install tools with Homebrew?")
         }
-        alert.messageText = t("Установить компоненты через Homebrew?", "Install tools with Homebrew?")
-        alert.informativeText = names + "\n\nAndroid SDK Terms\nhttps://developer.android.com/studio/terms"
+        alert.informativeText += "\n\n" + names + "\n\nAndroid SDK Terms\nhttps://developer.android.com/studio/terms"
         alert.addButton(withTitle: t("Принимаю, установить", "Accept and install"))
         alert.addButton(withTitle: t("Отмена", "Cancel"))
         alert.addButton(withTitle: t("Условия", "Terms"))
@@ -220,6 +241,30 @@ final class BuildSetup: ObservableObject {
         if choice == .alertThirdButtonReturn { NSWorkspace.shared.open(URL(string:"https://developer.android.com/studio/terms")!) }
         guard choice == .alertFirstButtonReturn else { return }
         begin(t("Установка компонентов…", "Installing tools…"))
+        guard needsBrew else { installPackages(packages); return }
+
+        let script = Bundle.main.resourceURL!.appendingPathComponent("Homebrew.sh")
+        let marker = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        cancelMarker = marker
+        waitingForBrew = true
+        run("/bin/bash", [script.path, russian ? "ru" : "en", marker.path], stream: true) { code, tail in
+            self.waitingForBrew = false
+            self.cancelMarker = nil
+            let stopped = FileManager.default.fileExists(atPath: marker.path)
+            if stopped { try? FileManager.default.removeItem(at: marker) }
+            guard code == 0, !stopped, Self.brewInstalled else {
+                let cancelled = code == 130 || stopped
+                self.finish(cancelled ? t("Настройка остановлена", "Setup stopped") :
+                    t("Не удалось установить Homebrew", "Homebrew installation failed"), tail)
+                return
+            }
+            self.log += tail
+            self.installPackages(packages)
+        }
+    }
+
+    private func installPackages(_ packages: String) {
+        phase = t("Установка компонентов…", "Installing tools…")
         run("/bin/bash", [scriptPath, "--install-tools", game, toolMode, packages], stream: true) { code, tail in
             self.finish(code == 0 ? t("Установка завершена", "Installation finished") : t("Ошибка установки", "Installation failed"), tail)
             self.probe()
@@ -419,7 +464,11 @@ private struct DeviceScreen: View {
                     setup.scan()
                 }.disabled(setup.busy)
                 Spacer()
-                if !setup.output.isEmpty {
+                if setup.waitingForBrew {
+                    Button(t("Не продолжать", "Stop setup"), action: setup.stopWaiting)
+                        .help(t("Не устанавливать следующие пакеты. Закройте системный установщик отдельно.",
+                                "Skip remaining packages. Close the system installer separately."))
+                } else if !setup.output.isEmpty {
                     Button(t("Открыть папку", "Open folder")) {
                         NSWorkspace.shared.open(URL(fileURLWithPath: setup.output))
                     }
